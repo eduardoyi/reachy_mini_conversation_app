@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator
 import numpy as np
 from numpy.typing import NDArray
 
-from reachy_mini_conversation_app.whatsapp_calls import CALL_SAMPLE_RATE, call_pcm
+from reachy_mini_conversation_app.whatsapp_calls import CALL_SAMPLE_RATE, Limiter, call_pcm
 
 
 logger = logging.getLogger(__name__)
@@ -25,6 +25,10 @@ HEARD_QUEUE_FRAMES: Final[int] = 25
 TALK_GAP_S: Final[float] = 2.0
 # One piece of the phone's voice at most (16-bit samples): a second.
 MAX_TALK_CHUNK_BYTES: Final[int] = INTERCOM_SAMPLE_RATE * 2
+# The phone's auto-gain sends speech close to full scale, which overdrives Reachy's small speaker (it came out
+# distorted, 2026-11-22; shouting on a WhatsApp call cut it out, 2026-10-30). The voice plays at most this
+# loud (of full scale; the chime peaks at 0.3), turned down at once and eased back up between words.
+TALK_PEAK: Final[float] = 0.35
 
 
 def chime() -> NDArray[np.int16]:
@@ -94,13 +98,44 @@ class Talk:
             logger.debug("Intercom talk end dropped: runtime loop closed")
 
     async def pieces(self) -> AsyncIterator[NDArray[np.int16]]:
-        """Yield the voice until the talk ends or goes quiet for ``TALK_GAP_S`` (runtime loop)."""
-        while True:
-            try:
-                piece = await asyncio.wait_for(self._pieces.get(), TALK_GAP_S)
-            except TimeoutError:
-                logger.info("Intercom talk ended: nothing came for %.0fs", TALK_GAP_S)
-                return
-            if piece is None:
-                return
-            yield piece
+        """Yield the voice, kept below ``TALK_PEAK``, until the talk ends or goes quiet for ``TALK_GAP_S``.
+
+        Runs on the runtime loop. Logs the talk's levels (numbers only) when it ends.
+        """
+        limiter = Limiter(TALK_PEAK, instant=True)
+        samples = loudest = turned_down = count = 0
+        longest_wait_s = 0.0
+        waiting_since = self._loop.time()
+        try:
+            while True:
+                try:
+                    piece = await asyncio.wait_for(self._pieces.get(), TALK_GAP_S)
+                except TimeoutError:
+                    logger.info("Intercom talk ended: nothing came for %.0fs", TALK_GAP_S)
+                    return
+                if piece is None:
+                    return
+                now = self._loop.time()
+                if count:
+                    longest_wait_s = max(longest_wait_s, now - waiting_since)
+                waiting_since = now
+                count += 1
+                samples += piece.size
+                peak = int(np.abs(piece.astype(np.int32)).max()) if piece.size else 0
+                loudest = max(loudest, peak)
+                played = limiter.process(piece)
+                if played is not piece:
+                    turned_down += 1
+                yield played
+        finally:
+            if count:
+                logger.info(
+                    "Intercom talk: %.1fs in %d pieces, loudest %.0f dBFS, %d turned down to %.0f dBFS, "
+                    "longest wait between pieces %.2fs",
+                    samples / INTERCOM_SAMPLE_RATE,
+                    count,
+                    20 * np.log10(max(loudest, 1) / 32768),
+                    turned_down,
+                    20 * np.log10(TALK_PEAK),
+                    longest_wait_s,
+                )

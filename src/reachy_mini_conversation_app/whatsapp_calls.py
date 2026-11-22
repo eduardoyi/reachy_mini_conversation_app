@@ -148,10 +148,16 @@ class NoiseGate:
 
 
 class Limiter:
-    """Keep the other side below LIMIT_PEAK, easing back up after a loud moment."""
+    """Keep the other side below ``peak`` (of full scale), easing back up after a loud moment.
 
-    def __init__(self) -> None:
+    By default a loud chunk is ramped down across itself, so its start can still be loud; with ``instant`` the
+    whole chunk stays below ``peak`` (the intercom, where the phone's auto-gain makes every talk start loud).
+    """
+
+    def __init__(self, peak: float = LIMIT_PEAK, *, instant: bool = False) -> None:
         """Start at full level."""
+        self._peak = peak
+        self._instant = instant
         self._gain = 1.0
 
     def process(self, chunk: NDArray[np.int16]) -> NDArray[np.int16]:
@@ -159,9 +165,10 @@ class Limiter:
         if chunk.size == 0:
             return chunk
         peak = float(np.abs(chunk.astype(np.float32)).max()) / 32768.0
-        wanted = min(1.0, LIMIT_PEAK / peak) if peak > 0 else 1.0
+        wanted = min(1.0, self._peak / peak) if peak > 0 else 1.0
         gain = min(wanted, self._gain + LIMIT_RELEASE)
-        ramp = np.linspace(self._gain, gain, chunk.size, dtype=np.float32)
+        start = min(self._gain, wanted) if self._instant else self._gain
+        ramp = np.linspace(start, gain, chunk.size, dtype=np.float32)
         self._gain = gain
         if gain >= 1.0 and float(ramp.min()) >= 1.0:
             return chunk

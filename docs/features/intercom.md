@@ -1,7 +1,8 @@
 # Feature: Intercom and "Be Reachy"
 
-- Status: `in-progress` (built and tested with fakes 2026-11-10; not yet tried on the robot or a phone)
-- Last updated: 2026-11-10
+- Status: `in-progress` (built 2026-11-10; first tried on the robot and a Pixel 9a 2026-11-22, when the voice came
+  out distorted: fixed the same day, see "Voice level")
+- Last updated: 2026-11-22
 - Plan: none (decisions below, from Eduardo on 2026-11-10)
 
 ## Overview
@@ -72,6 +73,10 @@ flowchart LR
   most 50° from the body). Awake it pauses face tracking (resumed after) and clears other moves, then a
   `GazeTurnMove` back to 0° ends it. Asleep it is held as the sleep pose with `_peek_until`, so it lowers
   like a peek.
+- **Voice level** (`intercom.Talk.pieces`): every piece plays at most `TALK_PEAK` (0.35 of full scale, about
+  -9 dBFS; the chime peaks at 0.3), turned down at once and eased back up between words
+  (`whatsapp_calls.Limiter` with `instant=True`). Each talk logs its length, piece count, loudest level, how
+  many pieces were turned down and the longest wait between pieces (numbers only, no audio).
 - **Admin server** (`admin/server.py`): `relay_socket` carries `/api/intercom` and `/api/look` both ways.
   The HTTP guard does not run for sockets, so it checks `refusal_reason` itself; a socket counts as a change
   (the Origin must match the host). `AppLink.connect` opens the app's socket with the token.
@@ -99,11 +104,21 @@ flowchart LR
   trails the phone a little. If that is too sluggish, WebRTC is the next step (not built).
 - The phone's mic needs the page's permission (HTTPS through Tailscale Serve provides the secure context).
 - Echo: the phone mutes the room while you talk; an open two-way call would need echo cancellation.
+- Distortion (2026-11-22, first try on the robot): the voice came out of Reachy's speaker distorted. The rates
+  along the path match (the phone's `AudioContext` and worklet run at 16 kHz, the PCM is 16 kHz int16, and the
+  SDK's speaker plays 16 kHz, so nothing is resampled on Reachy's side). The level did not: the phone's mic
+  has auto-gain on, which brings speech close to full scale, and the intercom played it uncapped. Reachy's
+  small speaker overdrives near full scale (shouting on a WhatsApp call cut it out on 2026-10-30, which is
+  why calls are capped at 0.35). The intercom now has the same cap, and unlike the call limiter it is below
+  the cap from a talk's first sample, since auto-gain makes every talk start loud. If it still sounds wrong,
+  the "Intercom talk:" log line says how loud the phone was and whether pieces arrived late (a long wait
+  between pieces means gaps, not distortion).
 
 ## Tests
 
 - `tests/test_intercom.py`: the chime (short, soft, no click), the phone's PCM validated, a slow phone hears
-  the latest frames, a talk ends on let-go or silence.
+  the latest frames, a talk ends on let-go or silence, a full-scale voice never plays above `TALK_PEAK`
+  (from its first sample) and a soft one comes back to its own level, with the talk's level log.
 - `tests/test_hybrid_runtime.py`: `test_the_intercom_takes_the_room_and_holds_every_activation`,
   `test_opening_the_intercom_ends_the_conversation`, `test_talking_through_the_intercom_chimes_then_plays_the_voice`.
 - `tests/test_moves.py`: Be Reachy asleep (follows, clamped, body still, lowers on leaving or silence), awake
@@ -112,4 +127,4 @@ flowchart LR
   privacy, busy, game), the look socket.
 - `tests/admin/test_server.py`: the relay both ways with its audit entries, sockets from another page
   refused, the app down. `tests/admin/test_app_link.py`: `connect` with the token, refused and unreachable.
-- Not tested automatically: the phone side (audio, motion sensor, full screen). Not yet tried on the robot.
+- Not tested automatically: the phone side (audio, motion sensor, full screen).

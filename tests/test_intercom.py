@@ -7,6 +7,7 @@ import pytest
 
 from reachy_mini_conversation_app import intercom
 from reachy_mini_conversation_app.intercom import (
+    TALK_PEAK,
     HEARD_QUEUE_FRAMES,
     INTERCOM_SAMPLE_RATE,
     MAX_TALK_CHUNK_BYTES,
@@ -63,3 +64,29 @@ async def test_a_talk_ends_when_the_phone_lets_go_or_goes_quiet(monkeypatch: pyt
     quiet = Talk(loop)
     quiet.say(np.full(4, 3, dtype=np.int16))
     assert [int(piece[0]) async for piece in quiet.pieces()] == [3]
+
+
+@pytest.mark.asyncio
+async def test_a_loud_phone_voice_never_overdrives_the_speaker(caplog: pytest.LogCaptureFixture) -> None:
+    """The phone's auto-gain sends speech near full scale; every sample plays at most TALK_PEAK, from the first.
+
+    Regression (2026-11-22): the voice reached Reachy's speaker uncapped and came out distorted.
+    """
+    loop = asyncio.get_running_loop()
+    talk = Talk(loop)
+    time_s = np.arange(1600) / INTERCOM_SAMPLE_RATE
+    loud = (np.sin(2 * np.pi * 220 * time_s) * 32000).astype(np.int16)  # 100 ms at about -0.2 dBFS
+    for _ in range(5):
+        talk.say(loud)
+    quiet = (loud // 10).astype(np.int16)  # a soft voice, well under the cap
+    for _ in range(40):
+        talk.say(quiet)
+    talk.end()
+    with caplog.at_level("INFO", logger="reachy_mini_conversation_app.intercom"):
+        played = [piece async for piece in talk.pieces()]
+    assert len(played) == 45
+    for piece in played[:5]:
+        assert int(np.abs(piece.astype(np.int32)).max()) <= TALK_PEAK * 32768 + 1
+    assert np.array_equal(played[-1], quiet)  # eased back up to the phone's own level between loud moments
+    report = next(record.getMessage() for record in caplog.records if record.getMessage().startswith("Intercom talk:"))
+    assert "45 pieces" in report and "loudest -0 dBFS" in report and "turned down" in report
