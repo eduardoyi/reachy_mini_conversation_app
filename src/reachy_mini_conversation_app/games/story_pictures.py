@@ -15,6 +15,7 @@ from collections.abc import Mapping, Sequence
 
 import numpy as np
 from PIL import Image, ImageOps, ImageFilter
+from numpy.typing import NDArray
 
 from reachy_mini_conversation_app.eink_display import WIDTH, HEIGHT, _LEVEL_EDGES, encode_png
 
@@ -116,8 +117,24 @@ def scene_prompt(
     )
 
 
-# Styles with soft shading are dithered to the four greys, as photos are; flat ones are snapped to solid greys.
+# Styles with soft shading are dithered to the four greys; flat ones are snapped to solid greys.
 DITHERED: Final[frozenset[str]] = frozenset({"anime"})
+# A 4x4 Bayer matrix, as thresholds in (0, 1).
+_BAYER: Final[NDArray[np.float32]] = (
+    (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], dtype=np.float32) + 0.5) / 16
+).astype(np.float32)
+
+
+def ordered_dither(gray: Image.Image) -> Image.Image:
+    """Dither ``gray`` to the four greys with a fixed 4x4 pattern.
+
+    Error diffusion (Floyd-Steinberg) made 53 KB screens that the TRMNL, on weak Wi-Fi, often failed to download in
+    time, leaving it blank for minutes (2026-11-25). The repeating pattern compresses to about 36 KB and looks as good.
+    """
+    levels = np.asarray(gray.convert("L"), dtype=np.float32) / 85.0
+    height, width = levels.shape
+    thresholds = np.tile(_BAYER, (height // 4 + 1, width // 4 + 1))[:height, :width]
+    return Image.fromarray((np.clip(np.floor(levels + thresholds), 0, 3) * 85).astype(np.uint8), mode="L")
 
 
 def screen_png(drawing: bytes | Image.Image, style: str = DEFAULT_STYLE) -> bytes:
@@ -126,9 +143,7 @@ def screen_png(drawing: bytes | Image.Image, style: str = DEFAULT_STYLE) -> byte
     fitted = ImageOps.fit(image.convert("L"), (WIDTH, HEIGHT), Image.Resampling.LANCZOS, centering=(0.5, 0.5))
     fitted = ImageOps.autocontrast(fitted, cutoff=0.5)
     if style in DITHERED:  # snapping soft shading to four flat greys turned it to mud (2026-11-07)
-        palette = Image.new("P", (1, 1))
-        palette.putpalette([level for level in (0, 85, 170, 255) for _ in range(3)])
-        return encode_png(fitted.convert("RGB").quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG))
+        return encode_png(ordered_dither(fitted))
     # The drawings' fills have a faint texture, and a fill whose shade sits near the edge between two of the four
     # greys came out speckled (a pig's face, 2026-11-07). The fills are smoothed before they are snapped to the
     # greys, while the black outlines are kept sharp from the drawing itself.

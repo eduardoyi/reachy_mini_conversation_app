@@ -170,6 +170,9 @@ The other games stay es/en. Only what an Italian story needs while it plays:
     restates each look and says not to redesign the characters.
   - One style for every story: a soft hand-drawn children's anime look (`STYLES["anime"]`, the default since
     2026-11-07), dithered to the four greys. The first picture-book style (`book`) is kept in the `-book` folders.
+    Since 2026-11-25 the dithering is a fixed 4x4 pattern (`ordered_dither`), not error diffusion: screens dropped from
+    about 53 KB to 36 KB, because the TRMNL on weak Wi-Fi (−77 to −82 dBm) often timed out downloading them and
+    stayed blank for 5 minutes.
 - **Made ahead of time:** `story_build.py --sheets`, then `--pictures`. The scenes go to `pictures/`, the screens to
   `screens/`, and `contact.png` shows them all as the TRMNL will. Nothing is drawn on the mini; the runtime
   `draw_pictures` path is no longer used by stories.

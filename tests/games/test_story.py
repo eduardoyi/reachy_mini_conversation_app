@@ -569,6 +569,26 @@ def test_scene_prompts_restate_each_look_and_the_screen_is_full() -> None:
         assert screen.size == (800, 480)
 
 
+def test_shaded_story_screens_use_a_fixed_pattern_that_keeps_their_tone_and_stays_small() -> None:
+    """Error-diffused screens (53 KB) timed out on the TRMNL's weak Wi-Fi (2026-11-25); a 4x4 pattern is ~36 KB."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    from reachy_mini_conversation_app.games.story_pictures import screen_png, ordered_dither
+
+    flat = np.asarray(ordered_dither(Image.new("L", (64, 64), 128)))
+    assert set(np.unique(flat)) <= {0, 85, 170, 255}
+    assert abs(flat.mean() - 128) < 6  # a mid grey stays a mid grey on average
+    assert (flat[:4, :4] == flat[4:8, 4:8]).all()  # the same pattern repeats
+
+    # A soft gradient with shapes on it, like an anime drawing's shading.
+    ramp = np.tile(np.linspace(30, 230, 1536, dtype=np.float32), (1024, 1))
+    ramp += 20 * np.sin(np.arange(1024, dtype=np.float32) / 40)[:, None]
+    drawing = Image.fromarray(np.clip(ramp, 0, 255).astype(np.uint8), mode="L")
+    ImageDraw.Draw(drawing).ellipse((300, 200, 900, 800), fill=60, outline=0, width=8)
+    assert len(screen_png(drawing, "anime")) < 30_000
+
+
 def test_turnaround_scenes_keep_who_a_character_is_but_not_its_pose() -> None:
     """From a turnaround sheet a scene acts the moment out instead of copying one pose (2026-11-11)."""
     from reachy_mini_conversation_app.games.story_pictures import scene_prompt
