@@ -117,6 +117,13 @@ def wake_up_if_sleeping(robot: ReachyMini, logger: logging.Logger, *, stay_aslee
         return False
 
     if not _is_sleep_head_pose(head_pose):
+        # The daemon starts with the motors off. After a power cut his head sags out of the sleep pose, and on
+        # 2026-11-25 he then ran with limp motors: talking but never moving, and waking on "touches" of his
+        # drooping antennas. Turn them on here too; it holds him where he is.
+        try:
+            robot.enable_motors()
+        except Exception as e:
+            logger.error("Failed to enable motors at startup: %s", e)
         return False
 
     if stay_asleep:

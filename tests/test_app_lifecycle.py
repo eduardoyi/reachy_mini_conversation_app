@@ -59,14 +59,14 @@ def test_wake_up_if_sleeping_can_leave_him_asleep() -> None:
 
 
 def test_wake_up_if_sleeping_skips_non_sleep_head_pose() -> None:
-    """Startup should leave an already-awake robot alone."""
+    """Out of the sleep pose (a power cut lets his head sag), the motors still come on, with no wake-up move."""
     robot = MagicMock()
     robot.get_current_head_pose.return_value = np.eye(4)
 
     assert not app_lifecycle.wake_up_if_sleeping(robot, MagicMock())
 
     robot.get_current_joint_positions.assert_not_called()
-    robot.enable_motors.assert_not_called()
+    assert robot.method_calls == [call.get_current_head_pose(), call.enable_motors()]
     robot.wake_up.assert_not_called()
 
 
