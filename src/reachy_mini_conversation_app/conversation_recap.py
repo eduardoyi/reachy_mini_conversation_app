@@ -9,6 +9,13 @@ RECAP_HEADER = (
     "continuing the same conversation. Do not greet the user or reintroduce yourself; wait for the user "
     "and continue naturally. Recent turns, oldest first (transcripts may be imperfect):"
 )
+# Reachy closed the conversation (people seemed to talk among themselves, or the follow-up window ended) and was
+# called again soon after: the new session picks up where that one left off.
+RESUMED_HEADER = (
+    "You were talking with the household a moment ago; that conversation closed and they have called you "
+    "again, so this continues it. Do not greet them or reintroduce yourself, and remember what was said. "
+    "Recent turns of that conversation, oldest first (transcripts may be imperfect):"
+)
 _SPEAKER_LABELS = {"user": "User", "assistant": "You"}
 
 
@@ -47,12 +54,12 @@ class ConversationRecap:
         """Forget all turns."""
         self._turns.clear()
 
-    def render(self, max_chars: int) -> str:
-        """Return the header plus the most recent turns that fit within ``max_chars``."""
-        if not self._turns or max_chars <= len(RECAP_HEADER):
+    def render(self, max_chars: int, header: str = RECAP_HEADER) -> str:
+        """Return ``header`` plus the most recent turns that fit within ``max_chars``."""
+        if not self._turns or max_chars <= len(header):
             return ""
         lines: list[str] = []
-        budget = max_chars - len(RECAP_HEADER)
+        budget = max_chars - len(header)
         for role, text in reversed(self._turns):
             line = f"\n{_SPEAKER_LABELS[role]}: {text}"
             if len(line) > budget:
@@ -62,4 +69,4 @@ class ConversationRecap:
             lines.append(line)
             budget -= len(line)
         body = "".join(reversed(lines))
-        return RECAP_HEADER + body if body else ""
+        return header + body if body else ""

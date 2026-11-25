@@ -38,6 +38,7 @@ from reachy_mini_conversation_app.ambient_context import (
 )
 from reachy_mini_conversation_app.tools.core_tools import ToolDependencies
 from reachy_mini_conversation_app.acoustic_wake_word import OpenWakeWordDetector
+from reachy_mini_conversation_app.conversation_recap import RESUMED_HEADER
 from reachy_mini_conversation_app.local_intent_router import LocalIntentRouter, IntentDecisionReason
 from reachy_mini_conversation_app.wake_learning.store import WakeLearningStore
 from reachy_mini_conversation_app.conversation_handler import AudioFrame, HandlerOutput, ConversationHandler
@@ -526,6 +527,53 @@ async def test_a_context_note_opens_the_conversation_context() -> None:
     context = handler.get_initial_context()
     assert context.startswith(framed("Earlier dinner context."))
     assert context.endswith("Writing practice is on: 'MATÍAS'.")
+    await runtime.close()
+
+
+@pytest.mark.parametrize(("gap_s", "continues"), [(30.0, True), (600.0, False)])
+@pytest.mark.asyncio
+async def test_called_again_soon_after_a_conversation_closed_continues_it(gap_s: float, continues: bool) -> None:
+    """Closed (people seemed to talk among themselves) and called 10 s later, he forgot it all (2026-11-25)."""
+    clock = FakeClock()
+    clock.value = 4.0
+    processor = AmbientContextProcessor(
+        vad=SilentVAD(),
+        stt=RecordingSTT("unused"),
+        config=AmbientContextConfig(strategy=AmbientContextStrategy.CONTINUOUS_TRANSCRIPT),
+        clock=clock,
+    )
+    handlers = [FakeHandler(), FakeHandler()]
+    made = iter(handlers)
+    runtime = HybridRuntime(
+        lambda: next(made),
+        local_processor=processor,
+        context_processor=processor,
+        local_processing_close_callback=processor.close,
+        wake_detector=TranscriptWakeWordDetector(cooldown_seconds=0),
+        clock=clock,
+    )
+
+    runtime.observe_local_transcript(TranscriptSegment("Reachy, let's plan the trip.", 3, 4, 2))
+    first = handlers[0]
+    await first.started.wait()
+    first.set_connected(True)
+    first._emit_transcript("user", "We fly to Rome on Friday.")
+    first._emit_transcript("assistant", "Rome on Friday, got it.")
+    assert await runtime.deactivate_cloud("not_addressed")
+
+    clock.value += gap_s
+    runtime.observe_local_transcript(TranscriptSegment("Reachy, which day was it?", 5, 6, 3))
+    second = handlers[1]
+    await second.started.wait()
+
+    context = second.get_initial_context()
+    if continues:
+        assert context.startswith(RESUMED_HEADER)
+        assert "User: We fly to Rome on Friday.\nYou: Rome on Friday, got it." in context
+    else:
+        assert RESUMED_HEADER not in context
+        assert "Rome" not in context
+    assert len(context) <= config.config.LOCAL_CONTEXT_MAX_CHARS
     await runtime.close()
 
 

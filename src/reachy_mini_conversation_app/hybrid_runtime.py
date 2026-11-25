@@ -43,6 +43,7 @@ from reachy_mini_conversation_app.local_processing import (
     LocalProcessingBackend,
     NullLocalProcessingBackend,
 )
+from reachy_mini_conversation_app.conversation_recap import RESUMED_HEADER, ConversationRecap
 from reachy_mini_conversation_app.conversation_record import ConversationRecord, ConversationRecorder
 from reachy_mini_conversation_app.local_intent_router import LocalIntent, LocalIntentRouter, IntentDecisionReason
 from reachy_mini_conversation_app.wake_learning.takes import take_finished
@@ -563,6 +564,9 @@ class HybridRuntime:
     _ADDRESSEE_PAUSE_S = 1.5
     _ADDRESSEE_MAX_CHECKS = 3
     _ADDRESSEE_TEXT_CHARS = 800
+    # Called again this soon after the last thing said in a conversation, the new session gets its recent turns.
+    # On 2026-11-25 the addressee check closed one, and 10 s later Reachy had forgotten all of it.
+    _RESUME_RECAP_S = 180.0
     _SHUTDOWN_TIMEOUT_S = 15.0
     # Keep enough live PCM for the bounded provider setup handshake (15 s) and
     # leave a small margin for scheduling jitter, while still bounding memory.
@@ -744,6 +748,9 @@ class HybridRuntime:
         self._addressee_checks = 0
         # (generation, unanswered marker) the addressee check judged not meant for Reachy.
         self._not_addressed: tuple[int, float] | None = None
+        # The latest conversation's turns, in memory only, for a session started soon after it closed.
+        self._recap = ConversationRecap()
+        self._recap_heard_at = -math.inf
         self._state_observer = state_observer
         self._activity_observer: ActivityObserver | None = None
         self._transcript_observer: TranscriptObserver | None = None
@@ -1826,10 +1833,14 @@ class HybridRuntime:
             note = self._context_note() if self._context_note is not None else ""
             if note:
                 hint = f"{note}\n\n{hint}".strip()
+            resumed = self._resumed_recap(config.LOCAL_CONTEXT_MAX_CHARS // 2)
             # Gemini cuts the context at LOCAL_CONTEXT_MAX_CHARS; keep room for the hint at its end.
             initial_context = frame_activation_context(
-                ambient_text, config.LOCAL_CONTEXT_MAX_CHARS - (len(hint) + 2 if hint else 0)
+                ambient_text,
+                config.LOCAL_CONTEXT_MAX_CHARS - (len(hint) + 2 if hint else 0) - (len(resumed) + 2 if resumed else 0),
             )
+            if resumed:
+                initial_context = f"{resumed}\n\n{initial_context}".strip()
             if hint:
                 initial_context = f"{initial_context}\n\n{hint}".strip()
 
@@ -3218,6 +3229,17 @@ class HybridRuntime:
             except Exception as error:
                 logger.warning("Runtime activity observer failed: %s", type(error).__name__)
 
+    def _resumed_recap(self, max_chars: int) -> str:
+        """Return the last conversation's recent turns when it ended moments ago, else forget them."""
+        with self._lifecycle_lock:
+            if self._clock() - self._recap_heard_at > self._RESUME_RECAP_S:
+                self._recap.clear()
+                return ""
+            recap = self._recap.render(max_chars, RESUMED_HEADER)
+        if recap:
+            logger.info("Continuing the conversation from moments ago (%d characters of recent turns)", len(recap))
+        return recap
+
     def _on_handler_transcript(
         self,
         handler: ConversationHandler,
@@ -3228,6 +3250,10 @@ class HybridRuntime:
     ) -> None:
         if not self._is_current_handler(handler, generation):
             return
+        if text.strip():
+            with self._lifecycle_lock:
+                self._recap.observe(role, text, final)
+                self._recap_heard_at = self._clock()
         if role == "user" and text.strip():
             # Partial transcripts count: the user is mid-sentence long before Gemini finalizes the turn.
             with self._lifecycle_lock:

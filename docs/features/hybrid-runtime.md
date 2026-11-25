@@ -797,6 +797,13 @@ A conversation now ends in one of these ways, checked in this order by
    - Each reply restarts the window.
 5. **The inactivity timeout** (unchanged) is the backstop.
 
+**Called again soon after (2026-11-25):** however a conversation closed, if someone wakes him within 3 minutes
+(`_RESUME_RECAP_S`) of the last thing said in it, the new session opens with its last 12 turns (`ConversationRecap`,
+`RESUMED_HEADER`: don't greet again, remember what was said), using up to half of `LOCAL_CONTEXT_MAX_CHARS` ahead of
+the room transcript. The turns stay in memory only. On 2026-11-25 the addressee check closed a conversation, and 10 s
+later he had forgotten all of it. Tested in `tests/test_hybrid_runtime.py`
+(`test_called_again_soon_after_a_conversation_closed_continues_it`).
+
 The monitor task now always runs, so requested closes work even with both timeouts
 disabled.
 
