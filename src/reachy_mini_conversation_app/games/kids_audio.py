@@ -17,6 +17,8 @@ from pathlib import Path
 from collections.abc import Mapping, Callable, Sequence
 
 import numpy as np
+from numpy.typing import NDArray
+from scipy.ndimage import maximum_filter1d, minimum_filter1d, uniform_filter1d
 
 from reachy_mini_conversation_app.games.base import GameContext
 from reachy_mini_conversation_app.games.big_brain_audio import RATE, Audio, Clips, Sounds, join
@@ -34,6 +36,13 @@ JINGLES: Final[frozenset[str]] = frozenset(
 )
 # No sample louder than this (dB below full scale) after levelling.
 PEAK_DB: Final[float] = -1.0
+# Peaks over PEAK_DB are turned down by up to this much (a limiter) before the whole sound is; it dips over
+# LIMIT_ATTACK_S around each peak and comes back over LIMIT_RELEASE_S.
+LIMIT_DB: Final[float] = 20.0
+# A sound's level counts the moments within this many dB of its loudest moment, not its gaps.
+GATE_DB: Final[float] = 30.0
+LIMIT_ATTACK_S: Final[float] = 0.002
+LIMIT_RELEASE_S: Final[float] = 0.05
 # Music goes out in pieces of CHUNK_S, at most AHEAD_S ahead of what is playing, so it stops soon after a find.
 CHUNK_S: Final[float] = 0.5
 AHEAD_S: Final[float] = 0.8
@@ -42,15 +51,48 @@ LOOP_FADE_S: Final[float] = 0.4
 
 
 def leveled(samples: Audio, target_db: float) -> Audio:
-    """Return ``samples`` scaled to ``target_db`` RMS, less when a peak would pass PEAK_DB; silence unchanged."""
+    """Return ``samples`` at ``target_db`` RMS while it sounds, its brief peaks limited to PEAK_DB; silence unchanged.
+
+    The level is measured over the moments the sound is sounding (within GATE_DB of its loudest), so a sound with
+    gaps is not raised for them. The gain used to be cut so the highest peak stayed under PEAK_DB, so a sound with
+    sharp hits played far under the rest: Cinderella's midnight clock and the Nutcracker's nut crack (2026-11-25).
+    Now only the peaks are turned down, at most LIMIT_DB, and the gain is cut only past that.
+    """
     floats = samples.astype(np.float32)
-    rms = float(np.sqrt(np.mean(floats**2))) if len(floats) else 0.0
-    peak = float(np.abs(floats).max()) if len(floats) else 0.0
-    if rms < 1.0:
+    level = _sounding_rms(floats)
+    if level < 1.0:
         return samples
-    gain = min(10 ** (target_db / 20) * 32768 / rms, 10 ** (PEAK_DB / 20) * 32768 / peak)
-    scaled: Audio = np.clip(floats * gain, -32768, 32767).astype(np.int16)
+    ceiling = 10 ** (PEAK_DB / 20) * 32768
+    peak = float(np.abs(floats).max())
+    gain = min(10 ** (target_db / 20) * 32768 / level, ceiling * 10 ** (LIMIT_DB / 20) / peak)
+    scaled: Audio = np.clip(_limited(floats * gain, ceiling), -32768, 32767).astype(np.int16)
     return scaled
+
+
+def _sounding_rms(floats: NDArray[np.float32]) -> float:
+    """Return the RMS of the 50 ms frames within GATE_DB of the loudest one; 0 for silence."""
+    frame = max(1, int(RATE * 0.05))
+    usable = len(floats) // frame * frame
+    if usable == 0:
+        return float(np.sqrt(np.mean(floats**2))) if len(floats) else 0.0
+    power = np.mean(floats[:usable].reshape(-1, frame) ** 2, axis=1)
+    sounding = power[power >= power.max() * 10 ** (-GATE_DB / 10)]
+    return float(np.sqrt(np.mean(sounding))) if len(sounding) else 0.0
+
+
+def _limited(floats: NDArray[np.float32], ceiling: float) -> NDArray[np.float32]:
+    """Turn down only the moments over ``ceiling``: the gain dips ahead of each peak and recovers over LIMIT_RELEASE_S."""
+    level = np.abs(floats)
+    if level.max() <= ceiling:
+        return floats
+    attack = max(1, int(RATE * LIMIT_ATTACK_S))
+    # The loudest sample near each moment, looking ahead so the gain is already down when a peak arrives.
+    envelope = maximum_filter1d(level, size=2 * attack + 1)
+    reduction = np.minimum(1.0, ceiling / np.maximum(envelope, 1.0))
+    release = max(1, int(RATE * LIMIT_RELEASE_S))
+    smoothed = np.minimum(reduction, uniform_filter1d(minimum_filter1d(reduction, size=release), size=attack))
+    limited: NDArray[np.float32] = (floats * smoothed).astype(np.float32)
+    return limited
 
 
 def loopable(samples: Audio) -> Audio:

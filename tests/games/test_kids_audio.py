@@ -88,12 +88,31 @@ async def test_play_again_is_recorded_and_listens_for_the_answer(tmp_path: Path)
 
 
 def test_sounds_are_levelled_by_loudness_without_clipping() -> None:
-    """A quiet take is raised to its level and a loud one lowered; a sharp peak holds the gain back."""
+    """A quiet take is raised to its level and a loud one lowered; no sample passes PEAK_DB."""
     quiet, loud = kids_audio.leveled(_tone(1.0, 300), -24.0), kids_audio.leveled(_tone(1.0, 20000), -24.0)
     for samples in (quiet, loud):
         assert abs(20 * np.log10(np.sqrt(np.mean(samples.astype(np.float32) ** 2)) / 32768) + 24.0) < 0.1
     spiky = np.concatenate([_tone(1.0, 100), np.array([30000], dtype=np.int16)])
     assert int(np.abs(kids_audio.leveled(spiky, -6.0)).max()) <= int(32768 * 10 ** (kids_audio.PEAK_DB / 20)) + 1
+
+
+def test_a_sharp_hit_no_longer_holds_the_whole_sound_down() -> None:
+    """Cinderella's clock played 12 dB under the rest because of one peak (2026-11-25): now only the peak dips."""
+    body = (np.sin(np.arange(RATE, dtype=np.float32) * 2 * np.pi * 440 / RATE) * 300).astype(np.int16)
+    hit = body.copy()
+    hit[RATE // 2 : RATE // 2 + 24] = 5400  # a 1 ms click 25 dB over the body; it used to hold it 5 dB down
+    levelled = kids_audio.leveled(hit, -24.0).astype(np.float32)
+    assert np.abs(levelled).max() <= 32768 * 10 ** (kids_audio.PEAK_DB / 20) + 1
+    away = np.concatenate([levelled[: RATE // 4], levelled[3 * RATE // 4 :]])  # well away from the click
+    assert 20 * np.log10(np.sqrt(np.mean(away**2)) / 32768) > -27.0
+
+
+def test_a_sound_with_gaps_is_levelled_by_the_part_that_sounds() -> None:
+    """Half a second of tone then silence plays at the level of the tone, not raised for the silence."""
+    tone = (np.sin(np.arange(RATE // 2, dtype=np.float32) * 2 * np.pi * 440 / RATE) * 3000).astype(np.int16)
+    levelled = kids_audio.leveled(np.concatenate([tone, np.zeros(RATE * 2, dtype=np.int16)]), -24.0)
+    sounding = levelled[: RATE // 2].astype(np.float32)
+    assert abs(20 * np.log10(np.sqrt(np.mean(sounding**2)) / 32768) + 24.0) < 0.5
 
 
 def test_music_loops_without_a_jump() -> None:

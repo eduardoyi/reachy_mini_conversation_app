@@ -214,14 +214,16 @@ sound:
   # El Cascanueces (2026-11-11)
   nut_crack:
     seconds: 1.5
+    # The first take was a few faint cracks with near-silence between them (2026-11-25).
     prompt: >-
-      A wooden nutcracker snapping a walnut shell: a crisp, satisfying crack, then a few bits of shell tinkling onto a
-      plate.
+      A wooden nutcracker snapping a walnut shell, close up and clear: one loud, crisp, satisfying crack, then bits of
+      shell tinkling onto a plate.
   clock_midnight:
     seconds: 4
+    # The first take struck once and then rang faintly for 3.5 s, too quiet to hear (2026-11-25).
     prompt: >-
-      An old grandfather clock striking midnight in a quiet house: three slow, warm, deep bongs with a soft tick-tock
-      underneath, magical and mysterious, never scary.
+      A big old grandfather clock striking midnight, close up and clear: three loud, slow, warm, deep bongs evenly
+      spaced over the whole clip, each one full and ringing, magical and mysterious, never scary.
   toy_battle:
     seconds: 3
     prompt: >-
