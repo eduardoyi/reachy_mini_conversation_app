@@ -55,8 +55,8 @@ white ceiling lights and the plugs never take part) light up at a game's big mom
 **Room moods** (the dimmable white lights, today the seven IKEA ceiling lights): only lights that are on when the
 game first touches them take part, and each dims to a share of its own level, so the room never lights up for a
 game and comes back exactly. A game declares its mood (`Game.ambience`): Big Brain, Detectives, Sheeple and
-Ballpark play at "show" (45%), stories at "cozy" (30%); the camera games and Scribble Rush (drawings held up to the
-camera) leave the lights alone. The host sets the mood at the start and again on resume. Big Brain's bomb and the
+Ballpark play at "show" (45%); stories (since 2026-11-25, at the household's request; they dimmed to "cozy", 30%),
+the camera games and Scribble Rush (drawings held up to the camera) leave the lights alone. The host sets the mood at the start and again on resume. Big Brain's bomb and the
 Detectives reveal drop to "tense" (15%) and back; a winner gets "party": three pulses to full and down to 25%, then
 the game's mood again (Sheeple, Ballpark and Scribble Rush too, with a flash in the winning team's color).
 

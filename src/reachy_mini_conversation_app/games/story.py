@@ -205,7 +205,7 @@ class StoryGame(Game):
     """Tells one story, with the children joining in."""
 
     holds_head = True  # a pat on his head knocks on the door
-    ambience = "cozy"
+    # No room mood: the household asked on 2026-11-25 for stories to leave the lights alone (they dimmed to "cozy").
 
     def __init__(
         self,
