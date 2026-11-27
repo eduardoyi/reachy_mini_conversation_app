@@ -159,7 +159,23 @@ func openClient(ctx context.Context) (*whatsmeow.Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load device: %w", err)
 	}
+	useLatestVersion(ctx)
 	return whatsmeow.NewClient(device, waLog.Zerolog(waLogger).Sub("wa")), nil
+}
+
+// useLatestVersion announces the WhatsApp Web version web.whatsapp.com serves now, not the one the library was
+// built with: on 2026-11-26 WhatsApp turned the July build away ("Client outdated (405)") and no call went out
+// until this ran. Without the network it keeps the built-in one.
+func useLatestVersion(ctx context.Context) {
+	ask, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	latest, err := whatsmeow.GetLatestVersion(ask, nil)
+	if err != nil {
+		zerolog.Ctx(ctx).Warn().Err(err).Str("version", store.GetWAVersion().String()).Msg("latest WhatsApp Web version unknown; using the built-in one")
+		return
+	}
+	store.SetWAVersion(*latest)
+	zerolog.Ctx(ctx).Info().Str("version", latest.String()).Msg("WhatsApp Web version")
 }
 
 func pair(ctx context.Context, spareNumber string) error {
@@ -224,6 +240,13 @@ func connect(ctx context.Context) (*whatsmeow.Client, *meowcaller.Client, error)
 		diagRecorder = recorder
 	}
 	client := meowcaller.NewClient(wa, options...)
+	wa.AddEventHandler(func(evt any) {
+		if _, ok := evt.(*events.ClientOutdated); ok {
+			// The service stops so its LaunchAgent starts it again, which fetches the version WhatsApp wants now.
+			zerolog.Ctx(ctx).Error().Msg("WhatsApp says this client is outdated; stopping to start again with the current version")
+			os.Exit(3)
+		}
+	})
 	if err := wa.Connect(); err != nil {
 		return nil, nil, fmt.Errorf("connect: %w", err)
 	}

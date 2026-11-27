@@ -76,6 +76,11 @@ flowchart LR
   on each start), as GOWA is `com.eduardo.reachy-whatsapp`. It runs without `REACHY_CALLS_RECORD_DIR`, so no
   call is recorded. Restart: `launchctl kickstart -k gui/$(id -u)/com.eduardo.reachy-calls`; the app's events
   socket reconnects within 5 s. The approved list is read on every call, so edits need no restart.
+- On each start the service asks web.whatsapp.com for the current WhatsApp Web version and announces that one
+  (`useLatestVersion`), and if WhatsApp still says "Client outdated" it exits so its LaunchAgent starts it again.
+  On 2026-11-26 WhatsApp turned away the version built in with the July library (405) and calls failed with
+  "websocket not connected" until this was added. To deploy a rebuilt binary: `go build` in `tools/whatsapp-calls`,
+  copy it to `~/.local/share/reachy-whatsapp-calls/reachy-calls` on the mini, then kickstart the LaunchAgent.
 - `whatsapp_calls.py`: `CallLink` (one call over the WebSocket: mic out once answered, the other side in,
   the end reason), `load_callees` (names and spoken names from the approved list; numbers are not read),
   `call_pcm` (a captured frame's first channel at 16 kHz, as Gemini Live hears the room), `NoiseGate`
