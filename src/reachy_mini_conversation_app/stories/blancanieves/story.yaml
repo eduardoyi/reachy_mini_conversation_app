@@ -1,0 +1,370 @@
+# Blancanieves / Biancaneve (docs/plans/story-mode.md).
+# Our own telling for a 2- and a 4-year-old of the Brothers Grimm's Snow White (Sneewittchen, 1812/1857, public
+# domain): a vain queen's magic mirror says Blancanieves is the fairest; a kind huntsman lets her go in the forest;
+# she finds the seven dwarfs' little cottage; the queen, disguised, brings her an apple that sends her to sleep, and
+# she wakes up. Softened: no knife and no heart, no laces, no comb and no coffin; the apple only makes her sleep, on a
+# bed of flowers, and the piece of apple pops out with a sneeze or a hiccup; the mirror cracks and the queen runs off
+# grumbling, with no iron shoes. Nothing from the Disney film: the Grimm dwarfs have no names (only the oldest and the
+# smallest speak), none of its songs, and none of its looks (cast.yaml). About 6 to 7 minutes with 13 moments where the
+# children join in. Spanish is Venezuelan (ustedes, chévere, panquecas), Italian is standard.
+
+key: blancanieves
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: Blancanieves
+  it: Biancaneve
+names:
+  es: [blancanieves, blanca nieves, el cuento de blancanieves, la historia de blancanieves, el de blancanieves,
+       blancanieves y los siete enanitos, los siete enanitos, los enanitos, el espejito mágico, la manzana]
+  it: [biancaneve, la storia di biancaneve, la fiaba di biancaneve, quella di biancaneve, biancaneve e i sette nani,
+       i sette nani, i nani, lo specchio magico, la mela]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [blancanieves, enanitos, enanos, espejito, espejo, manzana, reina]
+  it: [biancaneve, nani, nanetti, specchio, specchietto, mela, regina]
+pitch:
+  es: "Un espejito mágico que siempre dice la verdad, siete enanitos mineros y una manzana con un truquito."
+  it: "Uno specchio magico che dice sempre la verità, sette piccoli minatori e una mela con un trucchetto."
+rules: >-
+  Reachy tells Blancanieves (the Brothers Grimm's Snow White: a vain queen's magic mirror says Blancanieves is the
+  fairest; a kind huntsman lets her run into the forest; she finds the seven dwarfs' little cottage and they let her
+  stay; the queen, disguised as an old apple seller, gives her an apple that sends her into a deep sleep; a sneeze or
+  a hiccup pops the piece of apple out and she wakes up, the mirror cracks and the queen runs off grumbling), about 6
+  to 7 minutes, in Spanish or Italian, with character voices, sounds and music. The dwarfs have no names. The children
+  join in: they say the mirror's rhyme, tiptoe through the forest, knock on the cottage door and the dwarfs' pickaxes
+  by patting his head, count the seven little chairs, sweep and tidy, shout "¡no abras la puerta!", call her to wake
+  up, cheer and dance, and pick small things (what to cook for the dwarfs, how to wake her). The story never waits for
+  long: if nobody joins in, it carries on.
+cover:
+  id: cover
+  picture: a little wooden cottage with a round door and seven tiny windows in a sunny forest clearing, the kind girl with the long dark braid waving from the doorway, three of the little miners walking home toward her with their candle-lantern helmets and pickaxes, the oldest with a long white beard and the smallest with a helmet too big for him
+  with: [blancanieves, enanitos]
+
+steps:
+  # The queen and her mirror -----------------------------------------------------------------------------------
+  - say: narrator
+    es: "[warm] Había una vez, en un castillo, una reina muy, muy presumida. ¡Y tenía un espejito mágico que siempre decía la verdad!"
+    it: "[warm] C'era una volta, in un castello, una regina tanto, tanto vanitosa. E aveva uno specchio magico che diceva sempre la verità!"
+  - scene:
+      id: mirror
+      picture: a grand castle room with tall windows, the vain queen in her spiky crown and huge round ruff admiring herself in the tall oval magic mirror on lion's paws, the friendly moustached face appearing in the glass, comic and never scary
+      with: [reina, espejo]
+      move: welcoming
+  - chorus:
+      ask:
+        es: "[mysterious, playful] Todas las mañanas, la reina le preguntaba. Díganlo con ella: ¡espejito, espejito, ¿quién es la más bonita?"
+        it: "[mysterious, playful] Ogni mattina, la regina gli chiedeva. Ditelo con lei: specchio, specchietto, chi è la più bella?"
+      done:
+        who: reina
+        es: "[proud, sing-song] Espejito, espejito... ¿quién es la más bonita de todo el reino?"
+        it: "[proud, sing-song] Specchio, specchietto... chi è la più bella di tutto il regno?"
+      without:
+        who: reina
+        es: "[proud, sing-song] Espejito, espejito... ¿quién es la más bonita de todo el reino?"
+        it: "[proud, sing-song] Specchio, specchietto... chi è la più bella di tutto il regno?"
+  - sound: nieves_mirror
+  - say: espejo
+    es: "[grand, theatrical] Mi reina, usted es muy bonita... ¡pero Blancanieves es más bonita, y tiene el corazón más bueno!"
+    it: "[grand, theatrical] Mia regina, voi siete molto bella... ma Biancaneve è più bella, e ha il cuore più buono!"
+  - say: reina
+    es: "[shocked, furious] ¿QUÉ? ¿Blancanieves? ¡Grrr! ¡Que se la lleven bien lejos, al bosque!"
+    it: "[shocked, furious] COSA? Biancaneve? Grrr! Portatela lontano, nel bosco!"
+
+  # The kind huntsman ------------------------------------------------------------------------------------------
+  - scene:
+      id: forest
+      picture: a deep forest of tall twisty trees, the kind big bearded huntsman with his feathered hat kneeling and gently pointing down a little path, the kind girl with the long dark braid and her short hooded cape looking at him, little rabbits and birds peeking out, no weapon anywhere
+      with: [cazador, blancanieves]
+      move: calming
+  - say: narrator
+    es: "[gentle] Pero el cazador de la reina era muy bueno. En el bosque le dijo bajito: «Corre, Blancanieves, escóndete... ¡y no vuelvas al castillo!»"
+    it: "[gentle] Ma il cacciatore della regina era molto buono. Nel bosco le disse piano: «Corri, Biancaneve, nasconditi... e non tornare al castello!»"
+  - copy:
+      ask:
+        es: "[whispers] El bosque estaba oscurito. Caminen con ella, despacito, en puntitas..."
+        it: "[whispers] Il bosco era buio buio. Camminate con lei, piano piano, in punta di piedi..."
+      done:
+        es: "[amazed, whispers] ¡Miren! Entre los árboles... ¡una casita chiquitica!"
+        it: "[amazed, whispers] Guardate! Tra gli alberi... una casetta piccolina!"
+      move: attentive
+      music: story_tiptoe
+      seconds: 7
+
+  # The little cottage -----------------------------------------------------------------------------------------
+  - scene:
+      id: cottage
+      picture: a tiny wooden cottage in a forest clearing with a round door, a mossy roof and seven tiny windows, the kind girl with the long dark braid standing at the little door, bending down because it is so small, about to knock
+      with: [blancanieves]
+      move: surprised
+  - pat:
+      ask:
+        es: "[playful] ¡Toquen la puertita! Golpecitos en mi cabeza: toc, toc, toc."
+        it: "[playful] Bussate alla porticina! Colpetti sulla testa: toc, toc, toc."
+      done:
+        es: "[curious, whispers] Nadie contestó... y la puerta estaba abierta."
+        it: "[curious, whispers] Nessuno rispose... e la porta era aperta."
+      without:
+        es: "[curious, whispers] ¡Toc, toc, toc! Nadie contestó... y la puerta estaba abierta."
+        it: "[curious, whispers] Toc, toc, toc! Nessuno rispose... e la porta era aperta."
+      sound: door_knock
+  - scene:
+      id: inside
+      picture: inside the tiny cottage, a long little table with seven tiny chairs in a row and seven tiny plates and cups, seven tiny beds against the wall, everything very dusty and messy with socks on the floor, the kind girl with the long dark braid looking around with a big smile
+      with: [blancanieves]
+      move: amazed
+  - chorus:
+      ask:
+        es: "[amazed] ¡Todo era chiquitico! ¿Cuántas sillitas hay? Cuéntenlas conmigo: una, dos, tres, cuatro, cinco, seis... ¡siete!"
+        it: "[amazed] Era tutto piccolino! Quante seggioline ci sono? Contatele con me: una, due, tre, quattro, cinque, sei... sette!"
+      done:
+        who: blancanieves
+        es: "[cheerful] ¡Siete sillitas, siete platicos y siete camitas! Pero... ¡qué desorden!"
+        it: "[cheerful] Sette seggioline, sette piattini e sette lettini! Ma... che disordine!"
+      without:
+        who: blancanieves
+        es: "[cheerful] ¡Siete sillitas, siete platicos y siete camitas! Pero... ¡qué desorden!"
+        it: "[cheerful] Sette seggioline, sette piattini e sette lettini! Ma... che disordine!"
+  - copy:
+      ask:
+        es: "[playful] ¡Ayúdenla a arreglar! Barran con la escoba, swish, swish... ¡y sacudan el polvo!"
+        it: "[playful] Aiutatela a mettere in ordine! Spazzate con la scopa, swish, swish... e togliete la polvere!"
+      done:
+        es: "[delighted] ¡Qué limpiecito quedó! Y Blancanieves, cansadita, se quedó dormida en las camitas."
+        it: "[delighted] Che pulito! E Biancaneve, stanchissima, si addormentò sui lettini."
+      move: happy
+      music: story_build
+      seconds: 8
+  - sound: snore
+
+  # The seven dwarfs -------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[mysterious] Al ratico, se oyó algo por el camino. Eran los dueños de la casita: ¡siete enanitos mineros!"
+    it: "[mysterious] Dopo un po', si sentì qualcosa sul sentiero. Erano i padroni della casetta: sette nanetti minatori!"
+  - pat:
+      ask:
+        es: "[playful] Hagan los picos de los enanitos, que vienen de la mina. Golpecitos en mi cabeza: tic, tac, tic, tac."
+        it: "[playful] Fate i picconi dei nanetti, che tornano dalla miniera. Colpetti sulla testa: tic, tac, tic, tac."
+      done:
+        es: "[excited] ¡Tic, tac! ¡Aquí vienen, en fila!"
+        it: "[excited] Tic, tac! Eccoli, in fila!"
+      without:
+        es: "[excited] ¡Tic, tac, tic, tac! ¡Aquí vienen, en fila!"
+        it: "[excited] Tic, tac, tic, tac! Eccoli, in fila!"
+      sound: nieves_pickaxe
+  - scene:
+      id: dwarfs
+      picture: three of the little miners peeking around the door of the bedroom with its row of tiny beds, staring in surprise at the kind girl with the long dark braid sleeping across the beds, the smallest one with his helmet slipping over one eye pointing at her, the oldest with the long white beard stroking his beard, the room now clean and tidy
+      with: [enanitos, blancanieves]
+      move: surprised
+  - say: enanito_chiquito
+    es: "[squeaky, surprised] ¡Miren! ¡Hay una muchacha dormida en mi camita!"
+    it: "[squeaky, surprised] Guardate! C'è una ragazza che dorme nel mio lettino!"
+  - say: blancanieves
+    es: "[waking, shy] ¡Ay! Hola... Soy Blancanieves. ¿Me puedo quedar con ustedes?"
+    it: "[waking, shy] Oh! Ciao... Sono Biancaneve. Posso restare con voi?"
+  - say: enanito_mayor
+    es: "[warm, slow] Claro que sí. Pero... ¿tú sabes cocinar? ¡Tenemos un hambre de mineros!"
+    it: "[warm, slow] Certo che sì. Ma... tu sai cucinare? Abbiamo una fame da minatori!"
+  - choice:
+      id: cook
+      ask:
+        es: "[curious] ¿Qué les cocina Blancanieves: una sopa calientica... o unas panquecas con miel?"
+        it: "[curious] Cosa cucina Biancaneve: una zuppa calda calda... o delle frittelle col miele?"
+      options:
+        soup:
+          words: {es: [sopa, una sopa, la sopa, sopita, calientica], it: [zuppa, una zuppa, la zuppa, minestra, calda]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que sopa!"
+            it: "[thoughtful] Mmm... secondo me, la zuppa!"
+          then:
+            who: enanito_chiquito
+            es: "[squeaky, delighted] ¡Sopa! ¡Sluurp! ¡La sopa más rica del bosque entero!"
+            it: "[squeaky, delighted] Zuppa! Sluurp! La zuppa più buona di tutto il bosco!"
+        pancakes:
+          words: {es: [panquecas, unas panquecas, panqueca, miel, con miel], it: [frittelle, delle frittelle, frittella, miele, col miele]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que panquecas!"
+            it: "[thoughtful] Mmm... secondo me, le frittelle!"
+          then:
+            who: enanito_chiquito
+            es: "[squeaky, delighted] ¡Panquecas! ¡Ñam! ¡Se me pegó la miel en la barba... y no tengo barba!"
+            it: "[squeaky, delighted] Frittelle! Gnam! Mi si è attaccato il miele alla barba... e non ho la barba!"
+  - scene:
+      id: supper
+      about: cook
+      with: [blancanieves, enanitos]
+      options:
+        soup: the seven little miners sitting on their seven tiny chairs at the little table, happily slurping soup from tiny bowls, the kind girl with the long dark braid ladling more soup from a big pot, cosy candlelight
+        pancakes: the little miners at the little table, happily eating tall stacks of pancakes dripping with honey, the smallest one with honey on his chin, the kind girl with the long dark braid flipping a pancake in a pan, cosy candlelight
+      move: happy
+  - say: narrator
+    es: "[warm] Los enanitos comieron hasta quedar llenitos. Y desde ese día, Blancanieves vivió con ellos en la casita del bosque."
+    it: "[warm] I nanetti mangiarono fino a scoppiare. E da quel giorno, Biancaneve visse con loro nella casetta del bosco."
+
+  # The apple --------------------------------------------------------------------------------------------------
+  - scene:
+      id: again
+      picture: the castle room, the vain queen in her spiky crown stamping her foot in a tantrum in front of the tall oval magic mirror, the moustached face in the glass looking a little worried, comic and never scary
+      with: [reina, espejo]
+      move: impatient
+  - chorus:
+      ask:
+        es: "[mysterious] Y en el castillo, la reina volvió a preguntar. ¡Díganlo otra vez: espejito, espejito!"
+        it: "[mysterious] E al castello, la regina chiese di nuovo. Ditelo un'altra volta: specchio, specchietto!"
+      done:
+        who: espejo
+        es: "[grand, theatrical] La más bonita es Blancanieves... ¡que vive en el bosque con siete enanitos!"
+        it: "[grand, theatrical] La più bella è Biancaneve... che vive nel bosco con sette nanetti!"
+      without:
+        who: espejo
+        es: "[grand, theatrical] La más bonita es Blancanieves... ¡que vive en el bosque con siete enanitos!"
+        it: "[grand, theatrical] La più bella è Biancaneve... che vive nel bosco con sette nanetti!"
+  - say: reina
+    es: "[scheming, cackling] ¿Ah, sí? Me voy a disfrazar de viejita... ¡y le llevo una manzana con un truquito de sueño! Ji, ji, ji."
+    it: "[scheming, cackling] Ah, sì? Mi travesto da vecchietta... e le porto una mela con un trucchetto del sonno! Ih, ih, ih."
+  - say: enanito_mayor
+    es: "[warm, serious] Nos vamos a la mina, Blancanieves. ¡No le abras la puerta a nadie!"
+    it: "[warm, serious] Andiamo in miniera, Biancaneve. Non aprire la porta a nessuno!"
+  - sound: door_knock
+  - scene:
+      id: seller
+      picture: the tiny cottage, the plump old apple seller with the flowery headscarf, enormous spectacles and fake round nose holding up one big shiny apple at the round door, the kind girl with the long dark braid peeking out of a little window beside it, comic and never scary
+      with: [vendedora, blancanieves]
+      move: attentive
+  - say: reina
+    es: "[old, croaky] ¡Manzanas, manzanitas dulces! ¡Ábreme la puerta, niña!"
+    it: "[old, croaky] Mele, melette dolci! Aprimi la porta, bambina!"
+  - chorus:
+      ask:
+        es: "[urgent, whispers] ¡Es la reina disfrazada! ¡Avísenle, todos juntos: no abras la puerta!"
+        it: "[urgent, whispers] È la regina travestita! Avvisatela, tutti insieme: non aprire la porta!"
+      done:
+        who: blancanieves
+        es: "[cheerful, innocent] ¡Tranquilos, no abro la puerta! Abro... ¡la ventanita!"
+        it: "[cheerful, innocent] Tranquilli, non apro la porta! Apro... la finestrella!"
+      without:
+        who: blancanieves
+        es: "[cheerful, innocent] Los enanitos dijeron que no abriera la puerta... ¡pues abro la ventanita!"
+        it: "[cheerful, innocent] I nanetti hanno detto di non aprire la porta... allora apro la finestrella!"
+  - say: narrator
+    es: "[playful, groaning] ¡Ay, no! La viejita le dio la manzana por la ventana... y Blancanieves le dio un mordisco."
+    it: "[playful, groaning] Oh, no! La vecchietta le diede la mela dalla finestra... e Biancaneve ne morse un pezzetto."
+  - sound: nieves_apple_bite
+  - say: narrator
+    es: "[whispers, slow] Y se quedó dormida. Profundamente dormida."
+    it: "[whispers, slow] E si addormentò. Profondamente addormentata."
+  - move: sleepy
+
+  # Waking up --------------------------------------------------------------------------------------------------
+  - scene:
+      id: flowers
+      picture: a sunny forest garden, the kind girl with the long dark braid sleeping peacefully with a little smile on a soft bed of flowers, the seven little miners standing around her with their helmets in their hands, the smallest one sniffling, butterflies around, calm and gentle
+      with: [blancanieves, enanitos]
+      move: calming
+  - say: narrator
+    es: "[gentle] Los enanitos llegaron y la acostaron en una camita de flores. ¿Cómo la despertamos?"
+    it: "[gentle] I nanetti arrivarono e la misero su un lettino di fiori. Come la svegliamo?"
+  - noise:
+      ask:
+        es: "[playful] ¡Llámenla, todos juntos: ¡Blancanieves, despierta!"
+        it: "[playful] Chiamatela, tutti insieme: Biancaneve, svegliati!"
+      louder:
+        es: "[playful] ¡Más fuerte! ¡Blancanieves, despiertaaa!"
+        it: "[playful] Più forte! Biancaneve, svegliatiii!"
+      done:
+        who: enanito_mayor
+        es: "[thoughtful, slow] Se movió un poquito... Tiene el pedacito de manzana atascado. ¡Hay que sacárselo!"
+        it: "[thoughtful, slow] Si è mossa un pochino... Ha il pezzetto di mela incastrato. Bisogna farlo uscire!"
+      without:
+        who: enanito_mayor
+        es: "[thoughtful, slow] Mmm... Tiene el pedacito de manzana atascado. ¡Hay que sacárselo!"
+        it: "[thoughtful, slow] Mmm... Ha il pezzetto di mela incastrato. Bisogna farlo uscire!"
+  - choice:
+      id: wake
+      ask:
+        es: "[curious] ¿Qué hacemos: le hacemos cosquillas en la nariz con una pluma... o le damos una palmadita en la espalda?"
+        it: "[curious] Cosa facciamo: le facciamo il solletico sul naso con una piuma... o le diamo un colpetto sulla schiena?"
+      options:
+        feather:
+          words: {es: [pluma, una pluma, cosquillas, nariz, la pluma], it: [piuma, una piuma, solletico, naso, la piuma]}
+          picked:
+            es: "[playful] Mmm... ¡yo digo que la pluma!"
+            it: "[playful] Mmm... secondo me, la piuma!"
+          then:
+            who: blancanieves
+            es: "[sneezes] Aaa... aaa... ¡AAACHÍS!"
+            it: "[sneezes] Eee... eee... ETCIÙ!"
+        pat:
+          words: {es: [palmadita, espalda, una palmadita, la espalda, palmada], it: [colpetto, schiena, un colpetto, la schiena, pacca]}
+          picked:
+            es: "[playful] Mmm... ¡yo digo que la palmadita!"
+            it: "[playful] Mmm... secondo me, il colpetto!"
+          then:
+            who: blancanieves
+            es: "[hiccups] ¡Hip! ¡HIP!"
+            it: "[hiccups] Hic! HIC!"
+  - sound: nieves_apple_pop
+  - scene:
+      id: awake
+      about: wake
+      with: [blancanieves, enanitos]
+      options:
+        feather: the kind girl with the long dark braid sitting up on the bed of flowers, wide awake and laughing, flower petals blowing everywhere, a little piece of apple flying off through the air, the oldest miner with the long white beard holding a long bird feather and laughing, the other little miners throwing their helmets up
+        pat: the kind girl with the long dark braid sitting up on the bed of flowers with a big comic hiccup, a little piece of apple flying out through the air, the oldest miner with the long white beard patting her back, the other little miners jumping for joy and throwing their helmets up
+      move: surprised
+  - say: blancanieves
+    es: "[surprised, laughing] ¡Uy! ¡Salió volando el pedacito de manzana! ¿Me quedé dormida?"
+    it: "[surprised, laughing] Oh! È volato via il pezzetto di mela! Mi sono addormentata?"
+
+  # The mirror cracks ------------------------------------------------------------------------------------------
+  - say: espejo
+    es: "[grand, delighted] ¡Mi reina! ¡Blancanieves se despertó! Y es la más bonita... ¡y la más buena de todas!"
+    it: "[grand, delighted] Mia regina! Biancaneve si è svegliata! Ed è la più bella... e la più buona di tutte!"
+  - sound: nieves_mirror_crack
+  - scene:
+      id: crack
+      picture: the castle room, the tall oval magic mirror with a big comic crack across the glass and the moustached face winking, the vain queen in her spiky crown running away out of the door with her crown falling off and her trailing sleeves flapping, comic and never scary
+      with: [espejo, reina]
+      move: laugh
+  - say: reina
+    es: "[furious, grumbling] ¡Grrr! ¡Espejo malcriado! ¡Me voy bien lejos, al otro lado de las montañas!"
+    it: "[furious, grumbling] Grrr! Specchio maleducato! Me ne vado lontano, dall'altra parte delle montagne!"
+  - sound: run_away
+  - noise:
+      ask:
+        es: "[excited] ¡Y la reina gruñona se fue para siempre! ¡Celebren con los enanitos: hurra!"
+        it: "[excited] E la regina brontolona se ne andò per sempre! Festeggiate con i nanetti: urrà!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡Hurraaa!"
+        it: "[excited] Più forte! Urràaa!"
+      done:
+        who: enanito_chiquito
+        es: "[squeaky, delighted] ¡Hurra! ¡Blancanieves se queda con nosotros!"
+        it: "[squeaky, delighted] Urrà! Biancaneve resta con noi!"
+      without:
+        who: enanito_chiquito
+        es: "[squeaky, delighted] ¡Hurra, hurra! ¡Blancanieves se queda con nosotros!"
+        it: "[squeaky, delighted] Urrà, urrà! Biancaneve resta con noi!"
+      sound: crowd_cheer
+
+  # The party --------------------------------------------------------------------------------------------------
+  - scene:
+      id: party
+      picture: a happy party in the sunny forest clearing in front of the tiny cottage, the kind girl with the long dark braid dancing in a circle with three of the little miners, the smallest one spinning with his big helmet flying, rabbits and birds dancing too, garlands of flowers
+      with: [blancanieves, enanitos]
+      move: dance
+  - copy:
+      ask:
+        es: "[excited] ¡Y armaron una fiesta en el bosque! ¡Bailen con ellos, en ronda, dando vueltas!"
+        it: "[excited] E fecero una festa nel bosco! Ballate con loro, in girotondo, girando girando!"
+      done:
+        es: "[laughing] ¡Qué fiesta tan chévere!"
+        it: "[laughing] Che bella festa!"
+      move: dance
+      music: story_dance
+      seconds: 9
+  - say: narrator
+    es: "[warm, playful] Y Blancanieves y los siete enanitos vivieron felices en su casita. Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E Biancaneve e i sette nanetti vissero felici nella loro casetta. E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

@@ -1,0 +1,318 @@
+# El león y el ratón / Il leone e il topo (docs/plans/story-mode.md).
+# Our own telling for small children of Aesop's fable The Lion and the Mouse (public domain): a little mouse wakes a
+# big lion, the lion lets him go laughing at the idea that something so small could ever help him, and later the
+# mouse gnaws through the net the lion is caught in. The fable is tiny, so the middle is ours: the lion is grand but
+# silly, the net is just left lying in the grass (no hunters), and an elephant, a giraffe and a hippo each try to free
+# him first and fail, so the smallest one is the hero. Nothing from Disney's The Lion King. About 5 minutes with 12
+# moments where the children join in. Spanish is Venezuelan (ustedes, chiquitico, chévere), Italian is standard.
+
+key: el_leon_y_el_raton
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: El león y el ratón
+  it: Il leone e il topo
+names:
+  es: [el leon y el raton, el leon y el ratoncito, leon y raton, el leon, el ratoncito, el raton, el cuento del leon,
+       el de leon, el cuento del raton, el de raton, el leon atrapado, la red]
+  it: [il leone e il topo, il leone e il topolino, leone e topo, il leone, il topolino, il topo, la storia del leone,
+       quella del leone, la storia del topolino, quella del topolino, la rete]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [leon, leoncito, red, melena, sabana]
+  it: [leone, leoncino, rete, criniera, savana]
+pitch:
+  es: "Un león enorme, un ratoncito chiquitico... ¿quién crees que va a salvar a quién?"
+  it: "Un leone enorme, un topolino piccolissimo... chi salverà chi?"
+rules: >-
+  Reachy tells Aesop's The Lion and the Mouse (a tiny mouse wakes a big, grand but silly lion; the lion catches him,
+  laughs at his promise to help one day, and lets him go; later the lion gets tangled in a net left in the grass, an
+  elephant, a giraffe and a hippo each try to free him and fail, and the little mouse gnaws through the ropes; they
+  become friends), about 5 minutes, in Spanish or Italian, with character voices, sounds and music. The children
+  join in: they snore with the lion, tiptoe with the mouse, tickle the lion awake by patting his head, beg "¡suéltame!",
+  roar for help, pull with the elephant, cheer for the little one, gnaw the ropes with fast pats, cheer, dance, and
+  pick small things (how the mouse wakes the lion, how they celebrate). The story never waits for long: if nobody joins
+  in, it carries on.
+cover:
+  id: cover
+  picture: a big, round, silly lion with an enormous shaggy mane lying in the tall grass of a sunny savanna under a flat-topped acacia tree, smiling down at a tiny mouse sitting on the tip of his nose, the mouse waving
+  with: [leon, mouse]
+
+steps:
+  # The sleeping lion ------------------------------------------------------------------------------------------
+  - scene:
+      id: nap
+      picture: a sunny savanna with tall grass and a flat-topped acacia tree, the big silly lion fast asleep on his back in the shade with his paws in the air, his tongue out and his enormous mane spread out like a pillow, comic and never scary
+      with: [leon]
+      move: sleepy
+  - say: narrator
+    es: "[warm] En la sabana, debajo de un árbol, dormía un león grandote, con una melena enorme. Y roncaba... ¡muchísimo!"
+    it: "[warm] Nella savana, sotto un albero, dormiva un leone grandissimo, con una criniera enorme. E russava... tantissimo!"
+  - noise:
+      ask:
+        es: "[playful, whispers] ¿Cómo ronca el león? Ronquen con él: rrrr... fiuuu..."
+        it: "[playful, whispers] Come russa il leone? Russate con lui: rrrr... fiuuu..."
+      louder:
+        es: "[playful] ¡Más fuerte, que es un león! ¡RRRRR... fiuuu!"
+        it: "[playful] Più forte, che è un leone! RRRRR... fiuuu!"
+      done:
+        es: "[laughing softly] ¡Ja, ja! ¡Hasta las hojas del árbol temblaban!"
+        it: "[laughing softly] Ah, ah! Tremavano perfino le foglie dell'albero!"
+      without:
+        es: "[laughing softly] Rrrr... fiuuu... ¡Hasta las hojas del árbol temblaban!"
+        it: "[laughing softly] Rrrr... fiuuu... Tremavano perfino le foglie dell'albero!"
+      sound: giant_snore
+
+  # The little mouse -------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[curious] Y por ahí venía un ratoncito chiquitico, buscando semillitas."
+    it: "[curious] E da lì passava un topolino piccolissimo, che cercava semini."
+  - say: mouse
+    es: "[squeaky, curious] ¿Y esta montaña peluda? ¡Qué chévere! ¡Voy a subirme!"
+    it: "[squeaky, curious] E questa montagna pelosa? Che bello! Ci salgo sopra!"
+  - copy:
+      ask:
+        es: "[whispers] Caminen en puntitas con el ratoncito, despacito, despacito... ¡que no se despierte el león!"
+        it: "[whispers] Camminate in punta di piedi con il topolino, piano piano... che il leone non si svegli!"
+      done:
+        es: "[whispers, amazed] ¡Y el ratoncito llegó hasta la nariz del león!"
+        it: "[whispers, amazed] E il topolino arrivò fino al naso del leone!"
+      move: attentive
+      music: story_tiptoe
+      seconds: 7
+  - scene:
+      id: nose
+      picture: close up of the big silly lion still asleep, the tiny mouse standing on the tip of his big round nose, looking down curiously at his long whiskers, comic
+      with: [leon, mouse]
+      move: surprised
+  - choice:
+      id: wake
+      ask:
+        es: "[curious, playful] ¿Qué hace el ratoncito: le hace cosquillas en la nariz... o le jala un bigote?"
+        it: "[curious, playful] Cosa fa il topolino: gli fa il solletico sul naso... o gli tira un baffo?"
+      options:
+        tickle:
+          words: {es: [cosquillas, la nariz, nariz, cosquilla, hacerle cosquillas], it: [solletico, il naso, naso, fare il solletico]}
+          picked:
+            es: "[playful] Mmm... ¡yo digo que cosquillas!"
+            it: "[playful] Mmm... secondo me, il solletico!"
+          then:
+            es: "[playful] El ratoncito le hizo cosquillitas en la nariz con su colita..."
+            it: "[playful] Il topolino gli fece il solletico sul naso con la codina..."
+        whisker:
+          words: {es: [bigote, un bigote, jalar, jala, el bigote, bigotes], it: [baffo, un baffo, tirare, tira, il baffo, baffi]}
+          picked:
+            es: "[playful] Mmm... ¡yo digo que el bigote!"
+            it: "[playful] Mmm... secondo me, il baffo!"
+          then:
+            es: "[playful] El ratoncito agarró un bigote del león y... ¡lo jaló!"
+            it: "[playful] Il topolino prese un baffo del leone e... lo tirò!"
+  - pat:
+      ask:
+        es: "[playful] ¡Ayúdenlo! Golpecitos rapiditos en mi cabeza... ¡a ver si se despierta!"
+        it: "[playful] Aiutatelo! Colpetti veloci sulla testa... vediamo se si sveglia!"
+      done:
+        who: leon
+        es: "[booming, sneezing] Ah... ah... ¡AAACHÍS! ¿Quién me despierta?"
+        it: "[booming, sneezing] Ah... ah... ETCIÙÙÙ! Chi mi sveglia?"
+      without:
+        who: leon
+        es: "[booming, sneezing] Ah... ah... ¡AAACHÍS! ¿Quién me despierta?"
+        it: "[booming, sneezing] Ah... ah... ETCIÙÙÙ! Chi mi sveglia?"
+      sound: leon_sneeze
+
+  # Caught, and let go -----------------------------------------------------------------------------------------
+  - scene:
+      id: caught
+      about: wake
+      with: [leon, mouse]
+      options:
+        tickle: the big silly lion sitting up with a huge sneeze, his mane all puffed up, gently holding the tiny mouse by the tail between two big paws, the mouse dangling with its little paws together begging, comic and never scary
+        whisker: the big silly lion sitting up rubbing his nose, one long whisker bent, gently holding the tiny mouse by the tail between two big paws, the mouse dangling with its little paws together begging, comic and never scary
+      move: surprised
+  - say: leon
+    es: "[booming, grand] ¡Ajá! ¡Un ratón! ¡Yo soy el león, el rey de la sabana! ¿Y tú me despiertas?"
+    it: "[booming, grand] Ah-ha! Un topo! Io sono il leone, il re della savana! E tu mi svegli?"
+  - chorus:
+      ask:
+        es: "[whispers, playful] ¡Ayuden al ratoncito! Digan con él: ¡suéltame, algún día te ayudaré!"
+        it: "[whispers, playful] Aiutate il topolino! Dite con lui: lasciami, un giorno ti aiuterò!"
+      done:
+        who: mouse
+        es: "[squeaky, pleading] ¡Suéltame, señor león! ¡Algún día te ayudaré, te lo prometo!"
+        it: "[squeaky, pleading] Lasciami, signor leone! Un giorno ti aiuterò, te lo prometto!"
+      without:
+        who: mouse
+        es: "[squeaky, pleading] ¡Suéltame, señor león! ¡Algún día te ayudaré, te lo prometo!"
+        it: "[squeaky, pleading] Lasciami, signor leone! Un giorno ti aiuterò, te lo prometto!"
+  - say: leon
+    es: "[laughing, booming] ¡Ja, ja, ja! ¿Tú? ¿Ayudarme a mí? ¿Tan chiquitico? ¡Ja, ja! Bueno, vete, me hiciste reír."
+    it: "[laughing, booming] Ah, ah, ah! Tu? Aiutare me? Così piccolino? Ah, ah! Va bene, vai, mi hai fatto ridere."
+  - sound: mouse_squeak
+
+  # The net ----------------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[mysterious] Unos días después, el león paseaba muy orgulloso por la sabana... y no vio una red escondida en el pasto."
+    it: "[mysterious] Qualche giorno dopo, il leone passeggiava tutto fiero per la savana... e non vide una rete nascosta nell'erba."
+  - sound: leon_net
+  - scene:
+      id: net
+      picture: the big silly lion tangled up in a big rope net lying in the tall grass of the savanna, his mane poking out through the holes, one paw stuck up in the air, looking very surprised, comic and never scary, no people anywhere
+      with: [leon]
+      move: scared
+  - say: leon
+    es: "[booming, flustered] ¡Ay! ¡Una red! ¡No me puedo mover! ¡Auxilio!"
+    it: "[booming, flustered] Ahi! Una rete! Non riesco a muovermi! Aiuto!"
+  - noise:
+      ask:
+        es: "[excited] ¡Rujan con el león para pedir ayuda! Todos juntos: ¡GRAUUU!"
+        it: "[excited] Ruggite con il leone per chiedere aiuto! Tutti insieme: GRAUUU!"
+      louder:
+        es: "[excited] ¡Más fuerte, que lo oigan en toda la sabana! ¡GRAUUUU!"
+        it: "[excited] Più forte, che vi sentano in tutta la savana! GRAUUUU!"
+      done:
+        es: "[amazed] ¡Uy! ¡Los oyeron todos los animales!"
+        it: "[amazed] Oh! Li hanno sentiti tutti gli animali!"
+      without:
+        es: "[amazed] ¡GRAUUU! ¡Lo oyeron todos los animales!"
+        it: "[amazed] GRAUUU! Lo hanno sentito tutti gli animali!"
+      sound: leon_roar
+
+  # The big animals try ----------------------------------------------------------------------------------------
+  - sound: leon_trumpet
+  - scene:
+      id: big
+      picture: next to the big silly lion tangled in the rope net, a big round elephant pulling a rope with his trunk, a very tall giraffe bending her long neck down to bite the net, and a fat hippo sitting on the grass scratching his head, all three puzzled, comic
+      with: [leon, elefante, jirafa, hipopotamo]
+      move: thinking
+  - say: elefante
+    es: "[deep, slow] Tranquilo, león. Yo soy el más fuerte. ¡Te saco con mi trompa!"
+    it: "[deep, slow] Tranquillo, leone. Io sono il più forte. Ti tiro fuori con la proboscide!"
+  - copy:
+      ask:
+        es: "[excited] ¡Estiren el brazo como una trompa y jalen con el elefante! Uno, dos, tres... ¡jaaalen!"
+        it: "[excited] Allungate il braccio come una proboscide e tirate con l'elefante! Uno, due, tre... tiraaate!"
+      done:
+        es: "[surprised] Jalaron y jalaron... ¡pero la red se apretó más!"
+        it: "[surprised] Tirarono e tirarono... ma la rete si strinse di più!"
+      move: excited
+      music: story_march
+      seconds: 6
+  - say: jirafa
+    es: "[chatty, confident] ¡Ay, déjenme a mí! Con mi cuello larguísimo, la desato desde arriba."
+    it: "[chatty, confident] Oh, lasciate fare a me! Con il mio collo lunghissimo, la sciolgo dall'alto."
+  - say: narrator
+    es: "[playful] Pero la jirafa tiró de un nudo... ¡y se le enredó la cabeza!"
+    it: "[playful] Ma la giraffa tirò un nodo... e ci restò impigliata con la testa!"
+  - say: hipopotamo
+    es: "[grumbly, goofy] Mmm... ¿y si me siento encima? ¡Así se rompe!"
+    it: "[grumbly, goofy] Mmm... e se mi siedo sopra? Così si rompe!"
+  - say: leon
+    es: "[booming, squashed] ¡Nooo! ¡Ay, ay, que me aplastas!"
+    it: "[booming, squashed] Nooo! Ahi, ahi, mi schiacci!"
+
+  # The little one helps ---------------------------------------------------------------------------------------
+  - say: mouse
+    es: "[squeaky, brave] ¡Permiso, permiso! ¡Yo te ayudo, señor león!"
+    it: "[squeaky, brave] Permesso, permesso! Ti aiuto io, signor leone!"
+  - say: hipopotamo
+    es: "[laughing, goofy] ¿Tú? ¿Tan chiquitico? ¡Ja, ja!"
+    it: "[laughing, goofy] Tu? Così piccolino? Ah, ah!"
+  - chorus:
+      ask:
+        es: "[excited] ¡Díganles a los grandotes: el chiquitico sí puede!"
+        it: "[excited] Dite ai grandi: il piccolino ce la fa!"
+      done:
+        es: "[proud] ¡Eso! ¡El chiquitico sí puede!"
+        it: "[proud] Bravi! Il piccolino ce la fa!"
+      without:
+        es: "[proud] ¡El chiquitico sí puede!"
+        it: "[proud] Il piccolino ce la fa!"
+  - scene:
+      id: gnaw
+      picture: the tiny mouse busily gnawing through a thick rope of the net with his little front teeth, rope bits flying, the big silly lion inside the net watching him with wide hopeful eyes, the elephant, the giraffe and the hippo looking on amazed, comic
+      with: [mouse, leon, elefante, jirafa, hipopotamo]
+      move: attentive
+  - pat:
+      ask:
+        es: "[excited] ¡Ayuden al ratoncito a roer la soga! Golpecitos rapidísimos en mi cabeza: ¡ñiqui, ñiqui, ñiqui!"
+        it: "[excited] Aiutate il topolino a rosicchiare la corda! Colpetti velocissimi sulla testa: gnic, gnic, gnic!"
+      done:
+        es: "[amazed] ¡Crac! ¡Crac! ¡Se rompió la red!"
+        it: "[amazed] Crac! Crac! La rete si è rotta!"
+      without:
+        es: "[amazed] Ñiqui, ñiqui... ¡crac! ¡Se rompió la red!"
+        it: "[amazed] Gnic, gnic... crac! La rete si è rotta!"
+      sound: leon_gnaw
+
+  # Friends ----------------------------------------------------------------------------------------------------
+  - scene:
+      id: free
+      picture: the big silly lion standing free and happy on four legs beside a heap of chewed-up rope, the tiny mouse proudly sitting on top of his mane, the elephant, the giraffe and the hippo clapping and smiling around them on the sunny savanna
+      with: [leon, mouse, elefante, jirafa, hipopotamo]
+      move: happy
+  - say: leon
+    es: "[booming, moved] ¡Gracias, ratoncito! Tenías razón: ¡hasta el más chiquitico puede ayudar al más grandote!"
+    it: "[booming, moved] Grazie, topolino! Avevi ragione: anche il più piccolo può aiutare il più grande!"
+  - noise:
+      ask:
+        es: "[excited] ¡Aplaudan al ratoncito, el héroe de la sabana! ¡Bravooo!"
+        it: "[excited] Applaudite il topolino, l'eroe della savana! Bravooo!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡Bravo, ratoncito!"
+        it: "[excited] Più forte! Bravo, topolino!"
+      done:
+        who: mouse
+        es: "[squeaky, shy, happy] ¡Ay, gracias! ¡Je, je!"
+        it: "[squeaky, shy, happy] Oh, grazie! Ih, ih!"
+      without:
+        who: mouse
+        es: "[squeaky, shy, happy] ¡Ay, gracias! ¡Je, je!"
+        it: "[squeaky, shy, happy] Oh, grazie! Ih, ih!"
+      sound: crowd_cheer
+  - choice:
+      id: party
+      ask:
+        es: "[curious] ¿Y cómo celebran: el ratoncito da un paseo en la melena del león... o hacen una fiesta con queso?"
+        it: "[curious] E come festeggiano: il topolino fa un giro sulla criniera del leone... o fanno una festa col formaggio?"
+      options:
+        ride:
+          words: {es: [paseo, melena, la melena, un paseo, pasear, montarse], it: [giro, criniera, un giro, la criniera, cavalcare]}
+          picked:
+            es: "[excited] Mmm... ¡yo digo que un paseo en la melena!"
+            it: "[excited] Mmm... secondo me, un giro sulla criniera!"
+          then:
+            who: mouse
+            es: "[squeaky, delighted] ¡Arre, león! ¡Wiii! ¡Qué alto se ve todo desde aquí!"
+            it: "[squeaky, delighted] Vai, leone! Uiii! Com'è tutto alto da quassù!"
+        cheese:
+          words: {es: [queso, fiesta, una fiesta, el queso, fiesta con queso], it: [formaggio, festa, una festa, il formaggio, festa col formaggio]}
+          picked:
+            es: "[excited] Mmm... ¡yo digo que una fiesta con queso!"
+            it: "[excited] Mmm... secondo me, una festa col formaggio!"
+          then:
+            who: leon
+            es: "[booming, jolly] ¡Un queso gigante para mi amigo! ¡Y uno chiquitico para mí! ¡Ja, ja!"
+            it: "[booming, jolly] Un formaggio gigante per il mio amico! E uno piccolino per me! Ah, ah!"
+  - scene:
+      id: celebrate
+      about: party
+      with: [leon, mouse, elefante, jirafa, hipopotamo]
+      options:
+        ride: the big silly lion trotting happily across the sunny savanna with the tiny mouse riding on top of his mane holding on with both paws and cheering, the elephant, the giraffe and the hippo following behind, dancing
+        cheese: a party on the sunny savanna under the acacia tree, the tiny mouse hugging a gigantic round cheese with holes, the big silly lion nibbling a tiny piece of cheese, the elephant, the giraffe and the hippo dancing around them
+      move: loving
+  - copy:
+      ask:
+        es: "[excited] ¡Y todos bailaron en la sabana! ¡Bailen con ellos: como el león grandote... y como el ratoncito chiquitico!"
+        it: "[excited] E tutti ballarono nella savana! Ballate con loro: come il leone grandissimo... e come il topolino piccolino!"
+      done:
+        es: "[laughing] ¡Qué fiesta tan chévere!"
+        it: "[laughing] Che bella festa!"
+      move: dance
+      music: story_dance
+      seconds: 8
+  - say: narrator
+    es: "[warm, playful] Y desde ese día, el león y el ratón fueron los mejores amigos. Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E da quel giorno, il leone e il topolino furono i migliori amici. E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

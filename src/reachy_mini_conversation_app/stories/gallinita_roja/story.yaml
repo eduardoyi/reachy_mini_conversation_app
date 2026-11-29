@@ -1,0 +1,314 @@
+# La gallinita roja / La gallinella rossa (docs/plans/story-mode.md).
+# Our own telling for small children of the folk tale The Little Red Hen (public domain): the hen finds a grain of
+# wheat and asks at every step, plant, water, harvest, the mill and the oven, "¿quién me ayuda?", and the lazy duck,
+# cat and piglet all say "¡yo no!". When the bread is ready everyone wants some, and the children decide: share it
+# if they promise to help next time, or first they set the table and wash up. Either way it ends kindly: the next
+# morning the three help plant a new grain, and "¡yo no!" turns into "¡yo sí!". Made for the 2-year-old: short, very
+# repetitive, a chorus that grows. About 5 minutes with 12 moments where the children join in. Spanish is
+# Venezuelan (flojo, chévere), Italian is standard.
+
+key: gallinita_roja
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: La gallinita roja
+  it: La gallinella rossa
+names:
+  es: [la gallinita roja, gallinita roja, la gallinita, gallinita, el cuento de la gallinita, el de la gallinita,
+       la gallina roja, el granito de trigo, el trigo, el pan, el cuento del pan, yo no]
+  it: [la gallinella rossa, gallinella rossa, la gallinella, gallinella, la storia della gallinella,
+       quella della gallinella, la gallina rossa, il chicco di grano, il grano, il pane, la storia del pane, io no]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [gallinita, trigo, granito, molino, harina]
+  it: [gallinella, grano, chicco, mulino, farina]
+pitch:
+  es: "La gallinita encontró un granito de trigo. ¿Quién la ayuda? ¡Yo no! ¡Yo no! ¡Yo no!"
+  it: "La gallinella ha trovato un chicco di grano. Chi l'aiuta? Io no! Io no! Io no!"
+rules: >-
+  Reachy tells The Little Red Hen (the hen finds a grain of wheat and asks at every step, plant it, water it,
+  harvest it, take it to the mill, bake the bread, who will help her; the lazy duck, cat and piglet always say "I
+  won't"; when the bread is ready everyone wants some, and the children decide what happens; the next day they all
+  help), about 5 minutes, in Spanish or Italian, with character voices, sounds and music. The children join in: they
+  shout every "¡yo no!" with the lazy animals, dig and knead by patting his head, water the plant, blow the windmill
+  round, smell the bread, pick how it ends, and at the end shout "¡yo sí!". The story never waits for long: if
+  nobody joins in, it carries on.
+cover:
+  id: cover
+  picture: a little hen in a kerchief and apron proudly holding up a big golden loaf of bread in front of her cosy farmhouse, a lazy duck, a lazy cat and a lazy little piglet peeking at the bread with big hungry eyes
+  with: [gallinita, pato_flojo, cat, cerdito]
+
+steps:
+  # The grain of wheat -----------------------------------------------------------------------------------------
+  - scene:
+      id: grain
+      picture: a sunny farmyard, the little hen in her kerchief and apron bending down and finding one tiny shiny grain of wheat on the ground, looking at it with delight
+      with: [gallinita]
+      move: welcoming
+  - say: narrator
+    es: "[warm] Había una vez una gallinita muy trabajadora. Un día, picoteando en el patio, encontró... ¡un granito de trigo!"
+    it: "[warm] C'era una volta una gallinella molto laboriosa. Un giorno, beccando nel cortile, trovò... un chicco di grano!"
+  - noise:
+      ask:
+        es: "[playful] ¿Cómo hace la gallinita? Todos juntos: ¡coc, coc, cocorocó!"
+        it: "[playful] Come fa la gallinella? Tutti insieme: coccodè, coccodè!"
+      louder:
+        es: "[playful] ¡Más fuerte, que está contenta! ¡Coc, coc, cocorocóóó!"
+        it: "[playful] Più forte, che è contenta! Coccodè, coccodèèè!"
+      done:
+        es: "[delighted] ¡Qué gallinita tan contenta!"
+        it: "[delighted] Che gallinella contenta!"
+      without:
+        es: "[delighted] ¡Coc, coc! ¡Qué gallinita tan contenta!"
+        it: "[delighted] Coccodè! Che gallinella contenta!"
+      sound: hen_cluck
+  - say: gallinita
+    es: "[cheerful] Si lo siembro, crecerá trigo, ¡y con el trigo haré pan! ¿Quién me ayuda a sembrarlo?"
+    it: "[cheerful] Se lo semino, crescerà il grano, e con il grano farò il pane! Chi mi aiuta a seminarlo?"
+  - scene:
+      id: lazy
+      picture: the sunny farmyard, a lazy duck floating on his back in a little pond, a lazy cat sleeping curled up on a fence, a lazy little piglet rolling happily in a mud puddle, the little hen in front of them asking with her wing raised
+      with: [pato_flojo, cat, cerdito, gallinita]
+      move: attentive
+  - say: pato_flojo
+    es: "[lazy, yawning] ¡Yo no! Yo estoy nadando."
+    it: "[lazy, yawning] Io no! Io sto nuotando."
+  - say: cat
+    es: "[sleepy, drawling] ¡Yo nooo! Yo estoy durmiendo."
+    it: "[sleepy, drawling] Io nooo! Io sto dormendo."
+  - say: cerdito
+    es: "[giggly] ¡Yo no! Yo estoy en el barro."
+    it: "[giggly] Io no! Io sto nel fango."
+  - say: gallinita
+    es: "[determined] ¡Pues lo siembro yo solita!"
+    it: "[determined] Allora lo semino da sola!"
+  - pat:
+      ask:
+        es: "[playful] ¡Ayuden a la gallinita a cavar! Golpecitos en mi cabeza: ¡pica, pica, pica!"
+        it: "[playful] Aiutate la gallinella a scavare! Colpetti sulla testa: scava, scava, scava!"
+      done:
+        es: "[delighted] ¡Listo! El granito quedó sembradito en la tierra."
+        it: "[delighted] Fatto! Il chicco è seminato nella terra."
+      without:
+        es: "[delighted] ¡Pica, pica! ¡Listo! El granito quedó sembradito."
+        it: "[delighted] Scava, scava! Fatto! Il chicco è seminato."
+      sound: gallinita_dig
+
+  # Water and harvest ------------------------------------------------------------------------------------------
+  - scene:
+      id: water
+      picture: the little hen in her kerchief and apron watering a tiny green sprout with a little watering can, the lazy duck, the lazy cat and the lazy little piglet lying in the shade of a tree nearby, not helping
+      with: [gallinita, pato_flojo, cat, cerdito]
+      move: attentive
+  - say: gallinita
+    es: "[cheerful] Ahora hay que regarlo. ¿Quién me ayuda?"
+    it: "[cheerful] Adesso bisogna annaffiarlo. Chi mi aiuta?"
+  - chorus:
+      ask:
+        es: "[whispers, playful] ¿Qué dicen el pato, el gato y el cerdito? ¡Díganlo con ellos: yo no!"
+        it: "[whispers, playful] Cosa dicono l'anatra, il gatto e il maialino? Ditelo con loro: io no!"
+      done:
+        es: "[playful] ¡Yo no! ¡Yo no! ¡Yo no! Ay, qué flojos..."
+        it: "[playful] Io no! Io no! Io no! Che pigroni..."
+      without:
+        es: "[playful] ¡Yo no!, dijo el pato. ¡Yo no!, dijo el gato. ¡Yo no!, dijo el cerdito."
+        it: "[playful] Io no!, disse l'anatra. Io no!, disse il gatto. Io no!, disse il maialino."
+  - noise:
+      ask:
+        es: "[playful] ¡Riéguenlo ustedes con la gallinita! Hagan como la regadera: ¡chsss, chsss!"
+        it: "[playful] Annaffiatelo voi con la gallinella! Fate come l'annaffiatoio: ciuff, ciuff!"
+      louder:
+        es: "[playful] ¡Más agüita! ¡Chssss, chssss!"
+        it: "[playful] Più acqua! Ciuffff, ciuffff!"
+      done:
+        es: "[amazed] ¡Miren! El trigo creció, y creció... ¡altísimo y dorado!"
+        it: "[amazed] Guardate! Il grano crebbe, e crebbe... altissimo e dorato!"
+      without:
+        es: "[amazed] ¡Chsss! ¡Miren! El trigo creció... ¡altísimo y dorado!"
+        it: "[amazed] Ciuff! Guardate! Il grano crebbe... altissimo e dorato!"
+      sound: gallinita_water
+  - scene:
+      id: harvest
+      picture: a field of tall golden wheat taller than the little hen, the little hen in her kerchief and apron cutting the wheat with a small sickle and tying it in bundles, the lazy cat stretching and yawning at the edge of the field
+      with: [gallinita, cat]
+      move: excited
+  - say: gallinita
+    es: "[cheerful] ¡Hay que cortar el trigo! ¿Quién me ayuda?"
+    it: "[cheerful] Bisogna tagliare il grano! Chi mi aiuta?"
+  - chorus:
+      ask:
+        es: "[playful] ¡Todos juntos, como los flojos: yo no!"
+        it: "[playful] Tutti insieme, come i pigroni: io no!"
+      done:
+        who: cat
+        es: "[sleepy, drawling] ¡Yo nooo! Tengo mucho sueñooo..."
+        it: "[sleepy, drawling] Io nooo! Ho tanto sonnooo..."
+      without:
+        who: cat
+        es: "[sleepy, drawling] ¡Yo nooo! Tengo mucho sueñooo..."
+        it: "[sleepy, drawling] Io nooo! Ho tanto sonnooo..."
+  - copy:
+      ask:
+        es: "[playful] ¡Corten el trigo con la gallinita! Brazos de un lado a otro: ¡zas, zas, zas!"
+        it: "[playful] Tagliate il grano con la gallinella! Braccia da una parte all'altra: zac, zac, zac!"
+      done:
+        es: "[delighted] ¡Todo el trigo cortadito y amarrado!"
+        it: "[delighted] Tutto il grano tagliato e legato!"
+      move: excited
+      music: story_build
+      seconds: 7
+
+  # The mill ---------------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[playful] La gallinita llevó el trigo al molino de viento, para hacer harina. Pero... ¡el viento no soplaba!"
+    it: "[playful] La gallinella portò il grano al mulino a vento, per fare la farina. Ma... il vento non soffiava!"
+  - scene:
+      id: mill
+      picture: an old windmill on a little hill with its big sails standing still, the little hen in her kerchief and apron next to a sack of wheat looking up at it puzzled, the lazy little piglet lying in the grass below, not helping
+      with: [gallinita, cerdito]
+      move: surprised
+  - say: gallinita
+    es: "[worried] ¡Ay! ¿Quién me ayuda a mover el molino?"
+    it: "[worried] Oh! Chi mi aiuta a far girare il mulino?"
+  - say: cerdito
+    es: "[giggly] ¡Yo no! Me da flojera."
+    it: "[giggly] Io no! Che fatica."
+  - noise:
+      ask:
+        es: "[excited] ¡Ustedes sí pueden! Soplen fuertísimo para que gire el molino: ¡fuuuuu!"
+        it: "[excited] Voi sì che potete! Soffiate fortissimo per far girare il mulino: fuuuuu!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡FUUUUUU!"
+        it: "[excited] Più forte! FUUUUUU!"
+      done:
+        es: "[amazed] ¡Gira, gira, gira! ¡Qué fuerza tienen! Y el trigo se volvió harina blanquita."
+        it: "[amazed] Gira, gira, gira! Che forza avete! E il grano diventò farina bianca."
+      without:
+        es: "[amazed] ¡Fuuuu! ¡Gira, gira! Y el trigo se volvió harina blanquita."
+        it: "[amazed] Fuuuu! Gira, gira! E il grano diventò farina bianca."
+      sound: gallinita_mill
+
+  # The bread --------------------------------------------------------------------------------------------------
+  - scene:
+      id: bake
+      picture: a cosy farmhouse kitchen, the little hen in her kerchief and apron kneading a big ball of dough on a wooden table covered in flour, a warm brick oven behind her, the lazy duck peeking in through the window
+      with: [gallinita, pato_flojo]
+      move: attentive
+  - say: gallinita
+    es: "[cheerful] Y ahora, ¡a hacer el pan! ¿Quién me ayuda?"
+    it: "[cheerful] E adesso, facciamo il pane! Chi mi aiuta?"
+  - chorus:
+      ask:
+        es: "[playful] ¡Ustedes ya se lo saben! ¡Yo no!"
+        it: "[playful] Ormai lo sapete! Io no!"
+      done:
+        who: pato_flojo
+        es: "[lazy, yawning] ¡Yo no! Cuac... qué cansancio."
+        it: "[lazy, yawning] Io no! Qua... che stanchezza."
+      without:
+        who: pato_flojo
+        es: "[lazy, yawning] ¡Yo no! Cuac... qué cansancio."
+        it: "[lazy, yawning] Io no! Qua... che stanchezza."
+  - pat:
+      ask:
+        es: "[playful] ¡Amasen la masa con la gallinita! Golpecitos en mi cabeza: ¡pam, pam, pam!"
+        it: "[playful] Impastate con la gallinella! Colpetti sulla testa: pam, pam, pam!"
+      done:
+        es: "[delighted] ¡Qué masa tan suavecita! Al horno..."
+        it: "[delighted] Che impasto morbido! In forno..."
+      without:
+        es: "[delighted] ¡Pam, pam! ¡Qué masa tan suavecita! Al horno..."
+        it: "[delighted] Pam, pam! Che impasto morbido! In forno..."
+  - sound: jengibre_oven_ding
+  - scene:
+      id: bread
+      picture: the cosy farmhouse kitchen, the little hen in her kerchief and apron holding up a big golden loaf of bread with warm steam rising from it, the lazy duck, the lazy cat and the lazy little piglet crowding in at the door, sniffing with big hungry eyes
+      with: [gallinita, pato_flojo, cat, cerdito]
+      move: excited
+  - copy:
+      ask:
+        es: "[whispers] ¡Huelan el pan calientico! Respiren hondo por la nariz... mmmmm."
+        it: "[whispers] Annusate il pane caldo! Respirate forte con il naso... mmmmm."
+      done:
+        es: "[delighted] ¡Mmm, qué rico huele!"
+        it: "[delighted] Mmm, che profumo!"
+      move: happy
+      seconds: 5
+  - say: gallinita
+    es: "[sly, playful] Y ahora... ¿quién me ayuda a comerse el pan?"
+    it: "[sly, playful] E adesso... chi mi aiuta a mangiare il pane?"
+  - say: cerdito
+    es: "[excited, giggly] ¡Yo sí! ¡Yo sí! ¡Yo sí!"
+    it: "[excited, giggly] Io sì! Io sì! Io sì!"
+  - say: narrator
+    es: "[playful] ¡Ajá! Ahora todos querían."
+    it: "[playful] Ah-ah! Adesso tutti volevano."
+
+  # The children decide ----------------------------------------------------------------------------------------
+  - choice:
+      id: share
+      ask:
+        es: "[curious] ¿Qué hace la gallinita? ¿Les da pan si prometen ayudar la próxima vez... o primero tienen que poner la mesa y lavar los platos?"
+        it: "[curious] Cosa fa la gallinella? Dà il pane se promettono di aiutare la prossima volta... o prima devono apparecchiare e lavare i piatti?"
+      options:
+        promise:
+          words: {es: [prometen, prometer, promesa, la proxima vez, compartir, darles], it: [promettono, promettere, promessa, la prossima volta, dividere, darlo]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que prometan!"
+            it: "[thoughtful] Mmm... secondo me, che promettano!"
+          then:
+            who: pato_flojo
+            es: "[eager] ¡Lo prometemos! ¡La próxima vez ayudamos en todo, gallinita!"
+            it: "[eager] Promesso! La prossima volta ti aiutiamo in tutto, gallinella!"
+        table:
+          words: {es: [la mesa, poner la mesa, platos, lavar, lavar los platos, primero], it: [la tavola, apparecchiare, piatti, lavare, lavare i piatti, prima]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que pongan la mesa!"
+            it: "[thoughtful] Mmm... secondo me, che apparecchino!"
+          then:
+            who: cat
+            es: "[surprised, drawling] ¿Trabajar? Bueeeno... ¡yo pongo los platos, el pato los vasos y el cerdito lava todo!"
+            it: "[surprised, drawling] Lavorare? Va beeene... io metto i piatti, l'anatra i bicchieri e il maialino lava tutto!"
+  - scene:
+      id: table
+      about: share
+      with: [gallinita, pato_flojo, cat, cerdito]
+      options:
+        promise: the cosy farmhouse kitchen, the little hen in her kerchief and apron sharing slices of the golden bread with the duck, the cat and the little piglet around the wooden table, all of them smiling and munching, the duck with one wing raised as if making a promise
+        table: the cosy farmhouse kitchen, the duck carrying cups, the cat setting plates and the little piglet washing dishes in a tub full of bubbles, the little hen in her kerchief and apron smiling with the golden bread on the table
+      move: loving
+  - say: narrator
+    es: "[warm] Y todos comieron pan calientico. ¡Ñam, ñam!"
+    it: "[warm] E tutti mangiarono il pane caldo. Gnam, gnam!"
+
+  # Yo sí ------------------------------------------------------------------------------------------------------
+  - scene:
+      id: yo_si
+      picture: the sunny farmyard the next morning, the little hen in her kerchief and apron, the duck, the cat and the little piglet all digging and planting new grains of wheat together, all smiling and working hard, little shovels and a watering can
+      with: [gallinita, pato_flojo, cat, cerdito]
+      move: happy
+  - say: gallinita
+    es: "[cheerful] A la mañana siguiente, la gallinita encontró otro granito. ¿Quién me ayuda a sembrarlo?"
+    it: "[cheerful] Il mattino dopo, la gallinella trovò un altro chicco. Chi mi aiuta a seminarlo?"
+  - noise:
+      ask:
+        es: "[excited] ¿Y ahora qué dicen todos? Bien fuerte: ¡YO SÍ!"
+        it: "[excited] E adesso cosa dicono tutti? Forte forte: IO SÌ!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡YO SÍÍÍ!"
+        it: "[excited] Più forte! IO SÌÌÌ!"
+      done:
+        who: gallinita
+        es: "[delighted] ¡Yo sí, yo sí, yo sí! ¡Qué chévere trabajar todos juntos!"
+        it: "[delighted] Io sì, io sì, io sì! Che bello lavorare tutti insieme!"
+      without:
+        who: gallinita
+        es: "[delighted] ¡Yo sí!, dijeron todos. ¡Qué chévere trabajar juntos!"
+        it: "[delighted] Io sì!, dissero tutti. Che bello lavorare insieme!"
+      sound: crowd_cheer
+  - move: dance
+  - music: {name: story_dance, seconds: 8}
+  - say: narrator
+    es: "[warm, playful] Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

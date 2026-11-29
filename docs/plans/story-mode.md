@@ -201,7 +201,7 @@ The softened ending (cold water, the wolf runs away) is on purpose for the 2-yea
 ## Next stories
 
 Shipped after the prototype (2026-11-07): El nabo gigante, Ricitos de Oro, Los músicos de Bremen, La gran carrera; then
-(2026-11-09) ¿Dónde está Bigotes? and La monedita de plata; (2026-11-11) La Befana and El Cascanueces; (2026-11-13) Cenicienta; (2026-11-29) Jack y los frijoles mágicos, La pulga y el piojo, Los tres chivitos, El patito feo, El hombrecito de jengibre and Tío Tigre y Tío Conejo. Ideas for later: an
+(2026-11-09) ¿Dónde está Bigotes? and La monedita de plata; (2026-11-11) La Befana and El Cascanueces; (2026-11-13) Cenicienta; (2026-11-29) Jack y los frijoles mágicos, La pulga y el piojo, Los tres chivitos, El patito feo, El hombrecito de jengibre, Tío Tigre y Tío Conejo, La gallinita roja, El gato con botas, El león y el ratón and Blancanieves. Ideas for later: an
 own Christmas reindeer story (Rudolph is still in copyright and trademarked, so only the bare idea of a teased
 reindeer whose difference saves Christmas, with a different gift), a Venezuelan Christmas (patinatas, hallacas, the
 Niño Jesús), La araña de Navidad, La flor de Nochebuena, Pinocchio in short episodes (Collodi's book,
@@ -419,3 +419,16 @@ our own.
   morrocoy unties him, and a joropo ends it). 15 new roles on voices already on the account, 12 sounds and two tunes
   (`pato_vuelo`, `tio_joropo`). 3,328 credits for 484 clips and the sounds. The first reflection scene showed the
   duckling in the water and was redrawn.
+- 2026-11-29: a third batch the same day, drafted by four agents in parallel: `gallinita_roja` (La gallinita roja /
+  La gallinella rossa: the kids shout every "¡Yo no!", blow the windmill round and decide who gets the bread; the
+  lazy ones promise to help and do), `gato_con_botas` (El gato con botas / Il gatto con gli stivali, Perrault 1697,
+  nothing from the DreamWorks cat: the kids are his secret helpers and dare the ogre into a lion and a mouse; the
+  mouse is not eaten, he likes being small and leaves with a present), `el_leon_y_el_raton` (El león y el ratón /
+  Il leone e il topo, Aesop expanded: the big animals fail at the net and the kids gnaw it free with fast pats) and
+  `blancanieves` (Blancanieves / Biancaneve, Grimm, nothing from Disney: unnamed miners in candle-lantern helmets,
+  the apple only puts her to sleep and a sneeze or a hiccup pops it out). 24 new roles on voices already on the
+  account and 16 sounds, no new music. About 7,900 credits went in the batch window (it also covers Richie's own
+  use). OpenAI's image moderation kept blocking Blancanieves scenes with the girl and many miners together (output
+  stage, "other", most likely the likeness): fewer miners per scene, and no smallest miner in the sneeze scene, got
+  them through; her colour card is the cottage scene, recoloured with non-Disney colours. La gran carrera is our own
+  Tortoise and the Hare, so that fable is already covered.

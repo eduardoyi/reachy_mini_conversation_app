@@ -1,0 +1,375 @@
+# El gato con botas / Il gatto con gli stivali (docs/plans/story-mode.md).
+# Our own telling for small children of Charles Perrault's Puss in Boots (1697, public domain): a miller's youngest
+# son gets only a cat; the cat asks for boots and a bag, brings gifts to the king "from the Marqués de Carabás",
+# stages the Marqués's drowning so the king's carriage stops, tells the farmers to say the fields are the Marqués's,
+# and tricks the ogre into turning into a lion and then a mouse. Softened: the cat never eats the mouse; the ogre
+# likes being tiny, takes a piece of cheese or a little house and scurries off happy, and nobody is hurt. Kind
+# ending: the son tells the princess he is only a miller's son, and she likes him anyway. Drawn only from Perrault
+# and the classic public-domain illustrations (nothing from any film). About 6 minutes with 13 moments where the
+# children join in, as the cat's secret helpers. Spanish is Venezuelan (ustedes, chévere), Italian is standard.
+
+key: gato_con_botas
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: El gato con botas
+  it: Il gatto con gli stivali
+names:
+  es: [el gato con botas, gato con botas, el gato de las botas, el gato, el cuento del gato, el de el gato,
+       el marques de carabas, el marques, el ogro, el cuento del ogro, el gato botas]
+  it: [il gatto con gli stivali, gatto con gli stivali, il gatto, la storia del gatto, quella del gatto,
+       il marchese di caraba, il marchese, l'orco, la storia dell'orco]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [botas, marques, carabas, ogro, molinero]
+  it: [stivali, marchese, caraba, orco, mugnaio]
+pitch:
+  es: "Un gato muy listo con botas y sombrero, un ogro que se convierte en león... ¡y en ratón! Shhh, ustedes lo ayudan."
+  it: "Un gatto furbissimo con stivali e cappello, un orco che si trasforma in leone... e in topo! Shhh, voi lo aiutate."
+rules: >-
+  Reachy tells Puss in Boots (a miller's youngest son gets only a cat; the cat asks for boots and a bag, takes gifts
+  to the king from the "Marqués de Carabás", pretends the Marqués is drowning so the king's carriage stops, gets the
+  farmers to say the fields are the Marqués's, and tricks a silly ogre into turning into a lion and then a mouse; the
+  cat never eats the mouse, who likes being tiny and scurries off happy; the son tells the princess the truth and she
+  likes him anyway), about 6 minutes, in Spanish or Italian, with character voices, sounds and music. The children are
+  the cat's secret helpers: they meow, stomp in the boots by patting his head, pick the gift for the king, bow, shout
+  "¡socorro, se ahoga el Marqués!", tell the farmers what to say, knock on the ogre's door, dare the ogre, roar with
+  the lion, squeak with the mouse, pick a present for the mouse, and cheer. The story never waits for long: if nobody
+  joins in, it carries on.
+cover:
+  id: cover
+  picture: the clever cat in his tall boots, wide plumed hat and little bag over his shoulder, standing proudly on a country road with one paw raised, a grand castle on a hill far behind him and fields of wheat all around, smiling cleverly
+  with: [gato_botas]
+
+steps:
+  # The mill and the cat ---------------------------------------------------------------------------------------
+  - scene:
+      id: mill
+      picture: an old wooden windmill in the countryside, the miller's youngest son sitting sadly on the doorstep with his chin in his hands, a plain cat with no clothes yet sitting beside him looking up at him cleverly
+      with: [marques, gato_sin_botas]
+      move: welcoming
+  - say: narrator
+    es: "[warm] Había una vez un molinero que tenía tres hijos. Al mayor le dejó el molino, al del medio el burro..."
+    it: "[warm] C'era una volta un mugnaio che aveva tre figli. Al più grande lasciò il mulino, a quello di mezzo l'asino..."
+  - say: narrator
+    es: "[playful] ...¡y al más chiquito, solamente un gato!"
+    it: "[playful] ...e al più piccolo, soltanto un gatto!"
+  - say: marques
+    es: "[sad, gentle] Ay, gatico... ¿y ahora qué hacemos tú y yo, sin dinero y sin nada?"
+    it: "[sad, gentle] Ah, gattino... e adesso cosa facciamo io e te, senza soldi e senza niente?"
+  - say: gato_botas
+    es: "[sly, theatrical] No te preocupes, amo. Tú dame un par de botas y un saco... ¡y ya verás!"
+    it: "[sly, theatrical] Non preoccuparti, padrone. Tu dammi un paio di stivali e un sacco... e vedrai!"
+  - noise:
+      ask:
+        es: "[playful] ¡Shhh! Ustedes van a ser los ayudantes secretos del gato. ¿Cómo dice el gato que sí? ¡Miaaau!"
+        it: "[playful] Shhh! Voi sarete gli aiutanti segreti del gatto. Come dice sì il gatto? Miaaao!"
+      louder:
+        es: "[playful] ¡Más fuerte, que el gato tiene un plan! ¡Miaaaau!"
+        it: "[playful] Più forte, che il gatto ha un piano! Miaaaao!"
+      done:
+        es: "[delighted] ¡Trato hecho, ayudantes!"
+        it: "[delighted] Affare fatto, aiutanti!"
+      without:
+        es: "[delighted] ¡Miaaau! ¡Trato hecho!"
+        it: "[delighted] Miaaao! Affare fatto!"
+      sound: cat_meow
+  - scene:
+      id: boots
+      picture: inside the windmill, the clever cat pulling on a pair of tall floppy boots, a wide hat with a big feather already on his head and a little bag over his shoulder, the miller's youngest son laughing beside him
+      with: [gato_botas, marques]
+      move: excited
+  - pat:
+      ask:
+        es: "[excited] ¡El gato se puso sus botas nuevas! Hagan sus pasos con golpecitos en mi cabeza: ¡pum, pum, pum, pum!"
+        it: "[excited] Il gatto si mise gli stivali nuovi! Fate i suoi passi con dei colpetti sulla testa: pum, pum, pum, pum!"
+      done:
+        who: gato_botas
+        es: "[proud, theatrical] ¡Ah! ¡Qué elegante soy! Ahora sí... ¡al palacio del rey_carabas!"
+        it: "[proud, theatrical] Ah! Come sono elegante! E adesso... al palazzo del re!"
+      without:
+        who: gato_botas
+        es: "[proud, theatrical] ¡Pum, pum! ¡Qué elegante soy! Ahora sí... ¡al palacio del rey_carabas!"
+        it: "[proud, theatrical] Pum, pum! Come sono elegante! E adesso... al palazzo del re!"
+      sound: gato_boots
+
+  # Gifts for the king -----------------------------------------------------------------------------------------
+  - choice:
+      id: gift
+      ask:
+        es: "[curious] ¿Qué le lleva el gato al rey_carabas: un pescado gordote del río... o una cesta de fresas del bosque?"
+        it: "[curious] Cosa porta il gatto al re: un pesce bello grosso del fiume... o un cesto di fragole del bosco?"
+      options:
+        fish:
+          words: {es: [pescado, un pescado, el pescado, pez, pescao], it: [pesce, un pesce, il pesce]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que un pescado!"
+            it: "[thoughtful] Mmm... secondo me, un pesce!"
+          then:
+            es: "[playful] El gato pescó un pescado gordote, ¡plaf!, y lo metió en su saco."
+            it: "[playful] Il gatto pescò un pesce grosso grosso, plaf!, e lo mise nel sacco."
+        berries:
+          words: {es: [fresas, fresa, las fresas, una cesta, cesta de fresas], it: [fragole, fragola, le fragole, un cesto, cesto di fragole]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que fresas!"
+            it: "[thoughtful] Mmm... secondo me, le fragole!"
+          then:
+            es: "[playful] El gato recogió las fresas más rojas del bosque y las metió en su saco."
+            it: "[playful] Il gatto raccolse le fragole più rosse del bosco e le mise nel sacco."
+  - sound: fanfare
+  - scene:
+      id: king
+      about: gift
+      with: [gato_botas, rey_carabas]
+      options:
+        fish: a grand palace hall, the clever cat bowing very low in front of the jolly round king on his throne and holding up a big fat fish, the king smiling with delight
+        berries: a grand palace hall, the clever cat bowing very low in front of the jolly round king on his throne and holding up a basket full of strawberries, the king smiling with delight
+      move: attentive
+  - say: gato_botas
+    es: "[theatrical, grand] Majestad: un regalo de parte de mi amo... ¡el Marqués de Carabás!"
+    it: "[theatrical, grand] Maestà: un regalo da parte del mio padrone... il Marchese di Carabà!"
+  - copy:
+      ask:
+        es: "[playful] ¡Hagan una reverencia con el gato! Una mano en la barriga... y se agachan bien bajito."
+        it: "[playful] Fate un inchino con il gatto! Una mano sulla pancia... e giù, bassi bassi."
+      done:
+        who: rey_carabas
+        es: "[booming, jolly] ¡Jo, jo! ¡Qué gato tan educado! Dale las gracias al Marqués de Carabás."
+        it: "[booming, jolly] Oh, oh! Che gatto beneducato! Ringrazia il Marchese di Carabà."
+      move: happy
+      music: story_march
+      seconds: 6
+  - say: narrator
+    es: "[whispers, playful] Pero el Marqués de Carabás no existía. ¡Era el hijo del molinero! Shhh, es un secreto."
+    it: "[whispers, playful] Ma il Marchese di Carabà non esisteva. Era il figlio del mugnaio! Shhh, è un segreto."
+
+  # The river --------------------------------------------------------------------------------------------------
+  - say: gato_botas
+    es: "[excited, quick] ¡Amo, amo! El rey_carabas va a pasar por el río con la princesa_carabas. ¡Métete en el agua, rápido!"
+    it: "[excited, quick] Padrone, padrone! Il re passa dal fiume con la principessa. Entra in acqua, presto!"
+  - sound: splash
+  - scene:
+      id: river
+      picture: a sunny river by a country road, the miller's youngest son standing up to his chest in the water looking puzzled, the clever cat on the riverbank waving his hat wildly, a grand royal carriage pulled by two horses coming along the road
+      with: [marques, gato_botas]
+      move: surprised
+  - noise:
+      ask:
+        es: "[excited] ¡Ayuden al gato a llamar al rey_carabas! Todos juntos: ¡socorro, socorro, se ahoga el Marqués!"
+        it: "[excited] Aiutate il gatto a chiamare il re! Tutti insieme: aiuto, aiuto, affoga il Marchese!"
+      louder:
+        es: "[excited] ¡Más fuerte, que el rey_carabas no oye! ¡SOCORRO, SE AHOGA EL MARQUÉS!"
+        it: "[excited] Più forte, che il re non sente! AIUTO, AFFOGA IL MARCHESE!"
+      done:
+        who: rey_carabas
+        es: "[booming, worried] ¡Paren el carruaje! ¡Saquen del agua al Marqués de Carabás!"
+        it: "[booming, worried] Fermate la carrozza! Tirate fuori dall'acqua il Marchese di Carabà!"
+      without:
+        who: rey_carabas
+        es: "[booming, worried] ¿Socorro? ¡Paren el carruaje! ¡Saquen del agua al Marqués de Carabás!"
+        it: "[booming, worried] Aiuto? Fermate la carrozza! Tirate fuori dall'acqua il Marchese di Carabà!"
+      sound: horse_neigh
+  - say: gato_botas
+    es: "[theatrical, sad] ¡Ay, Majestad! Unos ladrones se llevaron la ropa del Marqués... ¡no tiene qué ponerse!"
+    it: "[theatrical, sad] Ahi, Maestà! Dei ladri hanno preso i vestiti del Marchese... non ha niente da mettersi!"
+  - scene:
+      id: carriage
+      picture: the miller's youngest son now dressed in a fine velvet jacket with lace cuffs and a feathered hat, climbing into the grand royal carriage, the young princess inside smiling shyly at him, the jolly round king beside her, the clever cat bowing on the road
+      with: [marques, princesa_carabas, rey_carabas, gato_botas]
+      move: loving
+  - say: princesa_carabas
+    es: "[bright, shy] ¡Qué marqués tan simpático!"
+    it: "[bright, shy] Che marchese simpatico!"
+
+  # The farmers ------------------------------------------------------------------------------------------------
+  - music: {name: cin_gallop, seconds: 6}
+  - scene:
+      id: fields
+      picture: wide golden wheat fields on a sunny day, an old farmer with a straw hat and a scythe leaning on it, the clever cat running ahead of the faraway royal carriage and whispering to the farmer behind his paw
+      with: [gato_botas, campesino]
+      move: thinking
+  - say: gato_botas
+    es: "[whispers, sly] Señor campesino, cuando pase el rey_carabas, usted dice que estos campos son del Marqués. ¿Me ayudan, niños?"
+    it: "[whispers, sly] Signor contadino, quando passa il re, lei dica che questi campi sono del Marchese. Mi aiutate, bambini?"
+  - chorus:
+      ask:
+        es: "[whispers, playful] ¡Díganle al campesino lo que tiene que decir: son del Marqués de Carabás!"
+        it: "[whispers, playful] Dite al contadino cosa deve dire: sono del Marchese di Carabà!"
+      done:
+        who: campesino
+        es: "[slow, friendly] Ah, bueno... ¡Majestad, estos campos son del Marqués de Carabás!"
+        it: "[slow, friendly] Ah, va bene... Maestà, questi campi sono del Marchese di Carabà!"
+      without:
+        who: campesino
+        es: "[slow, friendly] Ah, bueno... ¡Majestad, estos campos son del Marqués de Carabás!"
+        it: "[slow, friendly] Ah, va bene... Maestà, questi campi sono del Marchese di Carabà!"
+  - say: rey_carabas
+    es: "[booming, impressed] ¡Caramba! ¡Qué campos tan grandes tiene el Marqués!"
+    it: "[booming, impressed] Caspita! Che campi grandi ha il Marchese!"
+
+  # The ogre ---------------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[mysterious] Pero esos campos eran de un ogro. Un ogro grandote que vivía en un castillo... y que sabía hacer magia."
+    it: "[mysterious] Ma quei campi erano di un orco. Un orco grandissimo che viveva in un castello... e che sapeva fare magie."
+  - pat:
+      ask:
+        es: "[playful] El gato llegó a la puerta del castillo. ¡Toquen la puerta con golpecitos en mi cabeza: toc, toc, toc!"
+        it: "[playful] Il gatto arrivò alla porta del castello. Bussate con dei colpetti sulla testa: toc, toc, toc!"
+      done:
+        who: ogro
+        es: "[booming, grumpy] ¿Quién toca mi puerta? ¡Estoy almorzando!"
+        it: "[booming, grumpy] Chi bussa alla mia porta? Sto pranzando!"
+      without:
+        who: ogro
+        es: "[booming, grumpy] ¡Toc, toc! ¿Quién toca mi puerta? ¡Estoy almorzando!"
+        it: "[booming, grumpy] Toc, toc! Chi bussa alla mia porta? Sto pranzando!"
+      sound: door_knock
+  - scene:
+      id: ogre
+      picture: a big stone castle hall with a long table full of food, an enormous silly ogre with a napkin tied around his neck looking down at the clever cat, who bows politely with his plumed hat in his paw, comic and never scary
+      with: [ogro, gato_botas]
+      move: attentive
+  - say: gato_botas
+    es: "[sly, sweet] Señor Ogro, dicen que usted se puede convertir en cualquier animal... pero yo no lo creo."
+    it: "[sly, sweet] Signor Orco, dicono che lei sa trasformarsi in qualsiasi animale... ma io non ci credo."
+  - chorus:
+      ask:
+        es: "[excited] ¡Rétenlo! Todos juntos: ¡a que no te conviertes en león!"
+        it: "[excited] Sfidatelo! Tutti insieme: scommetto che non sai diventare un leone!"
+      done:
+        who: ogro
+        es: "[booming, offended] ¿Que no? ¡Miren esto!"
+        it: "[booming, offended] Ah no? Guardate qua!"
+      without:
+        who: ogro
+        es: "[booming, offended] ¿Un león? ¡Facilito! ¡Miren esto!"
+        it: "[booming, offended] Un leone? Facilissimo! Guardate qua!"
+  - sound: gato_poof
+  - scene:
+      id: lion
+      picture: in the stone castle hall, a puff of magic smoke, a big fluffy silly lion with a huge round mane still wearing the ogre's napkin around his neck, giving a big silly roar with his eyes squeezed shut, the clever cat startled and holding on to his hat, cartoon comedy, friendly and never scary
+      with: [ogro_leon, gato_botas]
+      move: surprised
+  - noise:
+      ask:
+        es: "[excited] ¡Rujan con el león! Todos juntos: ¡GRRRAAAUUU!"
+        it: "[excited] Ruggite con il leone! Tutti insieme: GRRRAAAUUU!"
+      louder:
+        es: "[excited] ¡Más fuerte, como un león de verdad! ¡GRRRAAAUUU!"
+        it: "[excited] Più forte, come un vero leone! GRRRAAAUUU!"
+      done:
+        who: gato_botas
+        es: "[nervous, laughing] ¡Uy, uy, uy! ¡Qué susto! Muy bien, señor Ogro... muy bien."
+        it: "[nervous, laughing] Oh, oh, oh! Che spavento! Molto bene, signor Orco... molto bene."
+      without:
+        who: gato_botas
+        es: "[nervous, laughing] ¡Grrrau! ¡Uy, qué susto! Muy bien, señor Ogro... muy bien."
+        it: "[nervous, laughing] Grrrao! Oh, che spavento! Molto bene, signor Orco... molto bene."
+      sound: gato_lion_roar
+  - say: gato_botas
+    es: "[sly, whispering] Pero un león es fácil, porque es grande. Lo difícil es ser chiquitico, chiquitico..."
+    it: "[sly, whispering] Ma un leone è facile, perché è grande. Il difficile è essere piccolino, piccolino..."
+  - chorus:
+      ask:
+        es: "[whispers, playful] Ahora el truco más grande. Todos juntos: ¡a que no te conviertes en ratón!"
+        it: "[whispers, playful] Adesso il trucco più grande. Tutti insieme: scommetto che non sai diventare un topo!"
+      done:
+        es: "[amazed] ¡Puf! ¡Y el ogro se convirtió en un ratoncito chiquitico!"
+        it: "[amazed] Puf! E l'orco diventò un topolino piccolo piccolo!"
+      without:
+        es: "[amazed] ¿Un ratón? ¡Puf! ¡Y el ogro se convirtió en un ratoncito chiquitico!"
+        it: "[amazed] Un topo? Puf! E l'orco diventò un topolino piccolo piccolo!"
+  - sound: gato_poof
+  - scene:
+      id: mouse
+      picture: in the big stone castle hall, a tiny round mouse wearing a tiny napkin around his neck sitting on the floor and looking at his own little paws in delight, the clever cat crouching down to look at him kindly, never chasing him
+      with: [ogro_raton, gato_botas]
+      move: amazed
+  - noise:
+      ask:
+        es: "[playful] ¿Cómo hace el ratoncito? Bien finito: ¡iiii, iiii!"
+        it: "[playful] Come fa il topolino? Bello sottile: iiii, iiii!"
+      louder:
+        es: "[playful] ¡Otra vez, más finito! ¡Iiii, iiii!"
+        it: "[playful] Ancora, più sottile! Iiii, iiii!"
+      done:
+        who: ogro_raton
+        es: "[squeaky, delighted] ¡Iiii! ¡Qué chévere ser chiquitico! ¡Ya no me tropiezo con las puertas!"
+        it: "[squeaky, delighted] Iiii! Che bello essere piccolino! Non sbatto più la testa sulle porte!"
+      without:
+        who: ogro_raton
+        es: "[squeaky, delighted] ¡Iiii! ¡Qué chévere ser chiquitico! ¡Ya no me tropiezo con las puertas!"
+        it: "[squeaky, delighted] Iiii! Che bello essere piccolino! Non sbatto più la testa sulle porte!"
+      sound: mouse_squeak
+  - say: narrator
+    es: "[warm] ¿Y el gato se lo comió? ¡Nooo! Este gato era listo... y también era bueno."
+    it: "[warm] E il gatto se lo mangiò? Nooo! Questo gatto era furbo... ma era anche buono."
+  - choice:
+      id: present
+      ask:
+        es: "[curious] ¿Qué le regala el gato al ratoncito: un pedazo de queso... o una casita de ratón?"
+        it: "[curious] Cosa regala il gatto al topolino: un pezzo di formaggio... o una casetta da topo?"
+      options:
+        cheese:
+          words: {es: [queso, un queso, el queso, pedazo de queso], it: [formaggio, il formaggio, un formaggio, pezzo di formaggio]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que queso!"
+            it: "[thoughtful] Mmm... secondo me, il formaggio!"
+          then:
+            who: ogro_raton
+            es: "[squeaky, happy] ¿Queso? ¡Ñam! ¡Me lo llevo al campo! ¡Chao, castillo grandote!"
+            it: "[squeaky, happy] Formaggio? Gnam! Lo porto in campagna! Ciao, castello grandissimo!"
+        house:
+          words: {es: [casita, una casita, la casita, casa, casita de raton], it: [casetta, una casetta, la casetta, casa, casetta da topo]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que una casita!"
+            it: "[thoughtful] Mmm... secondo me, una casetta!"
+          then:
+            who: ogro_raton
+            es: "[squeaky, happy] ¿Una casita a mi tamaño? ¡Por fin! ¡Chao, castillo grandote!"
+            it: "[squeaky, happy] Una casetta della mia misura? Finalmente! Ciao, castello grandissimo!"
+  - scene:
+      id: goodbye
+      about: present
+      with: [ogro_raton, gato_botas]
+      options:
+        cheese: a sunny country path outside the big stone castle, the tiny mouse with his little napkin scurrying happily away into the wheat field carrying a big piece of cheese, the clever cat in his boots and plumed hat waving goodbye with his hat
+        house: a sunny country path outside the big stone castle, the tiny mouse with his little napkin pushing a tiny wooden mouse house on little wheels into the wheat field, the clever cat in his boots and plumed hat waving goodbye with his hat
+      move: happy
+
+  # The truth and the party ------------------------------------------------------------------------------------
+  - say: gato_botas
+    es: "[grand, theatrical] Majestad, ¡bienvenido al castillo del Marqués de Carabás!"
+    it: "[grand, theatrical] Maestà, benvenuto al castello del Marchese di Carabà!"
+  - say: marques
+    es: "[gentle, honest] Princesa... te tengo que decir la verdad. Yo no soy marqués. Soy el hijo del molinero."
+    it: "[gentle, honest] Principessa... devo dirti la verità. Io non sono un marchese. Sono il figlio del mugnaio."
+  - say: princesa_carabas
+    es: "[warm, laughing] ¡Ya lo sabía! Y me caes bien igual, porque dijiste la verdad."
+    it: "[warm, laughing] Lo sapevo già! E mi piaci lo stesso, perché hai detto la verità."
+  - scene:
+      id: party
+      picture: a big sunny castle courtyard decorated with flags and flowers, the miller's youngest son in his fine velvet jacket dancing hand in hand with the young princess, the jolly round king clapping, the clever cat in his boots and plumed hat dancing on a table
+      with: [marques, princesa_carabas, rey_carabas, gato_botas]
+      move: dance
+  - noise:
+      ask:
+        es: "[excited] ¡Lo lograron, ayudantes secretos! Aplaudan y griten: ¡viva el gato con botas!"
+        it: "[excited] Ce l'avete fatta, aiutanti segreti! Applaudite e gridate: viva il gatto con gli stivali!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡Viva el gato con botaaas!"
+        it: "[excited] Più forte! Viva il gatto con gli stivaliii!"
+      done:
+        who: gato_botas
+        es: "[proud, purring] Prrr... ¡Gracias, ayudantes! ¡Sin ustedes no lo hubiera logrado!"
+        it: "[proud, purring] Rrrr... Grazie, aiutanti! Senza di voi non ce l'avrei fatta!"
+      without:
+        who: gato_botas
+        es: "[proud, purring] Prrr... ¡Gracias, ayudantes! ¡Sin ustedes no lo hubiera logrado!"
+        it: "[proud, purring] Rrrr... Grazie, aiutanti! Senza di voi non ce l'avrei fatta!"
+      sound: crowd_cheer
+  - music: {name: story_dance, seconds: 8}
+  - say: narrator
+    es: "[warm, playful] Y el gato con botas nunca más tuvo que cazar ratones. Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E il gatto con gli stivali non dovette mai più cacciare topi. E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

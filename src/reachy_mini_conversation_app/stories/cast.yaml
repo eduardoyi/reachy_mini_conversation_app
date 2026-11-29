@@ -743,3 +743,254 @@ morrocoy:
     the old Morrocoy, a small, wrinkly old tortoise with a high domed shell covered in big plates, sleepy kind eyes,
     tiny round spectacles and a little tuft of white hair on his head; a real tortoise's body on exactly four short
     legs, no arms and no hands
+
+# La gallinita roja (2026-11-29). Every voice is reused from roles that are never in the same story; the cat is the
+# existing `cat` role.
+
+gallinita:
+  description: >-
+    Reuses "Detectives · The Last Toast · Rosa, the housekeeper" (also Mama Bear, the painter, the harp, the ant and
+    Mamá Pato; never in the same story): warm, chatty and expressive. La gallinita roja, a cheerful, hardworking
+    little hen who never gives up.
+  voice: "54EN6WFsqQUTL9ULPowR"
+  look: >-
+    a small, round, cheerful little hen with a short upright comb, a polka-dot kerchief tied under her beak, a little
+    apron with one pocket and bright determined eyes; a real bird's body with two wings and two legs, no arms and no
+    hands
+
+pato_flojo:
+  description: >-
+    Reuses "Detectives · Blackout at the Gala · Samuel, the bartender" (also the donkey, Don Ramón, the king and the
+    cricket; never in the same story): relaxed, funny, an easygoing, smiling voice. A lazy, yawning duck who would
+    rather float in the pond.
+  voice: "ELKUz2Dml0Jmy3lgo9pY"
+  look: >-
+    a tall, lanky, lazy duck with a long neck, droopy half-closed sleepy eyes, a floppy wide-brimmed sun hat and a
+    little bow tie, big flat webbed feet; a real bird's body with two wings and two legs, no arms and no hands
+
+cerdito:
+  description: >-
+    Reuses the little straw pig's voice (also the mouse, Monedita, Doña Pulga, the little goat, the ugly duckling and
+    the gingerbread man; never in the same story): an adult voice actor doing a high, squeaky, giggly cartoon voice. A
+    lazy, giggly little piglet who loves rolling in the mud.
+  voice: "iVT2VOVHkBNE0J6nTdL5"
+  look: >-
+    a tiny, round, giggly piglet with big floppy ears, a curly tail, a knitted bobble hat and splashes of mud on his
+    back, a cheeky grin; a real pig's body on exactly four short legs with little hooves, no hands
+
+# gato_con_botas (2026-11-29). Every voice is reused from roles that are never in the same story.
+
+gato_botas:
+  description: >-
+    Reuses "Detectives · Blackout at the Gala · Marco Bellini" (also Flecha, the magician, the godfather and the fox;
+    never in the same story): theatrical, grand and showy. Puss in Boots, clever, sly and charming, kind at heart.
+  voice: "hjcB1XpogPinAIk1gMPk"
+  look: >-
+    a clever, slim cartoon cat standing on two legs, pointy ears, long whiskers, bright clever half-closed eyes and
+    striped fur; tall floppy cavalier boots that fold over at the top, a wide-brimmed hat with one huge curling
+    feather, and a small cloth bag with a drawstring slung over his shoulder; no sword, no cape, no belt; a long
+    striped tail
+
+gato_sin_botas:
+  description: >-
+    The same clever cat at the start, before he gets his boots; he never speaks (the cat speaks as gato_botas once he
+    has them), so he needs no voice.
+  voice: ""
+  look: >-
+    a clever, slim cartoon cat sitting on four legs like a real cat, pointy ears, long whiskers, bright clever
+    half-closed eyes and striped fur, a long striped tail; no clothes, no boots, no hat
+
+marques:
+  description: >-
+    Reuses "Detectives · The Last Toast · Tomás Rivas" (also the dog, the prince, the godfather mouse and Tío Conejo;
+    never in the same story): warm, chatty, quick to laugh. The miller's youngest son, poor, kind and honest.
+  voice: "md3DYVVA3AQ29K3RXagc"
+  look: >-
+    the miller's youngest son, a thin friendly young man with messy curly hair and a few freckles, a patched loose
+    shirt with rolled-up sleeves, short baggy trousers and bare feet; later in the story he wears a fine velvet
+    jacket with lace cuffs, a lace collar and a small feathered hat over the same messy curls
+
+rey_carabas:
+  description: >-
+    Reuses "Detectives · Who Ate the Cookies? · Uncle Pancho" (also papa bear, Don Bus, the baker and the big goat;
+    never in the same story): big, jolly, loud and booming. The king, round, jolly and easily impressed.
+  voice: "RmaSlHASRRFcAl1uxzhA"
+  look: >-
+    a short, very round, jolly old king with a big curly white beard and rosy round cheeks, a wide crown with round
+    jewels, a puffy royal robe with a spotted fur trim and a big round belly; laughing and kind
+
+princesa_carabas:
+  description: >-
+    Reuses "Detectives · Blackout at the Gala · Lucía Herrera" (also Lola, Goldilocks, Clara, Cinderella and the bee;
+    never in the same story): bright, eager and friendly. The king's daughter, clever, kind and a little shy.
+  voice: "0QLnKAGnepQitThaQFxG"
+  look: >-
+    the young princess, a cheerful young woman with long straight hair in a single long braid over one shoulder, a
+    small pointed tiara, a long simple gown with long wide sleeves and a row of little bows down the front
+
+campesino:
+  description: >-
+    Reuses "Detectives · The Last Toast · Doctor Julián Ferrer" (also grandpa, the gardener, the bean man and the
+    morrocoy; never in the same story): calm, kind, deep, warm and slow. An old farmer in the wheat fields.
+  voice: "EarNa3mBc7Rrt6ArOQi1"
+  look: >-
+    an old farmer with a long thin face and a short grey beard, a big frayed straw hat, a loose smock shirt tied
+    with a rope belt, patched trousers and wooden clogs, leaning on a long scythe
+
+ogro:
+  description: >-
+    Reuses the wolf's voice (also the Mouse King, the giant, the troll and Tío Tigre; never in the same story):
+    silly, goofy, deep and over-dramatic. The ogre, big, proud of his magic and easily dared; funny, never scary.
+  voice: "W7E3KNQawoiz0OiRXuF3"
+  look: >-
+    an enormous, pear-shaped, silly ogre with a small bald head, big round ears that stick out, one tooth poking up
+    from his lower lip, a tiny round hat perched on top, a big napkin tied around his neck, a wide belt over a long
+    tunic and huge bare feet; grumpy and comic, never scary
+
+ogro_leon:
+  description: >-
+    The ogre turned into a lion; he only roars (a sound), so he needs no voice.
+  voice: ""
+  look: >-
+    a big, fluffy, silly cartoon lion with a huge round shaggy mane, a round nose and big surprised eyes, still
+    wearing the ogre's big napkin tied around his neck; a real lion's body on exactly four legs and a tufted tail;
+    comic, never scary, no sharp teeth showing
+
+ogro_raton:
+  description: >-
+    Reuses the little straw pig's voice (also the mouse, the coin, the small stepsister, the flea, the small goat, the
+    duckling and the gingerbread man; never in the same story): high, squeaky and giggly. The ogre turned into a tiny
+    mouse, delighted to be small.
+  voice: "iVT2VOVHkBNE0J6nTdL5"
+  look: >-
+    a tiny round mouse with enormous round ears, big shining eyes, long whiskers and a long thin tail, wearing a tiny
+    version of the ogre's napkin tied around his neck and the ogre's tiny round hat; on four legs, sometimes sitting
+    up
+
+# el_leon_y_el_raton (2026-11-29). The mouse is the existing `mouse` role.
+
+leon:
+  description: >-
+    Reuses "Detectives · Who Ate the Cookies? · Uncle Pancho" (also Papa Bear, Don Bus, the baker and the big goat;
+    never in the same story): big, jolly, loud and booming, a deep, hearty voice. The lion, grand and proud but silly,
+    who laughs a lot and ends up a friend.
+  voice: "RmaSlHASRRFcAl1uxzhA"
+  look: >-
+    a big, round, silly cartoon lion with an enormous shaggy mane brushed up in a proud swoop, a big round nose, long
+    droopy whiskers, small round ears, sleepy half-closed eyes, a long tail with a fluffy tuft at the tip and big
+    soft paws; a real lion's body on exactly four legs, no hands; comic and never scary, no sharp teeth showing
+
+elefante:
+  description: >-
+    Reuses "Detectives · The Last Toast · Doctor Julián Ferrer" (also the grandpa, the gardener, the bean man and the
+    morrocoy; never in the same story): a calm, kind man in his sixties, a deep, warm, slow voice. The elephant, big,
+    strong and slow, sure he can fix anything.
+  voice: "EarNa3mBc7Rrt6ArOQi1"
+  look: >-
+    a big, round, wrinkly cartoon elephant with huge floppy ears, a long curling trunk, two short rounded tusks, a
+    tiny tuft of hair on top of his head and a little straw hat; a real elephant's body on exactly four thick legs,
+    no hands
+
+jirafa:
+  description: >-
+    Reuses "Detectives · The Last Toast · Rosa, the housekeeper" (also Mama Bear, the painter, the harp, the ant and
+    Mama Pato; never in the same story): warm, chatty and expressive. The giraffe, chatty and a bit of a know-it-all.
+  voice: "54EN6WFsqQUTL9ULPowR"
+  look: >-
+    a very tall, slim cartoon giraffe with an extremely long neck, a pattern of big dark patches, two little knobbly
+    horns, long eyelashes, a short mane down the back of her neck and a string of big round beads around the top of
+    her neck; a real giraffe's body on exactly four long thin legs, no hands
+
+hipopotamo:
+  description: >-
+    Reuses the wolf's voice (also the Mouse King, the giant, the troll and Tío Tigre; never in the same story): silly,
+    goofy, deep and over-dramatic. The hippo, big, slow-witted and goofy, who laughs at the little mouse.
+  voice: "W7E3KNQawoiz0OiRXuF3"
+  look: >-
+    a very fat, round cartoon hippo with a huge wide mouth with two little square teeth, tiny ears, small eyes on top
+    of his head, a stubby tail and a little flower tucked behind one ear; a real hippo's body on exactly four short
+    stumpy legs, no hands; goofy, never scary
+
+# Blancanieves (2026-11-29). Grimm's dwarfs have no names, and nothing is drawn like the Disney film: no puffed
+# sleeves or hair bow for her, no high collar or black hooded cloak for the queen, no floppy caps for the dwarfs.
+
+blancanieves:
+  description: >-
+    Reuses "Detectives · Blackout at the Gala · Lucía Herrera" (also Lola, Goldilocks, Clara, Cenicienta and the bee;
+    never in the same story): bright, eager and friendly. Blancanieves, a kind, cheerful, brave young girl.
+  voice: "0QLnKAGnepQitThaQFxG"
+  look: >-
+    Blancanieves, a kind girl of about fourteen with very pale skin, rosy cheeks and very dark, long straight hair in
+    one thick braid over her shoulder with a little daisy tucked in it, a plain long dress with straight narrow
+    sleeves, a laced bodice, an embroidered apron with little flowers along its hem, and a short hooded travelling
+    cape; no hair bow, no puffed sleeves, no big collar
+
+reina:
+  description: >-
+    Reuses "Detectives · The Last Toast · Valeria Montoro" (also the stepmother and the hen; never in the same story):
+    sharp, proud and impatient, a cool edge. The vain queen, comic rather than scary; disguised, she puts on a
+    croaky old voice.
+  voice: "nIrHKPn3gy1hRnQGS0kK"
+  look: >-
+    the vain queen, a tall, thin woman with a long pointy chin, a sharp little nose and a haughty frown, a very tall
+    spiky crown far too big for her head, a huge round pleated ruff around her neck, a long gown with wide trailing
+    bell sleeves covered in big diamond patterns, and many rings; comic and silly, never scary; no high stand-up
+    collar and no cloak
+
+vendedora:
+  description: The queen in disguise as an old apple seller; when she speaks it is the `reina` role, so this role needs no voice.
+  voice: ""
+  look: >-
+    a plump, bent little old apple seller who is really the queen in disguise: a big flowery headscarf knotted under
+    her chin, enormous round spectacles, an obviously fake big round nose, a patched shawl, a long striped skirt,
+    a walking stick and a basket of shiny apples on her arm; comic and wobbly, never scary, no hood and no cloak
+
+espejo:
+  description: >-
+    Reuses "Detectives · Blackout at the Gala · Marco Bellini" (also Flecha, the magician, the godfather and the fox;
+    never in the same story): theatrical, grand and showy. The queen's magic mirror, who always tells the truth.
+  voice: "hjcB1XpogPinAIk1gMPk"
+  look: >-
+    a tall oval magic mirror standing on four carved lion's paws, its thick wooden frame carved with curly leaves and
+    little stars, and in the glass a big friendly round cartoon face with bushy eyebrows and a long curly moustache;
+    no mask and no smoke
+
+cazador:
+  description: The kind huntsman; he does not speak (the narrator tells what he does), so this role needs no voice.
+  voice: ""
+  look: >-
+    the kind huntsman, a big, broad, gentle man with a bushy beard, a floppy felt hat with one long feather, a
+    hunting horn on a strap, a short jacket with big buttons, wide trousers tucked into tall boots and a kind sad
+    smile; no knife and no weapon
+
+enanitos:
+  description: The seven dwarfs together, for the pictures; when they speak it is `enanito_mayor` or `enanito_chiquito`.
+  voice: ""
+  look: >-
+    seven little miners, each no taller than a kitchen table, each one different in shape: the oldest with a very
+    long white beard tucked into his belt and round spectacles, a tall thin one, a very round one, one with a curly
+    beard in two braids, one with a bald head, one with a huge moustache, and the smallest with no beard at all and
+    a hat too big for him; each wears a round miner's helmet with a little candle lantern on top, a leather apron
+    and boots, and carries a small pickaxe or a lantern; no pointed floppy caps
+
+enanito_mayor:
+  description: >-
+    Reuses "Detectives · The Last Toast · Doctor Julián Ferrer" (also the grandpa, the gardener, the bean man and the
+    morrocoy; never in the same story): a calm, kind man in his sixties, a deep, warm, slow voice. The oldest of the
+    seven dwarfs, who speaks for them.
+  voice: "EarNa3mBc7Rrt6ArOQi1"
+  look: >-
+    the oldest of the seven little miners, no taller than a kitchen table, with a very long white beard tucked into
+    his belt, round spectacles, a round miner's helmet with a little candle lantern on top, a leather apron, boots and
+    a small pickaxe over his shoulder; no pointed floppy cap
+
+enanito_chiquito:
+  description: >-
+    Reuses the little straw pig's voice (also the mouse, Monedita, Doña Pulga, the little goat, the duckling and the
+    gingerbread man; never in the same story): an adult voice actor doing a high, squeaky, giggly cartoon voice. The
+    smallest of the seven dwarfs.
+  voice: "iVT2VOVHkBNE0J6nTdL5"
+  look: >-
+    the smallest of the seven little miners, the height of a chair seat, with a round baby face and no beard at all,
+    a round miner's helmet much too big for him slipping over one eye with a little candle lantern on top, a leather
+    apron down to his boots and a tiny lantern in his hand; no pointed floppy cap

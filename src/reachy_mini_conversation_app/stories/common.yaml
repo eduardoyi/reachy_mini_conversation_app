@@ -111,3 +111,27 @@ offer_tio_tigre_tio_conejo:
 or_tio_tigre_tio_conejo:
   es: "[curious] ...¿o Tío Tigre y Tío Conejo?"
   it: "[curious] ...o Zio Tigre e Zio Coniglio?"
+offer_gallinita_roja:
+  es: "[excited] ¡Dale! ¿Les cuento La gallinita roja..."
+  it: "[excited] Va bene! Vi racconto La gallinella rossa..."
+or_gallinita_roja:
+  es: "[curious] ...¿o La gallinita roja?"
+  it: "[curious] ...o La gallinella rossa?"
+offer_gato_con_botas:
+  es: "[excited] ¡Dale! ¿Les cuento El gato con botas..."
+  it: "[excited] Va bene! Vi racconto Il gatto con gli stivali..."
+or_gato_con_botas:
+  es: "[curious] ...¿o El gato con botas?"
+  it: "[curious] ...o Il gatto con gli stivali?"
+offer_el_leon_y_el_raton:
+  es: "[excited] ¡Dale! ¿Les cuento El león y el ratón..."
+  it: "[excited] Va bene! Vi racconto Il leone e il topo..."
+or_el_leon_y_el_raton:
+  es: "[curious] ...¿o El león y el ratón?"
+  it: "[curious] ...o Il leone e il topo?"
+offer_blancanieves:
+  es: "[excited] ¡Dale! ¿Les cuento Blancanieves..."
+  it: "[excited] Va bene! Vi racconto Biancaneve..."
+or_blancanieves:
+  es: "[curious] ...¿o Blancanieves?"
+  it: "[curious] ...o Biancaneve?"

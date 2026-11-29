@@ -335,7 +335,77 @@ sound:
     seconds: 2
     prompt: A thick rope being wound around a tree trunk and pulled tight, rough creaky rope sounds and a final firm
       tug, comic, for a cartoon.
-
+  # La gallinita roja (2026-11-29)
+  gallinita_dig:
+    seconds: 2
+    prompt: A little garden spade digging into soft earth a few times, scritch, scritch, then a tiny seed dropped in and
+      patted down, cute and close, for a children's story.
+  gallinita_water:
+    seconds: 2.5
+    prompt: A small watering can sprinkling gentle water onto soil and leaves, a soft shower patter, calm and cheerful.
+  gallinita_mill:
+    seconds: 3
+    prompt: An old wooden windmill starting to turn in the wind, creaky sails whooshing round and round, then millstones
+      grinding softly, cartoon-like and cheerful.
+  # El gato con botas (2026-11-29)
+  gato_boots:
+    seconds: 2
+    prompt: >-
+      A cartoon cat proudly stomping in big floppy leather boots on a wooden floor, four clumpy boot steps, pum pum pum
+      pum, comic and bouncy, for small children.
+  gato_poof:
+    seconds: 1.5
+    prompt: A cartoon magic puff of smoke, a soft poof with a swirl of twinkling sparkles, for a children's fairy tale.
+  gato_lion_roar:
+    seconds: 2
+    prompt: >-
+      A big silly cartoon lion roar, a long wobbly graaauuu that ends in a little cough, funny and never scary, for
+      small children.
+  # el_leon_y_el_raton (2026-11-29)
+  leon_sneeze:
+    seconds: 2
+    prompt: A huge silly cartoon lion sneeze, a deep wobbly build-up "ah... ah..." then a giant booming "achoo!" with a
+      rumbly snort at the end, funny for small children, never scary.
+  leon_net:
+    seconds: 2
+    prompt: A big rope net dropping onto someone in tall dry grass, a rustling swish and the creak of ropes pulling
+      tight, then a surprised comic "oof", for a cartoon.
+  leon_roar:
+    seconds: 2.5
+    prompt: A big proud cartoon lion roar calling for help, long and booming but friendly, ending in a silly wobble,
+      for small children, never scary.
+  leon_trumpet:
+    seconds: 2
+    prompt: A friendly cartoon elephant trumpeting once, loud and cheerful, with heavy thudding footsteps on dry ground
+      approaching, for small children.
+  leon_gnaw:
+    seconds: 2.5
+    prompt: A tiny mouse gnawing fast through a thick rope, quick little nibbling scratches, then two ropes snapping
+      with a comic crack, crack, for a cartoon.
+  # Blancanieves (2026-11-29)
+  nieves_mirror:
+    seconds: 2.5
+    prompt: >-
+      A magic mirror waking up in a fairy tale: a shimmering glassy chime that glows and swirls upward with a soft
+      tinkling sparkle, mysterious but friendly, for a children's story.
+  nieves_pickaxe:
+    seconds: 3
+    prompt: >-
+      Seven little miners marching home in a cartoon: tiny boots stomping in rhythm and small pickaxes tapping on
+      stones, tic, tac, tic, tac, cheerful and light, for a children's story.
+  nieves_apple_bite:
+    seconds: 1.5
+    prompt: A single big crunchy bite into a crisp juicy apple, crunch, close up and clear, cartoon-like.
+  nieves_apple_pop:
+    seconds: 2
+    prompt: >-
+      A comic cartoon pop of a little piece of apple shooting out and flying through the air with a rising slide
+      whistle, then a tiny bouncy boing as it lands, funny, for small children.
+  nieves_mirror_crack:
+    seconds: 2.5
+    prompt: >-
+      A magic mirror cracking in a cartoon: a sharp glassy crack spreading across the glass, a little comic tinkle of
+      falling glass and a silly deflating wobble, never scary, for a children's story.
 music:
   story_move:
     seconds: 15
