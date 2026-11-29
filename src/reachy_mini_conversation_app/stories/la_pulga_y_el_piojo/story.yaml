@@ -1,0 +1,349 @@
+# La pulga y el piojo / La pulce e il pidocchio (docs/plans/story-mode.md).
+# Our own telling for small children of the traditional Spanish children's ballad "El casamiento del piojo y la
+# pulga", sung all over Latin America and well known in Venezuela (public domain; no recorded arrangement, such as
+# the Mexican ones credited to Charro Gil, is used): a flea and a louse want to get married but have nothing for the
+# wedding, and one animal after another offers what is missing. Ours: bread from the ant, music from the cricket, a
+# honey cake from the bee and a godfather, the mouse. The old ending, where the cat eats the mouse and the party ends
+# in a fight, is now a cat who only wants to dance: the children pick what calms him down, and everyone dances. The
+# refrain is spoken in rhythm by the narrator, never sung to any recorded tune. About 6 minutes with 13 moments where
+# the children join in. Spanish is Venezuelan (ustedes, chévere, catire), Italian is standard.
+
+key: la_pulga_y_el_piojo
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: La pulga y el piojo
+  it: La pulce e il pidocchio
+names:
+  es: [la pulga y el piojo, el piojo y la pulga, la pulga, el piojo, la boda de la pulga, el casamiento del piojo y la pulga,
+       la boda del piojo, el de la pulga, el de los bichitos, la pulga y el piojo se quieren casar]
+  it: [la pulce e il pidocchio, il pidocchio e la pulce, la pulce, il pidocchio, il matrimonio della pulce,
+       le nozze della pulce, quella della pulce, la storia della pulce]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [pulga, piojo, pulguita, piojito, boda, casamiento, bichitos, hormiga, grillo, abeja, loro]
+  it: [pulce, pidocchio, pulcetta, nozze, matrimonio, insetti, formica, grillo, ape, pappagallo]
+pitch:
+  es: "La pulga y el piojo se quieren casar... ¡pero no tienen nada para la boda! ¿Quién los va a ayudar?"
+  it: "La pulce e il pidocchio si vogliono sposare... ma non hanno niente per le nozze! Chi li aiuterà?"
+rules: >-
+  Reachy tells La pulga y el piojo (the old Spanish children's ballad: a little flea and a little louse want to get
+  married but have nothing for the wedding; the ant brings bread, the cricket the music, the bee a honey cake, the mouse
+  is the godfather and the parrot marries them; a cat turns up who only wants to dance), about 6 minutes, in Spanish
+  or Italian, with character voices, sounds and music. The children join in: they jump like the flea, say the refrain
+  "¡que se haga la boda!", guess who is coming from a sound, play the cricket's cuatro, knock on the mouse's door by
+  patting his head, buzz with the bee, say "¡sí!" for the bride and groom, cheer, dance, and pick small things (the
+  cake, what calms the cat). The story never waits for long: if nobody joins in, it carries on.
+cover:
+  id: cover
+  picture: a tiny cartoon flea bride with a little veil and a tiny cartoon louse groom in a top hat holding hands under a big sunflower in a garden, little bug friends around them, an ant with a loaf of bread, a cricket with a tiny guitar and a bee with a cake
+  with: [pulga, piojo, hormiga, grillo, abeja]
+
+steps:
+  # The proposal -----------------------------------------------------------------------------------------------
+  - scene:
+      id: garden
+      picture: a sunny garden seen from very close to the ground, as tiny as a bug sees it, with giant blades of grass and huge flowers, the tiny flea jumping high over a dewdrop, the tiny louse watching her shyly from under a leaf
+      with: [pulga, piojo]
+      move: welcoming
+  - say: narrator
+    es: "[warm] Había una vez, en un jardín, debajo de una hoja grandota, una pulga chiquitica y muy saltarina."
+    it: "[warm] C'era una volta, in un giardino, sotto una foglia grandissima, una pulce piccolina che saltava sempre."
+  - say: pulga
+    es: "[giggly] ¡Hola, hola! ¡Yo soy Doña Pulga! ¡Y salto así: boing, boing, boing!"
+    it: "[giggly] Ciao, ciao! Io sono la signora Pulce! E salto così: boing, boing, boing!"
+  - copy:
+      ask:
+        es: "[playful] ¡Salten con la pulga! Uno, dos, tres... ¡boing, boing, boing!"
+        it: "[playful] Saltate con la pulce! Uno, due, tre... boing, boing, boing!"
+      done:
+        es: "[laughing] ¡Qué pulguitas tan saltarinas!"
+        it: "[laughing] Che pulcette saltellanti!"
+      move: excited
+      music: story_move
+      seconds: 7
+  - say: narrator
+    es: "[playful] Y debajo de otra hoja vivía un piojito muy tímido... que estaba enamorado de ella."
+    it: "[playful] E sotto un'altra foglia viveva un pidocchietto tanto timido... che era innamorato di lei."
+  - scene:
+      id: proposal
+      picture: in the giant grass of the garden, the tiny shy louse kneeling on one knee holding up a little daisy to the tiny flea, who is jumping with joy, giant flowers around them
+      with: [piojo, pulga]
+      move: loving
+  - say: piojo
+    es: "[nervous, sweet] Do-Doña Pulga... ¿te quieres casar conmigo?"
+    it: "[nervous, sweet] Si-signora Pulce... mi vuoi sposare?"
+  - say: pulga
+    es: "[delighted, giggly] ¡Sí, sí, síii! ¡Boing!"
+    it: "[delighted, giggly] Sì, sì, sìii! Boing!"
+  - say: narrator
+    es: "[rhythmic, playful] La pulga y el piojo se quieren casar... ¡pero no se casan, por falta de pan!"
+    it: "[rhythmic, playful] La pulce e il pidocchio si vogliono sposare... ma non si sposano, che manca il pane!"
+  - say: piojo
+    es: "[worried] ¡Ay, no! ¿Y ahora? ¿Quién nos trae el pan?"
+    it: "[worried] Oh, no! E adesso? Chi ci porta il pane?"
+
+  # The ant: bread ---------------------------------------------------------------------------------------------
+  - sound: ant_march
+  - chorus:
+      ask:
+        es: "[curious, whispers] Escuchen... alguien viene marchando, chiquitico, chiquitico. ¿Quién será?"
+        it: "[curious, whispers] Ascoltate... qualcuno arriva marciando, piccolo piccolo. Chi sarà?"
+      done:
+        es: "[delighted] ¡Era... la hormiga! ¡Doña Hormiga, con un pan más grande que ella!"
+        it: "[delighted] Era... la formica! La signora Formica, con un pane più grande di lei!"
+      without:
+        es: "[delighted] ¡Es... la hormiga! ¡Doña Hormiga, con un pan más grande que ella!"
+        it: "[delighted] È... la formica! La signora Formica, con un pane più grande di lei!"
+  - scene:
+      id: ant
+      picture: in the giant grass of the garden, a busy little ant in a baker's apron marching up carrying a loaf of bread bigger than herself on her head, the tiny flea and the tiny louse clapping happily
+      with: [hormiga, pulga, piojo]
+      move: happy
+  - say: hormiga
+    es: "[busy, warm] ¡Que se haga la boda, que yo pongo el pan! ¡Recién horneadito!"
+    it: "[busy, warm] Che si faccia la festa, il pane lo porto io! Appena sfornato!"
+  - chorus:
+      ask:
+        es: "[playful] ¡Díganlo con la hormiga! Todos juntos: ¡que se haga la boda!"
+        it: "[playful] Ditelo con la formica! Tutti insieme: che si faccia la festa!"
+      done:
+        es: "[delighted] ¡Eso! ¡Que se haga la boda!"
+        it: "[delighted] Bravi! Che si faccia la festa!"
+      without:
+        es: "[delighted] ¡Que se haga la boda!"
+        it: "[delighted] Che si faccia la festa!"
+
+  # The cricket: music -----------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[rhythmic, playful] La pulga y el piojo se quieren casar... ¡pero no hay música para bailar!"
+    it: "[rhythmic, playful] La pulce e il pidocchio si vogliono sposare... ma non c'è la musica per ballare!"
+  - sound: cricket_chirp
+  - chorus:
+      ask:
+        es: "[curious, whispers] Escuchen... cri, cri, cri... ¿Quién hace así?"
+        it: "[curious, whispers] Ascoltate... cri, cri, cri... Chi fa così?"
+      done:
+        es: "[delighted] ¡Era... el grillo! ¡Don Grillo, con su cuatro!"
+        it: "[delighted] Era... il grillo! Il signor Grillo, con la sua chitarrina!"
+      without:
+        es: "[delighted] ¡Es... el grillo! ¡Don Grillo, con su cuatro!"
+        it: "[delighted] È... il grillo! Il signor Grillo, con la sua chitarrina!"
+  - scene:
+      id: cricket
+      picture: in the giant grass of the garden, a lanky cricket in a little straw hat strumming a tiny four-string guitar on top of a mushroom, the tiny flea dancing and the tiny louse and the ant tapping their feet
+      with: [grillo, pulga, piojo, hormiga]
+      move: dance
+  - say: grillo
+    es: "[relaxed, cheerful] ¡Que se haga la boda, que yo pongo la música! ¡Ayúdenme a tocar!"
+    it: "[relaxed, cheerful] Che si faccia la festa, la musica la porto io! Aiutatemi a suonare!"
+  - noise:
+      ask:
+        es: "[playful] ¡Toquen el cuatro con Don Grillo! Todos juntos: ¡tirirí, tirirí, tin, tin!"
+        it: "[playful] Suonate con il signor Grillo! Tutti insieme: tiriri, tiriri, tin, tin!"
+      louder:
+        es: "[playful] ¡Más fuerte, que no se oye! ¡Tirirí, tirirí, tin, tin!"
+        it: "[playful] Più forte, che non si sente! Tiriri, tiriri, tin, tin!"
+      done:
+        who: grillo
+        es: "[delighted] ¡Epa! ¡Qué buenos músicos!"
+        it: "[delighted] Evviva! Che bravi musicisti!"
+      without:
+        who: grillo
+        es: "[delighted] ¡Tirirí, tirirí, tin, tin! ¡Así se toca!"
+        it: "[delighted] Tiriri, tiriri, tin, tin! Così si suona!"
+      sound: cuatro_strum
+
+  # The bee: cake ----------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[rhythmic, playful] La pulga y el piojo se quieren casar... ¡pero no hay torta para celebrar!"
+    it: "[rhythmic, playful] La pulce e il pidocchio si vogliono sposare... ma non c'è la torta per festeggiare!"
+  - sound: bee_buzz
+  - noise:
+      ask:
+        es: "[curious] ¡Escuchen! ¿Quién viene volando? ¡Zumben con ella: bzzzzz!"
+        it: "[curious] Ascoltate! Chi arriva volando? Ronzate con lei: bzzzzz!"
+      louder:
+        es: "[playful] ¡Más fuerte! ¡Bzzzzzzz!"
+        it: "[playful] Più forte! Bzzzzzzz!"
+      done:
+        es: "[delighted] ¡Era... la abejita!"
+        it: "[delighted] Era... l'apetta!"
+      without:
+        es: "[delighted] ¡Bzzzz! ¡Es... la abejita!"
+        it: "[delighted] Bzzzz! È... l'apetta!"
+  - say: abeja
+    es: "[bright, eager] ¡Que se haga la boda, que yo pongo la torta! ¿De qué la quieren?"
+    it: "[bright, eager] Che si faccia la festa, la torta la porto io! Di che cosa la volete?"
+  - choice:
+      id: cake
+      ask:
+        es: "[curious] ¿De qué hace la torta la abejita: de miel... o de fresa?"
+        it: "[curious] Di cosa fa la torta l'apetta: di miele... o di fragola?"
+      options:
+        honey:
+          words: {es: [miel, de miel, la de miel], it: [miele, di miele, quella di miele]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que de miel!"
+            it: "[thoughtful] Mmm... secondo me, di miele!"
+          then:
+            who: abeja
+            es: "[delighted] ¡Una torta de miel, dulcita, dulcita! ¡Bzzz!"
+            it: "[delighted] Una torta di miele, dolce dolce! Bzzz!"
+        strawberry:
+          words: {es: [fresa, de fresa, fresas, la de fresa], it: [fragola, di fragola, fragole, quella di fragola]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que de fresa!"
+            it: "[thoughtful] Mmm... secondo me, di fragola!"
+          then:
+            who: abeja
+            es: "[delighted] ¡Una torta de fresa, rosadita y rica! ¡Bzzz!"
+            it: "[delighted] Una torta di fragola, rosa e buonissima! Bzzz!"
+  - scene:
+      id: bee
+      about: cake
+      with: [abeja, pulga, piojo]
+      options:
+        honey: in the giant grass of the garden, a round fuzzy little bee flying in carrying a tiny tall cake dripping with golden honey, the tiny flea and the tiny louse licking their lips happily
+        strawberry: in the giant grass of the garden, a round fuzzy little bee flying in carrying a tiny tall cake topped with a big strawberry, the tiny flea and the tiny louse licking their lips happily
+      move: happy
+
+  # The mouse: godfather ---------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[rhythmic, playful] La pulga y el piojo se quieren casar... ¡pero no hay padrino para acompañar!"
+    it: "[rhythmic, playful] La pulce e il pidocchio si vogliono sposare... ma non c'è il padrino per accompagnare!"
+  - scene:
+      id: mouse
+      picture: the round door of a little mouse hole at the bottom of a garden wall, a plump proud mouse with a curly mustache, a bowler hat and a waistcoat peeking out, the tiny flea and the tiny louse standing at his door looking up hopefully
+      with: [raton_padrino, pulga, piojo]
+      move: attentive
+  - pat:
+      ask:
+        es: "[playful] Vamos a la casa de Don Ratón. ¡Toquen la puerta! Golpecitos en mi cabeza: toc, toc, toc."
+        it: "[playful] Andiamo a casa del signor Topo. Bussate alla porta! Colpetti sulla testa: toc, toc, toc."
+      done:
+        who: raton_padrino
+        es: "[proud, warm] ¿Quién toca? ¿Una boda? ¡Que se haga la boda, que yo seré el padrino!"
+        it: "[proud, warm] Chi è? Delle nozze? Che si faccia la festa, il padrino lo faccio io!"
+      without:
+        who: raton_padrino
+        es: "[proud, warm] ¿Una boda? ¡Que se haga la boda, que yo seré el padrino!"
+        it: "[proud, warm] Delle nozze? Che si faccia la festa, il padrino lo faccio io!"
+      sound: door_knock
+  - sound: mouse_squeak
+
+  # The wedding ------------------------------------------------------------------------------------------------
+  - scene:
+      id: wedding
+      picture: a bug-sized wedding under a big sunflower in the garden, the tiny flea in a little veil and the tiny louse in his top hat holding hands in front of a proud parrot with little round glasses reading from a tiny book, the ant, the cricket with his guitar, the bee and the plump mouse godfather watching happily
+      with: [pulga, piojo, loro, hormiga, grillo, abeja, raton_padrino]
+      move: loving
+  - say: narrator
+    es: "[warm] Y así, debajo del girasol, todos los animalitos se juntaron para la boda. ¡Y el que los casó fue Don Loro!"
+    it: "[warm] E così, sotto il girasole, tutti gli animaletti si riunirono per le nozze. E a sposarli fu il signor Pappagallo!"
+  - sound: parrot_squawk
+  - say: loro
+    es: "[squawky, grand] ¡Cuac! Don Piojo, ¿quieres casarte con Doña Pulga?"
+    it: "[squawky, grand] Cra! Signor Pidocchio, vuoi sposare la signora Pulce?"
+  - chorus:
+      ask:
+        es: "[whispers, playful] Ayuden al piojito, que está muy nervioso. Digan todos: ¡sííí!"
+        it: "[whispers, playful] Aiutate il pidocchietto, che è tanto emozionato. Dite tutti: sììì!"
+      done:
+        who: piojo
+        es: "[nervous, happy] ¡S-sí! ¡Sí, quiero!"
+        it: "[nervous, happy] S-sì! Sì, lo voglio!"
+      without:
+        who: piojo
+        es: "[nervous, happy] ¡S-sí! ¡Sí, quiero!"
+        it: "[nervous, happy] S-sì! Sì, lo voglio!"
+  - say: loro
+    es: "[squawky, grand] ¡Cuac! ¡Los declaro... pulga y piojo! ¡Que viva la boda!"
+    it: "[squawky, grand] Cra! Vi dichiaro... pulce e pidocchio! Evviva gli sposi!"
+  - sound: wedding_bells
+  - noise:
+      ask:
+        es: "[excited] ¡Aplaudan fuerte y griten: vivan los novios!"
+        it: "[excited] Applaudite forte e gridate: evviva gli sposi!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡Vivan los noviooos!"
+        it: "[excited] Più forte! Evviva gli spooosi!"
+      done:
+        who: pulga
+        es: "[giggly, delighted] ¡Gracias, gracias! ¡Boing, boing!"
+        it: "[giggly, delighted] Grazie, grazie! Boing, boing!"
+      without:
+        who: pulga
+        es: "[giggly, delighted] ¡Vivan los novios! ¡Boing, boing!"
+        it: "[giggly, delighted] Evviva gli sposi! Boing, boing!"
+      sound: crowd_cheer
+
+  # The cat ----------------------------------------------------------------------------------------------------
+  - sound: cat_meow
+  - scene:
+      id: cat
+      picture: the bug-sized wedding party under the big sunflower, a huge plump fluffy tabby cat with half-closed proud eyes poking his big head through the grass, the plump mouse godfather hiding behind the cake, all the little bugs jumping in surprise, comic and not scary
+      with: [cat, raton_padrino, pulga, piojo, hormiga]
+      move: surprised
+  - say: narrator
+    es: "[mysterious, playful] Pero de pronto, entre la grama, apareció... ¡una cabezota peluda! ¡El gato!"
+    it: "[mysterious, playful] Ma all'improvviso, tra l'erba, spuntò... un testone peloso! Il gatto!"
+  - say: raton_padrino
+    es: "[scared, comic] ¡Ay, ay, ay! ¡Un gato! ¡Me escondo detrás de la torta!"
+    it: "[scared, comic] Ahi, ahi, ahi! Un gatto! Mi nascondo dietro la torta!"
+  - say: cat
+    es: "[lazy, sad] Miaaau... Tranquilos... yo no vengo a comerme a nadie. Es que... nadie me invitó a la boda."
+    it: "[lazy, sad] Miaaao... Tranquilli... non mangio nessuno. È che... nessuno mi ha invitato alle nozze."
+  - choice:
+      id: gift
+      ask:
+        es: "[curious] ¿Qué le dan al gato para que se ponga contento: un platico de leche... o un baile?"
+        it: "[curious] Cosa danno al gatto perché sia contento: una ciotolina di latte... o un ballo?"
+      options:
+        milk:
+          words: {es: [leche, un platico de leche, la leche, plato, platico], it: [latte, il latte, ciotolina, ciotola, una ciotolina di latte]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que leche!"
+            it: "[thoughtful] Mmm... secondo me, il latte!"
+          then:
+            who: cat
+            es: "[purring, happy] ¡Leche! Mmm, prrr, prrr... ¡qué rica! Gracias, amiguitos."
+            it: "[purring, happy] Latte! Mmm, rrr, rrr... che buono! Grazie, amichetti."
+        dance:
+          words: {es: [baile, un baile, bailar, el baile], it: [ballo, un ballo, ballare, il ballo]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que un baile!"
+            it: "[thoughtful] Mmm... secondo me, un ballo!"
+          then:
+            who: cat
+            es: "[purring, happy] ¿Un baile? ¡Prrr, prrr! ¡Me encanta bailar! Gracias, amiguitos."
+            it: "[purring, happy] Un ballo? Rrr, rrr! Mi piace tanto ballare! Grazie, amichetti."
+  - sound: cat_purr
+  - say: raton_padrino
+    es: "[relieved, laughing] ¡Uf! ¡Pues que se haga la boda... y el gato también está invitado!"
+    it: "[relieved, laughing] Uff! Allora che si faccia la festa... e anche il gatto è invitato!"
+  - scene:
+      id: party
+      about: gift
+      with: [cat, raton_padrino, pulga, piojo, grillo, abeja, hormiga]
+      options:
+        milk: a happy bug-sized party under the big sunflower at sunset, the huge fluffy tabby cat lying down purring and lapping a little saucer of milk, the plump mouse godfather sitting on the cat's paw, the tiny flea and louse dancing, the cricket playing his tiny guitar, the bee and the ant clapping
+        dance: a happy bug-sized party under the big sunflower at sunset, the huge fluffy tabby cat dancing on his hind legs with the plump mouse godfather riding on his head, the tiny flea and louse dancing, the cricket playing his tiny guitar, the bee and the ant clapping
+      move: happy
+  - copy:
+      ask:
+        es: "[excited] ¡Y ahora, a bailar todos! ¡Muevan las manos, salten como la pulga y den vueltas!"
+        it: "[excited] E adesso, balliamo tutti! Muovete le mani, saltate come la pulce e girate!"
+      done:
+        es: "[delighted, out of breath] ¡Qué fiesta tan chévere!"
+        it: "[delighted, out of breath] Che bella festa!"
+      move: dance
+      music: pulga_fiesta
+      seconds: 14
+  - say: narrator
+    es: "[warm, rhythmic] La pulga y el piojo por fin se casaron... ¡y con sus amigos toda la noche bailaron!"
+    it: "[warm, rhythmic] La pulce e il pidocchio alla fine si sposarono... e con gli amici tutta la notte ballarono!"
+  - say: narrator
+    es: "[warm, playful] Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

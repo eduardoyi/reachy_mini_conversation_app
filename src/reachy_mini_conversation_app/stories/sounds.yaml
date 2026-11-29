@@ -241,6 +241,55 @@ sound:
       A happy horse neighing and snorting with a few clip-clop hoof steps on cobblestones, friendly, for small
       children.
 
+  # Jack y los frijoles mágicos (2026-11-29)
+  cow_moo:
+    seconds: 2
+    prompt: A gentle, friendly old cow mooing one long soft moo, warm and a little sleepy, for a children's story.
+  giant_steps:
+    seconds: 3
+    prompt: >-
+      Huge, slow, comic cartoon giant footsteps coming closer, boom, boom, boom, with dishes rattling a little on a
+      shelf, funny and never scary, for small children.
+  hen_cluck:
+    seconds: 2
+    prompt: A plump cartoon hen clucking proudly, bok bok bok, then a happy little cackle as she lays an egg, cute.
+  harp_strum:
+    seconds: 2.5
+    prompt: A soft magical golden harp glissando going up and gently down, sweet and dreamy, for a fairy tale.
+  giant_snore:
+    seconds: 3
+    prompt: >-
+      A huge silly cartoon giant snoring, a long deep rumbling snore and a whistling breath out, twice, funny and
+      never scary.
+  axe_chop:
+    seconds: 2
+    prompt: Three quick cartoon chops of a little axe into a thick green plant stem, chock, chock, chock, crisp and comic.
+  beanstalk_fall:
+    seconds: 3.5
+    prompt: >-
+      A gigantic plant creaking, swaying and toppling over in a cartoon, a long creak, a whoosh of leaves, then a big
+      soft comic thud and leaves rustling down, not loud.
+  # La pulga y el piojo (2026-11-29)
+  ant_march:
+    seconds: 2.5
+    prompt: >-
+      Tiny cartoon feet marching quickly in rhythm on leaves, a little tick-tick-tick march with a tiny toy drum,
+      cute and small.
+  cricket_chirp:
+    seconds: 2
+    prompt: A cricket chirping cheerfully in a garden, cri cri cri, three clear bright chirps, close and cute.
+  bee_buzz:
+    seconds: 2.5
+    prompt: A friendly little cartoon bee buzzing as it flies in and circles around, bzzz, cute and soft, not annoying.
+  parrot_squawk:
+    seconds: 1.5
+    prompt: A big friendly cartoon parrot squawking twice, proud and silly, not harsh.
+  wedding_bells:
+    seconds: 3
+    prompt: >-
+      Tiny cheerful wedding bells ringing quickly, like little bells on a flower, bright tinkling and joyful, for a
+      children's story.
+
 music:
   story_move:
     seconds: 15
@@ -312,3 +361,9 @@ music:
     source: https://upload.wikimedia.org/wikipedia/commons/d/d4/%22An_der_sch%C3%B6nen%2C_blauen_Donau%22_performed_by_the_U.S._Marine_Band.mp3
     license: Public domain (United States Marine Band, a work of the US government)
     prompt: The Blue Danube waltz by Johann Strauss II.
+  # La pulga y el piojo (2026-11-29): our own fiesta tune, not the ballad's melody or any recorded version.
+  pulga_fiesta:
+    seconds: 18
+    prompt: >-
+      A joyful Venezuelan fiesta dance for preschool children, about 125 bpm: a bright cuatro strumming a fast
+      rhythm, maracas, a bouncy bass and a cheerful flute melody, festive and simple, no vocals.

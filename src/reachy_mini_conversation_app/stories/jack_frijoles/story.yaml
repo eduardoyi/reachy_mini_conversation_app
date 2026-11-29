@@ -1,0 +1,387 @@
+# Jack y los frijoles mágicos / Jack e il fagiolo magico (docs/plans/story-mode.md).
+# Our own telling for small children of the English folk tale Jack and the Beanstalk (Joseph Jacobs's 1890 version
+# and Benjamin Tabart's 1807 one, both public domain): Jack trades the old cow for five magic beans, his mother
+# throws them out of the window, and in the night they grow up to the clouds; up there a silly, grumpy giant has a
+# hen that lays golden eggs and a golden harp that sings. As in Tabart, the giant took them from Jack's village long
+# ago, so Jack is bringing them home, not stealing. Nobody gets hurt: the giant climbs back up to his castle before
+# the beanstalk comes down, and Jack buys Blanca the cow back. About 7 minutes with 13 moments where the children
+# join in. Spanish is Venezuelan (ustedes, chévere), Italian is standard.
+
+key: jack_frijoles
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: Jack y los frijoles mágicos
+  it: Jack e il fagiolo magico
+names:
+  es: [jack y los frijoles magicos, jack y las habichuelas magicas, los frijoles magicos, las habichuelas magicas,
+       jack, el de jack, el cuento de jack, la mata de frijoles, el gigante, el cuento del gigante, las caraotas magicas]
+  it: [jack e il fagiolo magico, il fagiolo magico, jack e la pianta di fagioli, jack, quella di jack, la storia di jack,
+       il gigante, la storia del gigante, i fagioli magici]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [jack, frijoles, frijol, habichuelas, caraotas, gigante, mata, arpa, huevos de oro]
+  it: [jack, fagiolo, fagioli, gigante, arpa, uova d'oro]
+pitch:
+  es: "Cinco frijoles mágicos, una mata que llega a las nubes y un gigante que dice: ¡fi, fai, fo, fum!"
+  it: "Cinque fagioli magici, una pianta che arriva alle nuvole e un gigante che dice: ucci, ucci!"
+rules: >-
+  Reachy tells Jack and the Beanstalk (Jack trades the cow for five magic beans; they grow up to the clouds; in the
+  castle a silly, grumpy giant has a hen that lays golden eggs and a golden harp that sings, both taken from Jack's
+  village long ago; Jack hides, brings them home, and the beanstalk comes down after the giant has gone back up; nobody
+  gets hurt, and Jack buys his cow back), about 7 minutes, in Spanish or Italian, with character voices, sounds and
+  music. The children join in: they moo, tell the beans to grow, climb, knock on the giant's door by patting his head,
+  boom the giant's "fi, fai, fo, fum", cluck for the golden egg, snore with the giant, tiptoe, run, chop the beanstalk,
+  cheer, and pick small things (where Jack hides, what he buys). The story never waits for long: if nobody joins in,
+  it carries on.
+cover:
+  id: cover
+  picture: the boy climbing a gigantic twisting beanstalk with huge leaves that rises up through the clouds, a little cottage far below, a big castle on top of the clouds above him, the boy looking up and smiling bravely
+  with: [jack]
+
+steps:
+  # Jack, his mother and Blanca --------------------------------------------------------------------------------
+  - scene:
+      id: home
+      picture: a tiny, poor, crooked cottage with a patched roof in the countryside, the boy hugging the neck of the skinny old milk cow, his mother at the door holding an empty bucket and looking worried
+      with: [jack, jack_mother, cow]
+      move: welcoming
+  - say: narrator
+    es: "[warm] Había una vez un niño que se llamaba Jack. Vivía con su mamá en una casita muy, muy pobre."
+    it: "[warm] C'era una volta un bambino che si chiamava Jack. Viveva con la sua mamma in una casetta tanto, tanto povera."
+  - say: narrator
+    es: "[playful] Solo tenían una vaca viejita, que se llamaba Blanca."
+    it: "[playful] Avevano solo una mucca vecchina, che si chiamava Bianca."
+  - noise:
+      ask:
+        es: "[playful] ¿Cómo saluda Blanca? Todos juntos: ¡muuuu!"
+        it: "[playful] Come saluta Bianca? Tutti insieme: muuuu!"
+      louder:
+        es: "[playful] ¡Más fuerte, como una vaca grandota! ¡Muuuuu!"
+        it: "[playful] Più forte, come una mucca grandissima! Muuuuu!"
+      done:
+        es: "[delighted] ¡Qué vaquitas tan bonitas!"
+        it: "[delighted] Che belle mucchine!"
+      without:
+        es: "[delighted] ¡Muuuu! ¡Hola, Blanca!"
+        it: "[delighted] Muuuu! Ciao, Bianca!"
+      sound: cow_moo
+  - say: jack_mother
+    es: "[sad, gentle] Ay, Jack... Blanca ya no da leche, y no tenemos nada que comer. Llévala al mercado y véndela."
+    it: "[sad, gentle] Ah, Jack... Bianca non fa più il latte, e non abbiamo niente da mangiare. Portala al mercato e vendila."
+
+  # The magic beans --------------------------------------------------------------------------------------------
+  - scene:
+      id: beans
+      picture: a winding country road, the boy holding the cow's rope, meeting a tiny funny old man with a very long white beard who holds out five big shining beans in his palm, the cow sniffing the beans curiously
+      with: [jack, cow, bean_man]
+      move: thinking
+  - say: narrator
+    es: "[mysterious] En el camino, Jack se encontró con un viejito muy chiquito, con una barba larguísima."
+    it: "[mysterious] Per la strada, Jack incontrò un vecchietto piccolo piccolo, con una barba lunghissima."
+  - say: bean_man
+    es: "[mysterious, kind] Buenos días, muchacho. ¿Me cambias tu vaca... por estos cinco frijoles mágicos?"
+    it: "[mysterious, kind] Buongiorno, ragazzo. Mi dai la tua mucca... in cambio di questi cinque fagioli magici?"
+  - say: jack
+    es: "[excited] ¿Mágicos? ¡Trato hecho! ¡Chao, Blanca!"
+    it: "[excited] Magici? Affare fatto! Ciao, Bianca!"
+  - scene:
+      id: window
+      picture: inside the tiny cottage, the mother with her hands on her hips, cross, tossing five shining beans out of the open window into the night garden, the boy watching with his mouth open
+      with: [jack_mother, jack]
+      move: impatient
+  - say: jack_mother
+    es: "[upset] ¿Cinco frijoles? ¿Por nuestra vaca? ¡Ay, Jack! ¡Fuera esos frijoles... por la ventana!"
+    it: "[upset] Cinque fagioli? Per la nostra mucca? Ah, Jack! Via quei fagioli... dalla finestra!"
+  - say: narrator
+    es: "[softly] Esa noche, Jack se fue a dormir muy triste. Pero en el jardín... los frijoles mágicos empezaron a crecer."
+    it: "[softly] Quella notte, Jack andò a dormire molto triste. Ma nel giardino... i fagioli magici cominciarono a crescere."
+  - chorus:
+      ask:
+        es: "[whispers, playful] ¡Ayuden a los frijoles! Digan conmigo: ¡crece, crece, crece!"
+        it: "[whispers, playful] Aiutate i fagioli! Dite con me: cresci, cresci, cresci!"
+      done:
+        es: "[amazed] ¡Crece, crece, creeece!"
+        it: "[amazed] Cresci, cresci, creeesci!"
+      without:
+        es: "[amazed] ¡Crece, crece, creeece!"
+        it: "[amazed] Cresci, cresci, creeesci!"
+  - sound: growing
+  - scene:
+      id: beanstalk
+      picture: early morning, the boy in the garden of the tiny cottage staring up in wonder at a gigantic twisting beanstalk with huge leaves, so tall that it disappears into the clouds
+      with: [jack]
+      move: amazed
+  - say: narrator
+    es: "[amazed] Y en la mañana... ¡había una mata de frijoles gigantesca, que llegaba hasta las nubes!"
+    it: "[amazed] E la mattina... c'era una pianta di fagioli gigantesca, che arrivava fino alle nuvole!"
+  - say: jack
+    es: "[excited] ¡Guau! ¿Qué habrá allá arriba? ¡Voy a subir!"
+    it: "[excited] Wow! Cosa ci sarà lassù? Vado a vedere!"
+  - copy:
+      ask:
+        es: "[excited] ¡Suban con Jack! Una mano, la otra mano... ¡arriba, arriba, más arriba!"
+        it: "[excited] Salite con Jack! Una mano, l'altra mano... su, su, più su!"
+      done:
+        es: "[out of breath, delighted] ¡Uf! ¡Llegamos a las nubes!"
+        it: "[out of breath, delighted] Uff! Siamo arrivati alle nuvole!"
+      move: excited
+      music: story_move
+      seconds: 9
+
+  # The giant's castle -----------------------------------------------------------------------------------------
+  - scene:
+      id: castle
+      picture: on top of fluffy clouds, the boy standing tiny in front of an enormous castle door with a giant door knocker, the end of the beanstalk poking up through the clouds behind him
+      with: [jack]
+      move: surprised
+  - say: narrator
+    es: "[mysterious] Arriba, entre las nubes, había un castillo enorme... con una puerta gigantesca."
+    it: "[mysterious] Lassù, tra le nuvole, c'era un castello enorme... con una porta gigantesca."
+  - pat:
+      ask:
+        es: "[playful] ¡Toquen la puerta del castillo! Denle golpecitos a mi cabeza: toc, toc, toc."
+        it: "[playful] Bussate alla porta del castello! Datemi dei colpetti sulla testa: toc, toc, toc."
+      done:
+        who: giant_wife
+        es: "[surprised, kind] ¿Toc, toc? ¿Quién toca? ¡Ay, un niño chiquitico! Pasa, pasa..."
+        it: "[surprised, kind] Toc, toc? Chi è? Oh, un bambino piccolino! Entra, entra..."
+      without:
+        who: giant_wife
+        es: "[surprised, kind] ¿Quién toca? ¡Ay, un niño chiquitico! Pasa, pasa..."
+        it: "[surprised, kind] Chi è? Oh, un bambino piccolino! Entra, entra..."
+      sound: door_knock
+  - scene:
+      id: kitchen
+      picture: a gigantic castle kitchen where everything is huge, the enormous kind giantess bending down to smile at the tiny boy standing next to a giant teapot and a giant boot, a huge table behind them
+      with: [giant_wife, jack]
+      move: attentive
+  - say: giant_wife
+    es: "[worried, whispers] Pero cuidado, mi niño: mi esposo es un gigante muy gruñón... ¡y ya viene!"
+    it: "[worried, whispers] Ma attento, bambino mio: mio marito è un gigante tanto brontolone... e sta arrivando!"
+  - sound: giant_steps
+  - chorus:
+      ask:
+        es: "[playful] ¡Ahí viene el gigante! Digan con voz de gigante: ¡fi, fai, fo, fum!"
+        it: "[playful] Ecco il gigante! Dite con la voce da gigante: ucci, ucci!"
+      done:
+        who: giant
+        es: "[booming, grumpy] ¡Fi, fai, fo, fum! ¡Aquí huele a niño... y yo tengo hambre!"
+        it: "[booming, grumpy] Ucci, ucci! Sento odor di bambinucci... e io ho fame!"
+      without:
+        who: giant
+        es: "[booming, grumpy] ¡Fi, fai, fo, fum! ¡Aquí huele a niño... y yo tengo hambre!"
+        it: "[booming, grumpy] Ucci, ucci! Sento odor di bambinucci... e io ho fame!"
+  - choice:
+      id: hide
+      ask:
+        es: "[excited, whispers] ¡Rápido, Jack, escóndete! ¿Dónde se esconde: en la tetera... o en la bota del gigante?"
+        it: "[excited, whispers] Presto, Jack, nasconditi! Dove si nasconde: nella teiera... o nello stivale del gigante?"
+      options:
+        teapot:
+          words: {es: [tetera, la tetera, en la tetera], it: [teiera, la teiera, nella teiera]}
+          picked:
+            es: "[whispers] Mmm... ¡yo digo que en la tetera!"
+            it: "[whispers] Mmm... secondo me, nella teiera!"
+          then:
+            es: "[whispers, playful] Jack se metió en la tetera, ¡plop!, y se tapó con la tapa."
+            it: "[whispers, playful] Jack si infilò nella teiera, plop!, e si coprì con il coperchio."
+        boot:
+          words: {es: [bota, la bota, en la bota, botas, zapato], it: [stivale, lo stivale, nello stivale, scarpa]}
+          picked:
+            es: "[whispers] Mmm... ¡yo digo que en la bota!"
+            it: "[whispers] Mmm... secondo me, nello stivale!"
+          then:
+            es: "[whispers, playful] Jack se metió en la bota, ¡plop!... ¡y olía a pie de gigante! ¡Fuchi!"
+            it: "[whispers, playful] Jack si infilò nello stivale, plop!... e c'era puzza di piede di gigante! Bleah!"
+  - scene:
+      id: hidden
+      about: hide
+      with: [giant, giant_wife, jack]
+      options:
+        teapot: the gigantic castle kitchen, the enormous silly giant sitting down at the huge table sniffing the air with his big round nose, his kind wife serving him a mountain of pancakes, the tiny boy peeking out from under the lid of a giant teapot on the table
+        boot: the gigantic castle kitchen, the enormous silly giant sitting down at the huge table sniffing the air with his big round nose, his kind wife serving him a mountain of pancakes, the tiny boy peeking out from the top of a giant boot on the floor, holding his nose
+      move: scared
+  - say: giant_wife
+    es: "[cheeky, sweet] ¿Niño? ¡Qué va! Eso es el olor de tus panquecas, mi amor. ¡Come, come!"
+    it: "[cheeky, sweet] Bambino? Macché! È l'odore delle tue frittelle, amore mio. Mangia, mangia!"
+
+  # The hen and the harp ---------------------------------------------------------------------------------------
+  - scene:
+      id: hen
+      picture: indoors in the gigantic castle kitchen with stone walls and huge pots and pans, no sky and no countryside, the enormous silly giant at the huge table with an empty plate, a fluffy little hen on the table in front of him laying a shining golden egg, the tiny boy peeking out from his hiding place with wide eyes
+      with: [giant, hen, jack]
+      move: amazed
+  - say: giant
+    es: "[booming, greedy] ¡Ñam, ñam! ¡Y ahora... gallinita, pon un huevo de oro!"
+    it: "[booming, greedy] Gnam, gnam! E adesso... gallinella, fai un uovo d'oro!"
+  - noise:
+      ask:
+        es: "[playful] ¡Ayuden a la gallinita! Todos juntos: ¡co-co-co-cooo!"
+        it: "[playful] Aiutate la gallinella! Tutti insieme: coccodè, coccodè!"
+      louder:
+        es: "[playful] ¡Más fuerte, que el huevo es grandote! ¡Co-co-co-cooo!"
+        it: "[playful] Più forte, che l'uovo è grande! Coccodèèè!"
+      done:
+        es: "[amazed] ¡Plin! ¡Un huevo de oro, brillante, brillante!"
+        it: "[amazed] Plin! Un uovo d'oro, che brilla tutto!"
+      without:
+        es: "[amazed] ¡Co-co-cooo! ¡Plin! ¡Un huevo de oro, brillante, brillante!"
+        it: "[amazed] Coccodè! Plin! Un uovo d'oro, che brilla tutto!"
+      sound: hen_cluck
+  - sound: sparkle
+  - say: giant
+    es: "[booming, yawning] ¡Y ahora, arpa dorada... cántame para dormir!"
+    it: "[booming, yawning] E adesso, arpa d'oro... cantami la ninna nanna!"
+  - sound: harp_strum
+  - say: harp
+    es: "[singing softly, sad] La, la, la... Duérmete, gigante... la, la, la..."
+    it: "[singing softly, sad] La, la, la... Dormi, gigante... la, la, la..."
+  - scene:
+      id: snoring
+      picture: indoors in the gigantic castle kitchen with stone walls, a big fireplace and huge pots and pans, no sky and no countryside, the enormous silly giant fast asleep in his huge chair with his mouth wide open, his little crown slipping off, a shining golden harp with a face on the table beside him, the fluffy hen next to a golden egg, the tiny boy tiptoeing toward them
+      with: [giant, harp, hen, jack]
+      move: sleepy
+  - noise:
+      ask:
+        es: "[whispers, playful] El gigante se quedó dormido. ¡Ronquen con él! Todos juntos: ¡grrr... fiuuu!"
+        it: "[whispers, playful] Il gigante si è addormentato. Russate con lui! Tutti insieme: grrr... fiuuu!"
+      louder:
+        es: "[playful] ¡Más fuerte, como un gigante! ¡Grrrrr... fiuuuu!"
+        it: "[playful] Più forte, come un gigante! Grrrrr... fiuuuu!"
+      done:
+        es: "[laughing, whispers] ¡Ja, ja! ¡Qué ronquidos tan gigantes!"
+        it: "[laughing, whispers] Ah, ah! Che russate da giganti!"
+      without:
+        es: "[laughing, whispers] ¡Grrr... fiuuu! ¡Qué ronquidos tan gigantes!"
+        it: "[laughing, whispers] Grrr... fiuuu! Che russate da giganti!"
+      sound: giant_snore
+  - say: harp
+    es: "[whispers, hopeful] ¡Psst! ¡Niño! El gigante nos quitó a la gallinita y a mí de tu pueblo, hace mucho tiempo. ¡Llévanos a casa!"
+    it: "[whispers, hopeful] Psst! Bambino! Il gigante ha portato via me e la gallinella dal tuo paese, tanto tempo fa. Riportaci a casa!"
+  - say: jack
+    es: "[whispers, brave] ¡Claro que sí! Vengan conmigo... despacito."
+    it: "[whispers, brave] Ma certo! Venite con me... piano piano."
+  - copy:
+      ask:
+        es: "[whispers] Caminen en puntitas con Jack... despacito... ¡que no se despierte el gigante!"
+        it: "[whispers] Camminate in punta di piedi con Jack... piano piano... che il gigante non si svegli!"
+      done:
+        es: "[whispers] Ya casi... ya casi llegamos a la mata..."
+        it: "[whispers] Quasi... siamo quasi alla pianta..."
+      move: attentive
+      music: story_tiptoe
+      seconds: 8
+
+  # The chase --------------------------------------------------------------------------------------------------
+  - say: harp
+    es: "[excited, singing] ¡La, la, laaa! ¡Nos vamos a casa!"
+    it: "[excited, singing] La, la, laaa! Torniamo a casa!"
+  - say: narrator
+    es: "[playful, alarmed] ¡Uy, no! ¡El arpa cantó tan fuerte, que el gigante se despertó!"
+    it: "[playful, alarmed] Oh, no! L'arpa cantò così forte, che il gigante si svegliò!"
+  - scene:
+      id: chase
+      picture: the boy climbing fast down the gigantic beanstalk holding the golden harp, the fluffy hen sitting on his head, the enormous silly giant up at the top in the clouds shaking his fist, his little crown falling off, comic and not scary
+      with: [jack, harp, hen, giant]
+      move: excited
+  - say: giant
+    es: "[booming, grumpy] ¡Fi, fai, fo, fum! ¡Mi gallina! ¡Mi arpa! ¡Vuelve acá, niño!"
+    it: "[booming, grumpy] Ucci, ucci! La mia gallina! La mia arpa! Torna qui, bambino!"
+  - copy:
+      ask:
+        es: "[excited] ¡Bajen rapidísimo con Jack! ¡Una mano, la otra... rápido, rápido, rapidísimo!"
+        it: "[excited] Scendete velocissimi con Jack! Una mano, l'altra... veloci, veloci, velocissimi!"
+      done:
+        es: "[out of breath] ¡Llegamos abajo! ¡Mamá, mamá!"
+        it: "[out of breath] Siamo arrivati giù! Mamma, mamma!"
+      move: excited
+      music: story_race
+      seconds: 8
+  - say: narrator
+    es: "[playful] El gigante miró la mata, tan finita, tan larguísima... y dijo:"
+    it: "[playful] Il gigante guardò la pianta, così sottile, così lunghissima... e disse:"
+  - say: giant
+    es: "[grumpy, scared] Uy, no, no, no... ¡yo me quedo en mi castillo! ¡Hmpf!"
+    it: "[grumpy, scared] Oh, no, no, no... io resto nel mio castello! Uffa!"
+  - scene:
+      id: chop
+      picture: the garden of the tiny cottage, the boy chopping the bottom of the gigantic beanstalk with a little axe while his mother cheers, the golden harp and the fluffy hen safe on the grass, the beanstalk starting to lean
+      with: [jack, jack_mother, harp, hen]
+      move: excited
+  - say: jack
+    es: "[excited] ¡Mamá, rápido, el hacha! ¡Vamos a cortar la mata!"
+    it: "[excited] Mamma, presto, l'accetta! Tagliamo la pianta!"
+  - pat:
+      ask:
+        es: "[excited] ¡Ayuden a cortarla! Denle golpecitos a mi cabeza: ¡chas, chas, chas!"
+        it: "[excited] Aiutatelo a tagliarla! Datemi dei colpetti sulla testa: zac, zac, zac!"
+      done:
+        es: "[amazed] ¡Chas! ¡La mata se cayó con un ¡pataplúm! gigantesco!"
+        it: "[amazed] Zac! La pianta cadde con un patatrac gigantesco!"
+      without:
+        es: "[amazed] ¡Chas, chas, chas! ¡La mata se cayó con un ¡pataplúm! gigantesco!"
+        it: "[amazed] Zac, zac, zac! La pianta cadde con un patatrac gigantesco!"
+      sound: axe_chop
+  - sound: beanstalk_fall
+  - noise:
+      ask:
+        es: "[excited] ¡Lo lograron! ¡Aplaudan y griten: bravo, Jack!"
+        it: "[excited] Ce l'avete fatta! Applaudite e gridate: bravo, Jack!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡Bravooo, Jaaack!"
+        it: "[excited] Più forte! Bravooo, Jaaack!"
+      done:
+        who: jack_mother
+        es: "[delighted, laughing] ¡Ay, mi niño valiente! ¡Perdóname por lo de los frijoles!"
+        it: "[delighted, laughing] Oh, il mio bambino coraggioso! Scusami per i fagioli!"
+      without:
+        who: jack_mother
+        es: "[delighted, laughing] ¡Bravo, Jack! ¡Ay, mi niño valiente! ¡Perdóname por lo de los frijoles!"
+        it: "[delighted, laughing] Bravo, Jack! Oh, il mio bambino coraggioso! Scusami per i fagioli!"
+      sound: crowd_cheer
+
+  # Home again -------------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[warm] Y con el primer huevo de oro, Jack fue al mercado a comprar dos cosas."
+    it: "[warm] E con il primo uovo d'oro, Jack andò al mercato a comprare due cose."
+  - choice:
+      id: buy
+      ask:
+        es: "[curious] ¿Qué compró primero: un sombrero nuevo para mamá... o una campanita nueva para Blanca?"
+        it: "[curious] Cosa comprò per primo: un cappello nuovo per la mamma... o un campanellino nuovo per Bianca?"
+      options:
+        hat:
+          words: {es: [sombrero, un sombrero, el sombrero, mama, para mama], it: [cappello, un cappello, il cappello, mamma, per la mamma]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que el sombrero para mamá!"
+            it: "[thoughtful] Mmm... secondo me, il cappello per la mamma!"
+          then:
+            es: "[delighted] ¡Un sombrero lleno de flores para mamá! Y después... ¡fue a buscar a Blanca, y la trajo de vuelta a casa!"
+            it: "[delighted] Un cappello pieno di fiori per la mamma! E poi... andò a cercare Bianca, e la riportò a casa!"
+        bell:
+          words: {es: [campanita, una campanita, la campanita, campana, blanca, para blanca], it: [campanellino, un campanellino, il campanellino, campanella, bianca, per bianca]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que la campanita para Blanca!"
+            it: "[thoughtful] Mmm... secondo me, il campanellino per Bianca!"
+          then:
+            es: "[delighted] ¡Una campanita brillante para Blanca! Y fue a buscarla... ¡y la trajo de vuelta a casa!"
+            it: "[delighted] Un campanellino luccicante per Bianca! E andò a cercarla... e la riportò a casa!"
+  - scene:
+      id: home_again
+      about: buy
+      with: [jack, jack_mother, cow, harp, hen]
+      options:
+        hat: the tiny cottage now freshly painted with flowers by the door, the boy hugging the skinny old milk cow, his mother laughing in a big new hat covered in flowers, the golden harp playing and the fluffy hen with a golden egg on the grass, a happy sunny day
+        bell: the tiny cottage now freshly painted with flowers by the door, the boy hugging the skinny old milk cow who wears a shining new bell, his mother laughing, the golden harp playing and the fluffy hen with a golden egg on the grass, a happy sunny day
+      move: happy
+  - sound: cow_moo
+  - say: harp
+    es: "[singing, joyful] ¡La, la, laaa! ¡Por fin en casa!"
+    it: "[singing, joyful] La, la, laaa! Finalmente a casa!"
+  - move: dance
+  - music: {name: story_dance, seconds: 10}
+  - say: narrator
+    es: "[warm, playful] Y desde ese día, nunca les faltó nada. Y el gigante... ¡se quedó en las nubes, comiendo panquecas! Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E da quel giorno, non gli mancò mai niente. E il gigante... rimase sulle nuvole, a mangiare frittelle! E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

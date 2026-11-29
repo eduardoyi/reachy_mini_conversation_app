@@ -75,7 +75,9 @@ PREVIEWS = Path("~/.local/share/reachy/story-voice-previews")
 CONCURRENCY = 4
 # Sounds used by every story (story.py plays them at the start and the end).
 SHARED_SOUNDS = ("story_intro", "story_end")
-# Rough ElevenLabs credits: one per character for v4 Turbo speech; per generated sound or music piece.
+# Rough ElevenLabs credits: half a credit per character for v4 Turbo speech (the account history, 2026-11-29); per
+# generated sound or music piece.
+SPEECH_CREDITS_PER_CHARACTER = 0.5
 SOUND_CREDITS, MUSIC_CREDITS_PER_S = 200, 30
 NOT_A_COPY = "Original, not imitating any existing song, show or brand."
 
@@ -183,7 +185,9 @@ def cost(story: Story, out: Path) -> None:
         for _, info in sounds
         if not info.get("source")  # real recordings are downloaded, not made
     )
-    print(f"{len(jobs)} clips to record, {characters} characters (about {characters} credits)")
+    print(
+        f"{len(jobs)} clips to record, {characters} characters (about {characters * SPEECH_CREDITS_PER_CHARACTER:.0f} credits)"
+    )
     print(f"{len(sounds)} sounds and music to make (about {credits:.0f} credits)")
     missing = sorted({line.who for line, _, _, voice in jobs if not voice})
     if missing:

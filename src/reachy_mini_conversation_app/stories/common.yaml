@@ -75,3 +75,15 @@ offer_cenicienta:
 or_cenicienta:
   es: "[curious] ...¿o Cenicienta?"
   it: "[curious] ...o Cenerentola?"
+offer_jack_frijoles:
+  es: "[excited] ¡Dale! ¿Les cuento Jack y los frijoles mágicos..."
+  it: "[excited] Va bene! Vi racconto Jack e il fagiolo magico..."
+or_jack_frijoles:
+  es: "[curious] ...¿o Jack y los frijoles mágicos?"
+  it: "[curious] ...o Jack e il fagiolo magico?"
+offer_la_pulga_y_el_piojo:
+  es: "[excited] ¡Dale! ¿Les cuento La pulga y el piojo..."
+  it: "[excited] Va bene! Vi racconto La pulce e il pidocchio..."
+or_la_pulga_y_el_piojo:
+  es: "[curious] ...¿o La pulga y el piojo?"
+  it: "[curious] ...o La pulce e il pidocchio?"

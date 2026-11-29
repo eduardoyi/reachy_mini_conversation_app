@@ -932,6 +932,8 @@ const GAME_CARDS = {
   donde_esta_bigotes: { name: "Where's Bigotes?", shelf: "stories", facts: ["About 7 minutes", "Kids call, meow, guess and count kittens"] },
   la_befana: { name: "La Befana", shelf: "stories", facts: ["About 7 minutes", "Kids sweep, fly the broom, sneeze and say her rhyme"] },
   cenicienta: { name: "Cinderella", shelf: "stories", facts: ["About 7 minutes", "Kids say the magic words, neigh, waltz and run at midnight"] },
+  jack_frijoles: { name: "Jack and the Beanstalk", shelf: "stories", facts: ["About 7 minutes", "Kids grow the beanstalk, climb, boom like the giant and chop"] },
+  la_pulga_y_el_piojo: { name: "The Flea and the Louse", shelf: "stories", facts: ["About 6 minutes", "Kids guess who's coming, buzz, play the cuatro and dance"] },
   el_cascanueces: { name: "The Nutcracker", shelf: "stories", facts: ["About 7 minutes", "Tchaikovsky's music; kids march, squeak and dance"] },
   la_monedita_de_plata: { name: "The Little Silver Coin", shelf: "stories", art: "monedita", facts: ["About 7 minutes", "Kids clink, caw, knead and say the magic word"] },
 };

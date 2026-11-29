@@ -201,7 +201,7 @@ The softened ending (cold water, the wolf runs away) is on purpose for the 2-yea
 ## Next stories
 
 Shipped after the prototype (2026-11-07): El nabo gigante, Ricitos de Oro, Los músicos de Bremen, La gran carrera; then
-(2026-11-09) ¿Dónde está Bigotes? and La monedita de plata; (2026-11-11) La Befana and El Cascanueces; (2026-11-13) Cenicienta. Ideas for later: an
+(2026-11-09) ¿Dónde está Bigotes? and La monedita de plata; (2026-11-11) La Befana and El Cascanueces; (2026-11-13) Cenicienta; (2026-11-29) Jack y los frijoles mágicos and La pulga y el piojo. Ideas for later: an
 own Christmas reindeer story (Rudolph is still in copyright and trademarked, so only the bare idea of a teased
 reindeer whose difference saves Christmas, with a different gift), a Venezuelan Christmas (patinatas, hallacas, the
 Niño Jesús), La araña de Navidad, La flor de Nochebuena, Pinocchio in short episodes (Collodi's book,
@@ -393,3 +393,17 @@ our own.
   William Tell gallop and Strauss's Blue Danube, both by the US Marine Band (public domain). Six new roles on voices
   already on the account; the Befana's old voice is now the fairy godmother. `story_build.py` keeps a downloaded
   recording and reuses it, since Wikimedia answers repeated downloads with 429. About 12k credits.
+- 2026-11-29: two stories Eduardo asked for, because Enzo already knows all the others. `jack_frijoles` (Jack y los frijoles mágicos / Jack e
+  il fagiolo magico) is the English folk tale (Jacobs 1890, Tabart 1807): the cow traded for five magic beans, the
+  beanstalk to the clouds, a silly giant ("¡fi, fai, fo, fum!" / "ucci, ucci"), the hen with golden eggs and the
+  singing harp. As in Tabart, the giant took them from Jack's village, so Jack brings them home; the giant stays in
+  his castle before the beanstalk comes down, and Jack buys Blanca the cow back. 13 moments (mooing, "¡crece,
+  crece!", climbing, knocking, the giant's words, teapot or boot, clucking, snoring, tiptoeing, climbing down, chopping
+  with pats, cheering, a hat for mum or a bell for Blanca). `la_pulga_y_el_piojo` (La pulga y el piojo / La pulce e il
+  pidocchio) is the old Spanish children's ballad sung across Latin America: the refrain "se quieren casar, pero no se
+  casan por falta de..." spoken in rhythm, the ant's bread, the cricket's music, the bee's cake and the mouse
+  godfather, each guessed from a sound; the parrot marries them, and the cat who ate the mouse in the old ending only
+  wants to be invited (milk or a dance). 13 moments, and an original fiesta tune (`pulga_fiesta`), not the ballad's
+  melody. 15 new roles on voices already on the account; the cat is Misifú. Both languages cost 4,313 credits for 270
+  clips, 12 sounds and the tune: v4 Turbo costs half a credit per character (the account history), so `--cost` now
+  says so. Whisper heard every clip as written apart from spellings of sounds ("bzzz", "muuu", "la, la, laaa").

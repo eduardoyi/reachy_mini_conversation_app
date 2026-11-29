@@ -434,3 +434,147 @@ prince:
   look: >-
     the prince, a friendly young man with short wavy hair, a small simple crown, a short fitted jacket with shoulder
     tassels and a row of buttons, a sash across his chest, a short cape and tall boots
+
+# Jack y los frijoles mágicos (2026-11-29). Every voice is reused from roles that are never in the same story.
+
+jack:
+  description: >-
+    Reuses the middle pig's voice (also Baby Bear and Pedrito; never in the same story): an adult voice actor doing a
+    bright, bouncy, fast-talking cartoon voice. Jack, a brave, curious boy.
+  voice: "QBjpKqr4CpQoOnbn40dM"
+  look: >-
+    Jack, a skinny boy about eight years old with a messy mop of straight light hair, a big patch on one knee of his
+    baggy short trousers held up by one braces strap, a loose shirt with rolled-up sleeves, bare feet and a little
+    cloth bag tied at his belt
+
+jack_mother:
+  description: >-
+    Reuses "mama_pig" (also the tailor and the Sugar Plum Fairy; never in the same story): a kind, warm, gentle
+    adult voice. Jack's mother, loving but at the end of her tether.
+  voice: "Xg76FEi4dbIiAKTuqhdB"
+  look: >-
+    Jack's mother, a thin, kind woman with her hair tied up in a messy knot under a plain kerchief, a long patched
+    skirt, a big apron with one pocket and her sleeves rolled up
+
+bean_man:
+  description: >-
+    Reuses "Detectives · The Last Toast · Doctor Julián Ferrer" (also the grandpa and the gardener; never in the same
+    story): a calm, kind man in his sixties, a deep, warm, slow voice. A funny, mysterious little old man who sells
+    magic beans.
+  voice: "EarNa3mBc7Rrt6ArOQi1"
+  look: >-
+    a tiny, funny, mysterious old man with a very long white beard tucked into his belt, a tall floppy pointed hat
+    with a patch, a long coat with many little pockets, a walking stick, and five big shining beans held out in his
+    palm
+
+giant:
+  description: >-
+    Reuses the wolf's voice (also the Mouse King; never in the same story): silly, goofy, deep and over-dramatic, a
+    clumsy villain who always fails. The giant, grumpy and always hungry, funny and never scary.
+  voice: "W7E3KNQawoiz0OiRXuF3"
+  look: >-
+    an enormous, round, silly giant with a huge bushy beard, one big bushy eyebrow across his forehead, a very big
+    round nose, a small crown far too small for his head, a patched waistcoat over a striped shirt and giant clumpy
+    boots; grumpy and comic, never scary, no sharp teeth
+
+giant_wife:
+  description: >-
+    Reuses "Detectives · Who Ate the Cookies? · Grandma" (also the turnip grandma and the fairy godmother; never in
+    the same story): a sweet grandmother, warm, funny and a bit cheeky. The giant's wife, kind to Jack.
+  voice: "FTUoMlBeU7pi34pUd8vh"
+  look: >-
+    the giant's wife, an enormous, round, kind giantess with rosy cheeks, her hair in two big buns, a flowered
+    headscarf, a huge apron over a long dress and a giant wooden spoon in her hand
+
+harp:
+  description: >-
+    Reuses "Detectives · The Last Toast · Rosa, the housekeeper" (also Mama Bear and the painter; never in the same
+    story): warm, chatty and expressive. The golden harp that sings.
+  voice: "54EN6WFsqQUTL9ULPowR"
+  look: >-
+    a small, shining golden harp with curly carved edges and strings; her face is carved on the top of the harp's
+    curved neck: two big kind eyes and a singing smile; little music notes float around her; a harp only, no arms,
+    no hands and no legs
+
+hen:
+  description: The giant's hen, who lays golden eggs; she only clucks (a sound), so she needs no voice.
+  voice: ""
+  look: >-
+    a plump, fluffy, proud little hen with a small floppy comb, round shining eyes, a fan of tail feathers and one
+    shining golden egg beside her; a real bird's body with two wings and two legs, no arms and no hands
+
+cow:
+  description: Blanca, Jack's old cow; she only moos (a sound), so she needs no voice.
+  voice: ""
+  look: >-
+    Blanca, a gentle, skinny old milk cow with big dark patches on a light coat, long eyelashes, a little bell on a
+    rope around her neck and a tuft of hair between her short horns; a real cow's body on exactly four legs with
+    hooves, no arms and no hands
+
+# La pulga y el piojo (2026-11-29): the old Spanish children's ballad, sung all over Latin America. The bugs are drawn
+# as tiny cute cartoon bugs standing on two legs; the cat is Misifú from El nabo gigante.
+
+pulga:
+  description: >-
+    Reuses the little straw pig's voice (also the mouse and Monedita; never in the same story): an adult voice actor
+    doing a high, squeaky, giggly cartoon voice. Doña Pulga, a jumpy, giggly little flea, the bride.
+  voice: "iVT2VOVHkBNE0J6nTdL5"
+  look: >-
+    Doña Pulga, a tiny, cute cartoon flea standing upright, with a round little body, two thin arms, two very long
+    springy bent legs for jumping, two curly antennae, big shining eyes with long lashes and a little flower on her
+    head
+
+piojo:
+  description: >-
+    Reuses the middle pig's voice (also Jack; never in the same story): an adult voice actor doing a bright, bouncy,
+    fast-talking cartoon voice, a little nervous. Don Piojo, a sweet, shy little louse, the groom.
+  voice: "QBjpKqr4CpQoOnbn40dM"
+  look: >-
+    Don Piojo, a tiny, chubby, cute cartoon louse standing upright, with a round flat body with soft stripes, two
+    short arms, two short legs, two short antennae, big shy eyes, a little bow tie and a tiny top hat
+
+hormiga:
+  description: >-
+    Reuses "Detectives · The Last Toast · Rosa, the housekeeper" (also the harp; never in the same story): warm,
+    chatty and expressive. Doña Hormiga, a busy, bossy-kind ant who bakes bread.
+  voice: "54EN6WFsqQUTL9ULPowR"
+  look: >-
+    Doña Hormiga, a slim cartoon ant standing upright with a body in three round parts, two arms, two legs, two
+    bent antennae, a baker's apron and a little kerchief on her head, carrying a loaf of bread bigger than herself
+
+grillo:
+  description: >-
+    Reuses "Detectives · Blackout at the Gala · Samuel, the bartender" (also the donkey, Don Ramón and the king;
+    never in the same story): relaxed, funny, an easygoing, smiling voice. Don Grillo, a cricket who plays the cuatro.
+  voice: "ELKUz2Dml0Jmy3lgo9pY"
+  look: >-
+    Don Grillo, a lanky cartoon cricket standing upright with long folded back legs, two arms, two very long
+    antennae, a little straw hat and a tiny four-string guitar
+
+abeja:
+  description: >-
+    Reuses "Detectives · Blackout at the Gala · Lucía Herrera" (also Lola, Goldilocks, Clara and Cenicienta; never in
+    the same story): bright, eager and friendly. Abejita, a cheerful little bee who makes honey cake.
+  voice: "0QLnKAGnepQitThaQFxG"
+  look: >-
+    Abejita, a round, fuzzy cartoon bee with bold stripes, two little arms, two little legs, two small shining wings,
+    two short antennae with round tips and a big happy smile
+
+raton_padrino:
+  description: >-
+    Reuses "Detectives · The Last Toast · Tomás Rivas" (also the dog and the prince; never in the same story): warm,
+    chatty, quick to laugh, a slightly husky voice. Don Ratón, the proud godfather.
+  voice: "md3DYVVA3AQ29K3RXagc"
+  look: >-
+    Don Ratón, a plump, proud cartoon mouse with big round ears, a long thin tail, a curly mustache, a little bowler
+    hat and a waistcoat with a pocket watch, standing upright
+
+loro:
+  description: >-
+    Reuses "Detectives · Who Ate the Cookies? · Pepe the parrot" (also the rooster and the crow; never in the same
+    story): a high-pitched, squawky, fast and silly voice. Don Loro, the parrot who marries the bride and groom.
+  voice: "jm73dj1U3A9MZpX2WFpP"
+  look: >-
+    Don Loro, a big, proud parrot with a curved beak, a long tail, a crest of feathers on his head and little round
+    glasses on his beak, holding a tiny open book under one wing; a real bird's body with two wings and two legs, no
+    arms and no hands
