@@ -933,7 +933,11 @@ const GAME_CARDS = {
   la_befana: { name: "La Befana", shelf: "stories", facts: ["About 7 minutes", "Kids sweep, fly the broom, sneeze and say her rhyme"] },
   cenicienta: { name: "Cinderella", shelf: "stories", facts: ["About 7 minutes", "Kids say the magic words, neigh, waltz and run at midnight"] },
   jack_frijoles: { name: "Jack and the Beanstalk", shelf: "stories", facts: ["About 7 minutes", "Kids grow the beanstalk, climb, boom like the giant and chop"] },
-  la_pulga_y_el_piojo: { name: "The Flea and the Louse", shelf: "stories", facts: ["About 6 minutes", "Kids guess who's coming, buzz, play the cuatro and dance"] },
+  la_pulga_y_el_piojo: { name: "The Flea and the Louse", shelf: "stories", art: "pulga", facts: ["About 6 minutes", "Kids guess who's coming, buzz, play the cuatro and dance"] },
+  tres_chivitos: { name: "The Three Billy Goats", shelf: "stories", facts: ["About 6 minutes", "Kids trip-trap on the bridge, bleat and beat the troll"] },
+  patito_feo: { name: "The Ugly Duckling", shelf: "stories", facts: ["About 7 minutes", "Kids hatch the eggs, quack, swim and fly"] },
+  hombrecito_jengibre: { name: "The Gingerbread Man", shelf: "stories", art: "jengibre", facts: ["About 6 minutes", "Kids bake, chase and shout his rhyme"] },
+  tio_tigre_tio_conejo: { name: "Uncle Tiger and Uncle Rabbit", shelf: "stories", art: "tio_tigre", facts: ["About 6 minutes", "Kids are in on the rabbit's trick and blow the big wind"] },
   el_cascanueces: { name: "The Nutcracker", shelf: "stories", facts: ["About 7 minutes", "Tchaikovsky's music; kids march, squeak and dance"] },
   la_monedita_de_plata: { name: "The Little Silver Coin", shelf: "stories", art: "monedita", facts: ["About 7 minutes", "Kids clink, caw, knead and say the magic word"] },
 };

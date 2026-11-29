@@ -87,3 +87,27 @@ offer_la_pulga_y_el_piojo:
 or_la_pulga_y_el_piojo:
   es: "[curious] ...¿o La pulga y el piojo?"
   it: "[curious] ...o La pulce e il pidocchio?"
+offer_tres_chivitos:
+  es: "[excited] ¡Dale! ¿Les cuento Los tres chivitos..."
+  it: "[excited] Va bene! Vi racconto I tre capretti..."
+or_tres_chivitos:
+  es: "[curious] ...¿o Los tres chivitos?"
+  it: "[curious] ...o I tre capretti?"
+offer_patito_feo:
+  es: "[excited] ¡Dale! ¿Les cuento El patito feo..."
+  it: "[excited] Va bene! Vi racconto Il brutto anatroccolo..."
+or_patito_feo:
+  es: "[curious] ...¿o El patito feo?"
+  it: "[curious] ...o Il brutto anatroccolo?"
+offer_hombrecito_jengibre:
+  es: "[excited] ¡Dale! ¿Les cuento El hombrecito de jengibre..."
+  it: "[excited] Va bene! Vi racconto L'omino di pan di zenzero..."
+or_hombrecito_jengibre:
+  es: "[curious] ...¿o El hombrecito de jengibre?"
+  it: "[curious] ...o L'omino di pan di zenzero?"
+offer_tio_tigre_tio_conejo:
+  es: "[excited] ¡Dale! ¿Les cuento Tío Tigre y Tío Conejo..."
+  it: "[excited] Va bene! Vi racconto Zio Tigre e Zio Coniglio..."
+or_tio_tigre_tio_conejo:
+  es: "[curious] ...¿o Tío Tigre y Tío Conejo?"
+  it: "[curious] ...o Zio Tigre e Zio Coniglio?"

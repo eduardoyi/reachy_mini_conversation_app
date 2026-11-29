@@ -290,6 +290,52 @@ sound:
       Tiny cheerful wedding bells ringing quickly, like little bells on a flower, bright tinkling and joyful, for a
       children's story.
 
+  # Four stories (2026-11-29)
+  chivo_bleat:
+    seconds: 2
+    prompt: Two cute, friendly goat bleats, a little one and a bigger one, baa-aa, playful, for a children's story.
+  chivo_hooves_small:
+    seconds: 2
+    prompt: Light little hooves trotting across an old wooden bridge, trip trap trip trap, small and quick, cute,
+      close.
+  chivo_hooves_big:
+    seconds: 2.5
+    prompt: Big heavy hooves stomping across an old wooden bridge, TRIP TRAP TRIP TRAP, the planks creaking and wobbling,
+      comic, never scary.
+  pato_egg_crack:
+    seconds: 2
+    prompt: Little eggs cracking open in a cartoon, a few soft crackles and a clear crack, then a tiny happy peep,
+      cute and gentle.
+  pato_quack:
+    seconds: 2
+    prompt: A few tiny cute ducklings quacking and peeping together, cuac cuac, soft and happy, for a children's story.
+  pato_splash:
+    seconds: 2.5
+    prompt: Little ducks hopping into a pond one after another, soft plops and gentle paddling splashes, calm and
+      playful.
+  pato_wings:
+    seconds: 2.5
+    prompt: Big swan wings flapping slowly and gracefully, deep soft whooshes, then a gentle glide onto calm water
+      with a small splash.
+  jengibre_oven_ding:
+    seconds: 2
+    prompt: A cheerful little kitchen timer ding, ding, then an old oven door creaking open with a warm whoosh, cosy
+      and cartoon-like.
+  jengibre_river:
+    seconds: 3
+    prompt: A wide gentle river flowing and bubbling over stones on a sunny day, calm, with a frog croak far away.
+  tio_roar:
+    seconds: 2
+    prompt: A big silly cartoon tiger roar that ends in a goofy hiccup, grauuu, funny and never scary, for small children.
+  tio_wind:
+    seconds: 2.5
+    prompt: A small gust of warm wind rustling through tall dry grass and palm leaves on open plains, a soft whoosh,
+      gentle.
+  tio_rope:
+    seconds: 2
+    prompt: A thick rope being wound around a tree trunk and pulled tight, rough creaky rope sounds and a final firm
+      tug, comic, for a cartoon.
+
 music:
   story_move:
     seconds: 15
@@ -367,3 +413,13 @@ music:
     prompt: >-
       A joyful Venezuelan fiesta dance for preschool children, about 125 bpm: a bright cuatro strumming a fast
       rhythm, maracas, a bouncy bass and a cheerful flute melody, festive and simple, no vocals.
+  # Four stories (2026-11-29)
+  pato_vuelo:
+    seconds: 15
+    prompt: 'Graceful soaring music for preschool children, about 80 bpm: a gentle harp, flowing strings and a warm
+      flute melody that rises like flying over a lake in spring, tender and joyful, simple, no vocals.'
+  tio_joropo:
+    seconds: 18
+    prompt: 'A lively joropo-style dance from the Venezuelan plains for preschool children, about 130 bpm in a fast
+      galloping three: a bright cuatro strumming, a harp melody, maracas and a bouncy bass; joyful and simple, no
+      vocals.'

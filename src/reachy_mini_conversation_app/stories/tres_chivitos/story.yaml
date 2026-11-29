@@ -1,0 +1,320 @@
+# Los tres chivitos / I tre capretti (docs/plans/story-mode.md).
+# Our own telling for small children of the Norwegian folk tale The Three Billy Goats Gruff (Asbjørnsen and Moe,
+# 1840s, public domain): three goat brothers, small, middle and big, want to cross a bridge to the green hill, and a
+# grumpy troll under the bridge wants to gobble them up; the little ones send him to wait for their bigger brother,
+# and the big one knocks him into the river. Softened: the troll is silly and grumpy because nobody ever visits him,
+# he only splashes into the river, says sorry, and the goats invite him to share the grass. About 6 minutes with 13
+# moments where the children join in. Spanish is Venezuelan (ustedes, chévere, catire), Italian is standard.
+
+key: tres_chivitos
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: Los tres chivitos
+  it: I tre capretti
+names:
+  es: [los tres chivitos, tres chivitos, los chivitos, chivitos, el cuento de los chivitos, el de los chivitos,
+       los tres chivos, el puente, el troll, el cuento del troll, los tres cabritos]
+  it: [i tre capretti, tre capretti, i capretti, capretti, la storia dei capretti, quella dei capretti, il ponte,
+       il troll, la storia del troll, i tre caproni]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [chivitos, chivito, chivos, chivo, cabritos, troll, puente]
+  it: [capretti, capretto, caproni, troll, ponte]
+pitch:
+  es: "Tres chivitos quieren cruzar el puente... ¡pero debajo vive un troll gruñón! Trip, trap, trip, trap..."
+  it: "Tre capretti vogliono attraversare il ponte... ma sotto vive un troll brontolone! Trip, trap, trip, trap..."
+rules: >-
+  Reachy tells The Three Billy Goats Gruff (three goat brothers, small, middle and big, want to cross a bridge to a
+  hill of green grass; a silly, grumpy troll under the bridge wants to gobble them up; the little ones tell him to
+  wait for their bigger brother, and the big goat knocks him into the river; the troll, who was only grumpy because
+  nobody visited him, says sorry and the goats share the grass with him), about 6 minutes, in Spanish or Italian,
+  with character voices, sounds and music. The children join in: they bleat, trip-trap across the bridge by patting
+  his head, say "¡espera a mi hermano!", roar back at the troll, push with their horns, splash, munch the grass, and
+  pick small things (how the little goat crosses, what they share with the troll). The story never waits for long: if
+  nobody joins in, it carries on.
+cover:
+  id: cover
+  picture: three goat brothers, a tiny one, a middle one and a very big one, standing in a row at the end of an old wooden bridge over a sparkling river, a green hill full of flowers on the far side, a silly grumpy troll peeking out from under the bridge
+  with: [goat_small, goat_middle, goat_big, troll]
+
+steps:
+  # The three goats --------------------------------------------------------------------------------------------
+  - scene:
+      id: meadow
+      picture: a dry, brown meadow with only a few tufts of grass, three goat brothers in a row, a tiny one, a middle one and a very big one, looking hungrily across a sparkling river at a green hill full of grass and flowers, an old wooden bridge between them
+      with: [goat_small, goat_middle, goat_big]
+      move: welcoming
+  - say: narrator
+    es: "[warm] Había una vez tres chivitos hermanos: uno chiquitico, uno mediano... ¡y uno grandote, grandote!"
+    it: "[warm] C'erano una volta tre capretti fratelli: uno piccolino, uno mezzano... e uno grande, grandissimo!"
+  - noise:
+      ask:
+        es: "[playful] ¿Cómo hacen los chivitos? Todos juntos: ¡beee, beee!"
+        it: "[playful] Come fanno i capretti? Tutti insieme: beee, beee!"
+      louder:
+        es: "[playful] ¡Más fuerte, que son tres! ¡Beeeee!"
+        it: "[playful] Più forte, che sono tre! Beeeee!"
+      done:
+        es: "[delighted] ¡Qué chivitos tan bonitos!"
+        it: "[delighted] Che bei capretti!"
+      without:
+        es: "[delighted] ¡Beee, beee! ¡Hola, chivitos!"
+        it: "[delighted] Beee, beee! Ciao, capretti!"
+      sound: chivo_bleat
+  - say: goat_big
+    es: "[booming, hungry] Aquí ya no queda pasto, hermanitos. ¡Vamos a la montaña verde, al otro lado del río!"
+    it: "[booming, hungry] Qui non c'è più erba, fratellini. Andiamo sulla collina verde, dall'altra parte del fiume!"
+  - say: narrator
+    es: "[mysterious] Pero para llegar, había que cruzar un puente de madera. Y debajo del puente vivía... ¡un troll gruñón!"
+    it: "[mysterious] Ma per arrivarci, bisognava attraversare un ponte di legno. E sotto il ponte viveva... un troll brontolone!"
+  - scene:
+      id: troll
+      picture: under an old wooden bridge by a sparkling river, a silly grumpy troll sitting all alone on a rock with his arms crossed and a big frown, a little sign by his rock that is blank, comic and never scary
+      with: [troll]
+      move: impatient
+  - say: troll
+    es: "[grumpy, grumbly] Grrr... nadie me visita, nadie juega conmigo... ¡y tengo un hambre gruñona!"
+    it: "[grumpy, grumbly] Grrr... nessuno mi viene a trovare, nessuno gioca con me... e ho una fame brontolona!"
+
+  # The little goat --------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[playful] Primero fue el chivito chiquitico."
+    it: "[playful] Per primo andò il capretto piccolino."
+  - choice:
+      id: cross
+      ask:
+        es: "[curious] ¿Cómo cruza el chivito: despacito, en puntitas... o corriendo, rapidito?"
+        it: "[curious] Come attraversa il capretto: piano piano, in punta di piedi... o di corsa, velocissimo?"
+      options:
+        tiptoe:
+          words: {es: [despacito, puntitas, en puntitas, despacio, lento], it: [piano, piano piano, punta di piedi, in punta di piedi, lento]}
+          picked:
+            es: "[whispers] Mmm... ¡yo digo que despacito!"
+            it: "[whispers] Mmm... secondo me, piano piano!"
+          then:
+            es: "[whispers, playful] El chivito cruzó despacito, despacito, en puntitas... ¡pero el troll lo oyó igual!"
+            it: "[whispers, playful] Il capretto passò piano piano, in punta di piedi... ma il troll lo sentì lo stesso!"
+        run:
+          words: {es: [corriendo, rapidito, rapido, correr, corre], it: [di corsa, correndo, veloce, velocissimo, corsa]}
+          picked:
+            es: "[excited] Mmm... ¡yo digo que corriendo!"
+            it: "[excited] Mmm... secondo me, di corsa!"
+          then:
+            es: "[excited, playful] El chivito salió corriendo, rapidito, rapidito... ¡pero el troll lo oyó igual!"
+            it: "[excited, playful] Il capretto partì di corsa, veloce veloce... ma il troll lo sentì lo stesso!"
+  - pat:
+      ask:
+        es: "[playful] Hagan los pasitos del chivito en el puente. Golpecitos suaves en mi cabeza: trip, trap, trip, trap."
+        it: "[playful] Fate i passetti del capretto sul ponte. Colpetti leggeri sulla testa: trip, trap, trip, trap."
+      done:
+        who: troll
+        es: "[booming, grumpy] ¿Quién hace trip, trap en mi puente? ¡Te voy a comer!"
+        it: "[booming, grumpy] Chi fa trip, trap sul mio ponte? Adesso ti mangio!"
+      without:
+        who: troll
+        es: "[booming, grumpy] ¡Trip, trap! ¿Quién camina por mi puente? ¡Te voy a comer!"
+        it: "[booming, grumpy] Trip, trap! Chi cammina sul mio ponte? Adesso ti mangio!"
+      sound: chivo_hooves_small
+  - scene:
+      id: small
+      about: cross
+      with: [goat_small, troll]
+      options:
+        tiptoe: the tiny goat tiptoeing carefully across the old wooden bridge, the silly grumpy troll popping his head up over the edge of the bridge in front of him with his arms out, comic and never scary
+        run: the tiny goat running fast across the old wooden bridge with his little ears flying, the silly grumpy troll popping his head up over the edge of the bridge in front of him with his arms out, comic and never scary
+      move: surprised
+  - chorus:
+      ask:
+        es: "[whispers, playful] ¡Ayuden al chivito! Digan con él: ¡espera a mi hermano!"
+        it: "[whispers, playful] Aiutate il capretto! Dite con lui: aspetta mio fratello!"
+      done:
+        who: goat_small
+        es: "[squeaky, quick] ¡No me comas! Yo soy muy chiquitico. ¡Espera a mi hermano, que es más grande!"
+        it: "[squeaky, quick] Non mangiarmi! Io sono piccolino. Aspetta mio fratello, che è più grande!"
+      without:
+        who: goat_small
+        es: "[squeaky, quick] ¡No me comas! Yo soy muy chiquitico. ¡Espera a mi hermano, que es más grande!"
+        it: "[squeaky, quick] Non mangiarmi! Io sono piccolino. Aspetta mio fratello, che è più grande!"
+  - say: troll
+    es: "[grumpy] Mmm... ¿más grande? ¡Bueno, pasa!"
+    it: "[grumpy] Mmm... più grande? Va bene, passa!"
+
+  # The middle goat --------------------------------------------------------------------------------------------
+  - scene:
+      id: middle
+      picture: the middle goat trotting across the old wooden bridge with his chin up, the silly grumpy troll climbing up over the edge of the bridge in front of him, rubbing his tummy, the tiny goat already happily eating grass on the green hill on the far side
+      with: [goat_middle, troll, goat_small]
+      move: attentive
+  - say: narrator
+    es: "[playful] Después fue el chivito mediano."
+    it: "[playful] Poi andò il capretto mezzano."
+  - pat:
+      ask:
+        es: "[playful] Ahora un poquito más fuerte, que es más grande: trip, trap, trip, trap."
+        it: "[playful] Adesso un po' più forte, che è più grande: trip, trap, trip, trap."
+      done:
+        who: troll
+        es: "[booming, grumpy] ¿Quién hace TRIP, TRAP en mi puente? ¡Ahora sí te como!"
+        it: "[booming, grumpy] Chi fa TRIP, TRAP sul mio ponte? Adesso sì che ti mangio!"
+      without:
+        who: troll
+        es: "[booming, grumpy] ¡TRIP, TRAP! ¿Quién camina por mi puente? ¡Ahora sí te como!"
+        it: "[booming, grumpy] TRIP, TRAP! Chi cammina sul mio ponte? Adesso sì che ti mangio!"
+      sound: chivo_hooves_small
+  - chorus:
+      ask:
+        es: "[playful] ¡Díganlo otra vez, con el chivito mediano: espera a mi hermano!"
+        it: "[playful] Ditelo un'altra volta, con il capretto mezzano: aspetta mio fratello!"
+      done:
+        who: goat_middle
+        es: "[bouncy, nervous] ¡No, no, no me comas! ¡Espera a mi hermano grande, que es grandotototote!"
+        it: "[bouncy, nervous] No, no, non mangiarmi! Aspetta mio fratello grande, che è grandissimissimo!"
+      without:
+        who: goat_middle
+        es: "[bouncy, nervous] ¡No, no, no me comas! ¡Espera a mi hermano grande, que es grandotototote!"
+        it: "[bouncy, nervous] No, no, non mangiarmi! Aspetta mio fratello grande, che è grandissimissimo!"
+  - say: troll
+    es: "[grumpy, greedy] ¿Más grande todavía? ¡Ñam! Bueno... ¡pasa!"
+    it: "[grumpy, greedy] Ancora più grande? Gnam! Va bene... passa!"
+
+  # The big goat -----------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[excited] Y por último... ¡llegó el chivo grandote! Con unos cachos enormes."
+    it: "[excited] E per ultimo... arrivò il capretto grandissimo! Con delle corna enormi."
+  - pat:
+      ask:
+        es: "[excited] ¡Ahora fuertísimo, que es el más grande! ¡TRIP, TRAP, TRIP, TRAP!"
+        it: "[excited] Adesso fortissimo, che è il più grande! TRIP, TRAP, TRIP, TRAP!"
+      done:
+        es: "[amazed] ¡Uy! ¡El puente temblaba todito!"
+        it: "[amazed] Oh! Il ponte tremava tutto!"
+      without:
+        es: "[amazed] ¡TRIP, TRAP! ¡Uy! ¡El puente temblaba todito!"
+        it: "[amazed] TRIP, TRAP! Oh! Il ponte tremava tutto!"
+      sound: chivo_hooves_big
+  - scene:
+      id: big
+      picture: the very big goat with enormous curly horns standing tall in the middle of the old wooden bridge, the silly grumpy troll in front of him with his mouth wide open in a loud roar, the bridge wobbling, comic and never scary
+      with: [goat_big, troll]
+      move: excited
+  - say: troll
+    es: "[booming, roaring] ¿QUIÉN HACE TRIP, TRAP EN MI PUENTE? ¡GRRRRR!"
+    it: "[booming, roaring] CHI FA TRIP, TRAP SUL MIO PONTE? GRRRRR!"
+  - noise:
+      ask:
+        es: "[excited] ¡Ayuden al chivo grandote! ¡Bálen más fuerte que el troll, todos juntos: BEEEEEE!"
+        it: "[excited] Aiutate il capretto grande! Più forte del troll, tutti insieme: BEEEEEE!"
+      louder:
+        es: "[excited] ¡Más fuerte que el troll! ¡BEEEEEEE!"
+        it: "[excited] Più forte del troll! BEEEEEEE!"
+      done:
+        who: goat_big
+        es: "[booming, brave] ¡Soy yo, el chivo grandote! ¡Y no le tengo miedo a nadie!"
+        it: "[booming, brave] Sono io, il capretto grande! E non ho paura di nessuno!"
+      without:
+        who: goat_big
+        es: "[booming, brave] ¡BEEEE! ¡Soy yo, el chivo grandote! ¡Y no le tengo miedo a nadie!"
+        it: "[booming, brave] BEEEE! Sono io, il capretto grande! E non ho paura di nessuno!"
+      sound: chivo_bleat
+  - copy:
+      ask:
+        es: "[excited] ¡Bajen la cabeza como el chivo, con los cachos para adelante... y empujen! A la una, a las dos, a las tres... ¡pum!"
+        it: "[excited] Abbassate la testa come il capretto, con le corna in avanti... e spingete! Uno, due, tre... pum!"
+      done:
+        es: "[amazed] ¡Pum! ¡El troll salió volando por el aire!"
+        it: "[amazed] Pum! Il troll volò per aria!"
+      move: excited
+      music: story_march
+      seconds: 7
+  - sound: splash
+  - scene:
+      id: splash
+      picture: the silly grumpy troll landing with a huge splash in the sparkling river, water flying everywhere, the very big goat looking down from the bridge, comic and never scary
+      with: [troll, goat_big]
+      move: surprised
+  - chorus:
+      ask:
+        es: "[playful] ¿Y cómo cayó el troll al río? Todos juntos: ¡SPLASH!"
+        it: "[playful] E come cadde il troll nel fiume? Tutti insieme: SPLASH!"
+      done:
+        es: "[laughing] ¡Splash! ¡Ja, ja! ¡Quedó empapadito!"
+        it: "[laughing] Splash! Ah, ah! Tutto bagnato fradicio!"
+      without:
+        es: "[laughing] ¡Splaaash! ¡Ja, ja! ¡Quedó empapadito!"
+        it: "[laughing] Splaaash! Ah, ah! Tutto bagnato fradicio!"
+
+  # The troll says sorry ---------------------------------------------------------------------------------------
+  - say: troll
+    es: "[sad, sniffling] Snif, snif... Perdón, chivitos. Es que estoy solito... y nadie viene nunca a jugar conmigo."
+    it: "[sad, sniffling] Snif, snif... Scusate, capretti. È che sono tutto solo... e nessuno viene mai a giocare con me."
+  - say: goat_small
+    es: "[squeaky, kind] ¡Ay, pobrecito! ¿Y si lo invitamos a la montaña?"
+    it: "[squeaky, kind] Oh, poverino! E se lo invitiamo sulla collina?"
+  - choice:
+      id: share
+      ask:
+        es: "[curious] ¿Qué le dan al troll: un ramo de flores... o una manzana roja?"
+        it: "[curious] Cosa danno al troll: un mazzo di fiori... o una mela rossa?"
+      options:
+        flowers:
+          words: {es: [flores, un ramo, ramo de flores, flor, las flores], it: [fiori, un mazzo, mazzo di fiori, fiore, i fiori]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que flores!"
+            it: "[thoughtful] Mmm... secondo me, i fiori!"
+          then:
+            who: troll
+            es: "[surprised, happy] ¿Flores? ¿Para mí? ¡Nadie me había regalado flores nunca! ¡Gracias, chivitos!"
+            it: "[surprised, happy] Fiori? Per me? Nessuno mi aveva mai regalato dei fiori! Grazie, capretti!"
+        apple:
+          words: {es: [manzana, una manzana, la manzana, manzana roja], it: [mela, una mela, la mela, mela rossa]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que una manzana!"
+            it: "[thoughtful] Mmm... secondo me, una mela!"
+          then:
+            who: troll
+            es: "[surprised, happy] ¿Una manzana? ¿Para mí? ¡Ñam! ¡Mucho más rica que un chivito! ¡Gracias!"
+            it: "[surprised, happy] Una mela? Per me? Gnam! Molto più buona di un capretto! Grazie!"
+  - scene:
+      id: friends
+      about: share
+      with: [goat_small, goat_middle, goat_big, troll]
+      options:
+        flowers: a sunny green hill full of grass and flowers, the three goat brothers, round and happy, sitting with the silly troll, now smiling and still a bit wet, who holds a big bunch of flowers, the old wooden bridge and the sparkling river below
+        apple: a sunny green hill full of grass and flowers, the three goat brothers, round and happy, sitting with the silly troll, now smiling and still a bit wet, who bites a big shiny apple, the old wooden bridge and the sparkling river below
+      move: loving
+  - copy:
+      ask:
+        es: "[playful] Y todos comieron pasto en la montaña verde. ¡Coman con ellos! Ñam, ñam, ñam... ¡y inflen los cachetes!"
+        it: "[playful] E tutti mangiarono l'erba sulla collina verde. Mangiate con loro! Gnam, gnam, gnam... e gonfiate le guance!"
+      done:
+        es: "[laughing] ¡Comieron tanto, que quedaron redonditos como pelotas!"
+        it: "[laughing] Mangiarono così tanto, che diventarono rotondi come palloni!"
+      move: happy
+      music: story_move
+      seconds: 8
+  - say: goat_big
+    es: "[booming, jolly] ¡Y desde hoy, el puente es de todos! ¡Ven a jugar cuando quieras, amigo troll!"
+    it: "[booming, jolly] E da oggi, il ponte è di tutti! Vieni a giocare quando vuoi, amico troll!"
+  - noise:
+      ask:
+        es: "[excited] ¡Celebren con los chivitos! Aplaudan y griten: ¡beee, bravo!"
+        it: "[excited] Festeggiate con i capretti! Applaudite e gridate: beee, bravi!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡Beee, bravooo!"
+        it: "[excited] Più forte! Beee, braviii!"
+      done:
+        who: troll
+        es: "[delighted, laughing] ¡Ja, ja! ¡Qué chévere tener amigos!"
+        it: "[delighted, laughing] Ah, ah! Che bello avere degli amici!"
+      without:
+        who: troll
+        es: "[delighted, laughing] ¡Bravo! ¡Qué chévere tener amigos!"
+        it: "[delighted, laughing] Bravi! Che bello avere degli amici!"
+      sound: crowd_cheer
+  - move: dance
+  - music: {name: story_dance, seconds: 8}
+  - say: narrator
+    es: "[warm, playful] Y el troll nunca más estuvo solito. Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E il troll non fu mai più solo. E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

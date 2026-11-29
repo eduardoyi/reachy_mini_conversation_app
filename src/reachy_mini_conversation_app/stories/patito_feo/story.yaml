@@ -1,0 +1,362 @@
+# El patito feo / Il brutto anatroccolo (docs/plans/story-mode.md).
+# Our own telling for small children of Hans Christian Andersen's The Ugly Duckling (1843, public domain): the last,
+# biggest egg hatches a scruffy grey duckling who doesn't look like his brothers; he goes off to find his place, meets
+# a proud cat and a fussy hen who think he's useless because he can't purr or lay eggs, spends a cosy winter in the
+# reeds, and in spring sees himself in the lake: he has grown into a swan. The sad middle is short and gentle: his
+# brothers only tease him once, nobody chases him, and at the end his mother and brothers come to say sorry. He keeps
+# the little tuft on his head, so the children can tell it is him. About 6 minutes with 13 moments where the children
+# join in. Spanish is Venezuelan (ustedes, chiquitico, chévere), Italian is standard.
+
+key: patito_feo
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: El patito feo
+  it: Il brutto anatroccolo
+names:
+  es: [el patito feo, patito feo, el patito, el cuento del patito feo, la historia del patito feo, el de los patitos,
+       el cisne, el patito que era un cisne]
+  it: [il brutto anatroccolo, brutto anatroccolo, l'anatroccolo, la storia del brutto anatroccolo, quella
+       dell'anatroccolo, il cigno, gli anatroccoli]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [patito, patitos, pato, patos, cisne, cisnes, feo, laguna]
+  it: [anatroccolo, anatroccoli, anatra, papera, paperella, cigno, cigni, brutto]
+pitch:
+  es: "Un huevo grandote, un patito distinto a todos... ¡y una sorpresa en el agua de la laguna!"
+  it: "Un uovo grandissimo, un anatroccolo diverso da tutti... e una sorpresa nell'acqua del lago!"
+rules: >-
+  Reachy tells The Ugly Duckling (Andersen: the last, biggest egg hatches a scruffy grey duckling unlike his
+  brothers; he goes off to find his place, a proud cat and a fussy hen think he is useless, he spends a cosy winter in
+  the reeds, and in spring he sees in the lake that he has become a swan; his mother and brothers say sorry), about 6
+  minutes, in Spanish or Italian, with character voices, sounds and music. The children join in: they crack the eggs
+  by patting his head, quack, call the last egg out, waddle and swim like ducks, purr with the cat, stand up for the
+  duckling, shiver, flap their wings like swans, say what he sees in the water, cheer, and pick small things (where he
+  sleeps in winter, what he does first as a swan). The story never waits for long: if nobody joins in, it carries on.
+cover:
+  id: cover
+  picture: a beautiful young swan with a little tuft of feathers sticking up on his head gliding on a calm lake in spring, looking at his own reflection with surprise and joy, two grown swans swimming toward him, reeds and flowers on the shore
+  with: [cisne_joven, cisne]
+
+steps:
+  # The eggs ---------------------------------------------------------------------------------------------------
+  - scene:
+      id: nest
+      picture: a cosy nest among the reeds by a farm pond, the mother duck in her little bonnet sitting proudly on a pile of eggs, one egg much bigger than the others, sunny summer morning
+      with: [mama_pato]
+      move: welcoming
+  - say: narrator
+    es: "[warm] Había una vez, a la orilla de una laguna, una mamá pata que cuidaba sus huevitos."
+    it: "[warm] C'era una volta, in riva a un laghetto, una mamma anatra che covava le sue uova."
+  - say: mama_pato
+    es: "[excited, warm] ¡Ay, ya se están moviendo! ¡Mis patitos van a nacer!"
+    it: "[excited, warm] Oh, si stanno muovendo! I miei anatroccoli stanno per nascere!"
+  - pat:
+      ask:
+        es: "[playful] ¡Ayuden a los patitos a salir! Denle golpecitos a mi cabeza: toc, toc... ¡crac!"
+        it: "[playful] Aiutate gli anatroccoli a uscire! Datemi dei colpetti sulla testa: toc, toc... crac!"
+      done:
+        es: "[delighted] ¡Crac, crac, crac! ¡Salieron tres patitos amarillitos!"
+        it: "[delighted] Crac, crac, crac! Sono usciti tre anatroccoli tutti gialli!"
+      without:
+        es: "[delighted] ¡Toc, toc... crac, crac, crac! ¡Salieron tres patitos amarillitos!"
+        it: "[delighted] Toc, toc... crac, crac, crac! Sono usciti tre anatroccoli tutti gialli!"
+      sound: pato_egg_crack
+  - scene:
+      id: hatched
+      picture: the nest by the pond, three tiny round fluffy ducklings just hatched among broken eggshells, chirping happily around the mother duck, one much bigger egg still closed in the middle of the nest
+      with: [mama_pato, patitos]
+      move: happy
+  - noise:
+      ask:
+        es: "[playful] ¿Cómo dicen los patitos? Todos juntos: ¡cuac, cuac, cuac!"
+        it: "[playful] Come fanno gli anatroccoli? Tutti insieme: qua, qua, qua!"
+      louder:
+        es: "[playful] ¡Más fuerte, patitos! ¡Cuac, cuac, cuaaac!"
+        it: "[playful] Più forte, anatroccoli! Qua, qua, quaaa!"
+      done:
+        who: patitos
+        es: "[cheerful] ¡Cuac, cuac! ¡Hola, mamá!"
+        it: "[cheerful] Qua, qua! Ciao, mamma!"
+      without:
+        who: patitos
+        es: "[cheerful] ¡Cuac, cuac, cuac! ¡Hola, mamá!"
+        it: "[cheerful] Qua, qua, qua! Ciao, mamma!"
+      sound: pato_quack
+  - say: mama_pato
+    es: "[puzzled] Pero... ¿y este huevo tan grandote? ¿Por qué no sale?"
+    it: "[puzzled] Ma... e quest'uovo così grande? Perché non esce?"
+  - chorus:
+      ask:
+        es: "[whispers, playful] Vamos a llamarlo. Digan conmigo: ¡sal, huevito, sal!"
+        it: "[whispers, playful] Chiamiamolo. Dite con me: esci, ovetto, esci!"
+      done:
+        es: "[amazed] ¡Crac! ¡Ahí viene!"
+        it: "[amazed] Crac! Eccolo!"
+      without:
+        es: "[amazed] ¡Sal, huevito, sal! ¡Crac! ¡Ahí viene!"
+        it: "[amazed] Esci, ovetto, esci! Crac! Eccolo!"
+      sound: pato_egg_crack
+  - scene:
+      id: big_egg
+      picture: the nest by the pond, a big scruffy grey duckling with a long thin neck, big flat feet and a little tuft of feathers sticking up on his head popping out of the huge egg, the mother duck and the three tiny round fluffy ducklings staring at him in surprise
+      with: [patito, mama_pato, patitos]
+      move: surprised
+  - say: patito
+    es: "[shy, sweet] Ho... hola. ¿Cuac?"
+    it: "[shy, sweet] Ci... ciao. Qua?"
+  - say: narrator
+    es: "[playful] Era grandote, grisecito, con unas patas enormes... ¡y un mechoncito parado en la cabeza!"
+    it: "[playful] Era grandone, grigio grigio, con delle zampe enormi... e un ciuffetto dritto sulla testa!"
+  - say: mama_pato
+    es: "[warm] Bueno... ¡igual es mi patito! ¡Vamos todos a la laguna!"
+    it: "[warm] Beh... è comunque il mio anatroccolo! Andiamo tutti al laghetto!"
+
+  # The pond ---------------------------------------------------------------------------------------------------
+  - copy:
+      ask:
+        es: "[playful] ¡Caminen como patitos! Manos en la cintura, y a mover la colita: ¡cuac, cuac, cuac!"
+        it: "[playful] Camminate come anatroccoli! Mani sui fianchi, e muovete la codina: qua, qua, qua!"
+      done:
+        es: "[delighted] ¡Llegamos a la laguna!"
+        it: "[delighted] Siamo arrivati al laghetto!"
+      move: happy
+      music: story_march
+      seconds: 8
+  - scene:
+      id: swim
+      picture: the farm pond on a sunny day, the mother duck swimming in front with the three tiny round fluffy ducklings in a row behind her, the big scruffy grey duckling with the little tuft on his head swimming at the end of the line, faster and more gracefully than all of them
+      with: [mama_pato, patitos, patito]
+      move: happy
+  - sound: pato_splash
+  - copy:
+      ask:
+        es: "[excited] ¡Al agua! Naden con los patitos: muevan los brazos como patas... ¡chapotea, chapotea!"
+        it: "[excited] In acqua! Nuotate con gli anatroccoli: muovete le braccia come zampe... sciaf, sciaf!"
+      done:
+        es: "[amazed] ¡Miren! ¡El patito grande es el que nada mejor de todos!"
+        it: "[amazed] Guardate! L'anatroccolo grande è quello che nuota meglio di tutti!"
+      move: excited
+      music: story_move
+      seconds: 8
+  - say: patitos
+    es: "[teasing] ¡Ja, ja! ¡Qué patote tan grandote y tan feo! ¡No te pareces a nosotros!"
+    it: "[teasing] Ah, ah! Che anatroccolo grandone e bruttino! Non sei come noi!"
+  - say: narrator
+    es: "[softly, sad] El patito se puso muy triste. Y una mañana, se fue solito a buscar un lugar donde lo quisieran."
+    it: "[softly, sad] L'anatroccolo diventò molto triste. E una mattina, se ne andò da solo a cercare un posto dove gli volessero bene."
+
+  # The cat and the hen ----------------------------------------------------------------------------------------
+  - scene:
+      id: cottage
+      picture: inside a cosy little cottage kitchen, a plump fluffy tabby cat with half-closed proud eyes on a cushion and a plump fluffy hen on a chair looking down their noses at the big scruffy grey duckling with the little tuft on his head standing shyly by the door
+      with: [cat, gallina, patito]
+      move: thinking
+  - say: narrator
+    es: "[playful] Llegó a una casita, donde vivían un gato muy orgulloso... y una gallina muy mandona."
+    it: "[playful] Arrivò a una casetta, dove vivevano un gatto tanto superbo... e una gallina tanto prepotente."
+  - say: cat
+    es: "[lazy, proud] Miaaau... ¿Y tú sabes ronronear, como yo?"
+    it: "[lazy, proud] Miaaao... E tu sai fare le fusa, come me?"
+  - noise:
+      ask:
+        es: "[playful] ¡Ronroneen con el gato! Todos juntos: ¡rrrrr, rrrrr!"
+        it: "[playful] Fate le fusa con il gatto! Tutti insieme: rrrrr, rrrrr!"
+      louder:
+        es: "[playful] ¡Más fuerte! ¡Rrrrrrrr!"
+        it: "[playful] Più forte! Rrrrrrrr!"
+      done:
+        who: cat
+        es: "[lazy, impressed] Prrr... ustedes sí saben. Pero el patito... ¡no!"
+        it: "[lazy, impressed] Rrr... voi sì che siete bravi. Ma l'anatroccolo... no!"
+      without:
+        who: cat
+        es: "[lazy, proud] Prrr, prrr... ¿Ves? El patito no sabe."
+        it: "[lazy, proud] Rrr, rrr... Visto? L'anatroccolo non sa farlo."
+      sound: cat_purr
+  - sound: hen_cluck
+  - say: gallina
+    es: "[fussy, bossy] ¡Co-co-co! ¿Y sabes poner huevos? ¿No? ¡Entonces no sirves para nada!"
+    it: "[fussy, bossy] Coccodè! E sai fare le uova? No? Allora non servi a niente!"
+  - say: patito
+    es: "[shy, then brave] No sé ronronear... ni poner huevos. Pero... ¡yo sé nadar!"
+    it: "[shy, then brave] Non so fare le fusa... né le uova. Ma... io so nuotare!"
+  - chorus:
+      ask:
+        es: "[playful] ¡Ayuden al patito! Díganle al gato y a la gallina: ¡él sabe nadar!"
+        it: "[playful] Aiutate l'anatroccolo! Dite al gatto e alla gallina: lui sa nuotare!"
+      done:
+        es: "[delighted] ¡Eso! ¡Y nada mejor que nadie! Y el patito siguió su camino, más contento."
+        it: "[delighted] Giusto! E nuota meglio di tutti! E l'anatroccolo riprese la sua strada, più contento."
+      without:
+        es: "[warm] ¡Él sabe nadar, y nada mejor que nadie! Y el patito siguió su camino, más contento."
+        it: "[warm] Lui sa nuotare, e nuota meglio di tutti! E l'anatroccolo riprese la sua strada, più contento."
+
+  # Winter -----------------------------------------------------------------------------------------------------
+  - scene:
+      id: swans_fly
+      picture: autumn at the edge of a lake, the big scruffy grey duckling with the little tuft on his head looking up in wonder at a flock of beautiful swans with long curved necks flying across the sky in a line, falling leaves
+      with: [patito]
+      move: amazed
+  - say: narrator
+    es: "[amazed, softly] Un día de otoño, vio pasar por el cielo unos pájaros blancos, hermosísimos, con el cuello largo... ¡cisnes!"
+    it: "[amazed, softly] Un giorno d'autunno, vide passare nel cielo degli uccelli bianchi, bellissimi, con il collo lungo... cigni!"
+  - say: patito
+    es: "[dreamy] ¡Qué bonitos! Ojalá yo fuera como ellos..."
+    it: "[dreamy] Che belli! Vorrei tanto essere come loro..."
+  - sound: snow_wind
+  - copy:
+      ask:
+        es: "[playful] Pero llegó el invierno, ¡y hacía muchísimo frío! Tiemblen con el patito: brrr, brrr, brrr..."
+        it: "[playful] Ma arrivò l'inverno, e faceva un freddo cane! Tremate con l'anatroccolo: brrr, brrr, brrr..."
+      done:
+        es: "[softly] ¡Brrr! El patito tenía que buscar un lugar calientito para dormir."
+        it: "[softly] Brrr! L'anatroccolo doveva trovare un posticino caldo per dormire."
+      move: calming
+      music: story_tiptoe
+      seconds: 6
+  - choice:
+      id: bed
+      ask:
+        es: "[curious] ¿Dónde duerme el patito en el invierno: en una camita de hojas... o en un nido de plumas?"
+        it: "[curious] Dove dorme l'anatroccolo d'inverno: in un lettino di foglie... o in un nido di piume?"
+      options:
+        leaves:
+          words: {es: [hojas, de hojas, una camita de hojas, hoja, camita], it: [foglie, di foglie, un lettino di foglie, foglia, lettino]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que en las hojas!"
+            it: "[thoughtful] Mmm... secondo me, nelle foglie!"
+          then:
+            es: "[warm, softly] Se hizo una camita de hojas secas entre los juncos, crujientita y calientita... y se durmió."
+            it: "[warm, softly] Si fece un lettino di foglie secche tra le canne, scricchiolante e caldo... e si addormentò."
+        feathers:
+          words: {es: [plumas, de plumas, un nido de plumas, pluma, nido], it: [piume, di piume, un nido di piume, piuma, nido]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que en las plumas!"
+            it: "[thoughtful] Mmm... secondo me, nelle piume!"
+          then:
+            es: "[warm, softly] Se hizo un nido de plumitas suaves entre los juncos, blandito y calientito... y se durmió."
+            it: "[warm, softly] Si fece un nido di piumette morbide tra le canne, soffice e caldo... e si addormentò."
+  - scene:
+      id: winter
+      about: bed
+      with: [patito]
+      options:
+        leaves: a snowy winter evening by a frozen lake, the big scruffy grey duckling with the little tuft on his head curled up asleep in a cosy little bed of dry leaves hidden among tall reeds, snowflakes falling softly, peaceful
+        feathers: a snowy winter evening by a frozen lake, the big scruffy grey duckling with the little tuft on his head curled up asleep in a cosy soft nest of feathers hidden among tall reeds, snowflakes falling softly, peaceful
+      move: sleepy
+  - say: narrator
+    es: "[softly] Y durmió, y durmió... todo el invierno."
+    it: "[softly] E dormì, e dormì... per tutto l'inverno."
+
+  # Spring: the surprise ---------------------------------------------------------------------------------------
+  - sound: forest_birds
+  - scene:
+      id: spring
+      picture: a bright spring morning at the lake with blossoming trees and flowers, the young bird with the little tuft on his head waking up among the reeds and stretching out a pair of big wide wings for the first time, seen from behind so his face is hidden, three grown swans swimming on the lake in the distance
+      with: [cisne_joven]
+      move: welcoming
+  - say: narrator
+    es: "[warm, excited] ¡Y llegó la primavera! El patito se despertó, estiró las alas... ¡y qué alas tan grandes tenía!"
+    it: "[warm, excited] Ed arrivò la primavera! L'anatroccolo si svegliò, allungò le ali... e che ali grandi aveva!"
+  - copy:
+      ask:
+        es: "[excited] ¡Abran las alas con él! Muevan los brazos, grandes, grandes... ¡y a volar hasta el lago!"
+        it: "[excited] Aprite le ali con lui! Muovete le braccia, grandi, grandi... e via, in volo fino al lago!"
+      done:
+        es: "[amazed] ¡Está volando! Y bajó despacito al lago, junto a los cisnes."
+        it: "[amazed] Sta volando! E scese piano piano sul lago, vicino ai cigni."
+      move: excited
+      music: pato_vuelo
+      seconds: 10
+  - sound: pato_wings
+  - say: patito
+    es: "[shy, hopeful] Hola, cisnes... ¿puedo nadar con ustedes?"
+    it: "[shy, hopeful] Ciao, cigni... posso nuotare con voi?"
+  - say: narrator
+    es: "[mysterious, softly] Bajó la cabeza, miró el agua... y en el agua vio..."
+    it: "[mysterious, softly] Abbassò la testa, guardò l'acqua... e nell'acqua vide..."
+  - chorus:
+      ask:
+        es: "[whispers] ¿Qué ve en el agua? ¡Díganlo ustedes!"
+        it: "[whispers] Cosa vede nell'acqua? Ditelo voi!"
+      done:
+        es: "[amazed, delighted] ¡Un cisne! ¡Un cisne blanco y hermoso... con un mechoncito parado en la cabeza! ¡Era él!"
+        it: "[amazed, delighted] Un cigno! Un cigno bianco e bellissimo... con un ciuffetto dritto sulla testa! Era lui!"
+      without:
+        es: "[amazed, delighted] ¡Un cisne! ¡Un cisne blanco y hermoso... con un mechoncito parado en la cabeza! ¡Era él!"
+        it: "[amazed, delighted] Un cigno! Un cigno bianco e bellissimo... con un ciuffetto dritto sulla testa! Era lui!"
+      sound: sparkle
+  - scene:
+      id: reflection
+      picture: the calm spring lake, a beautiful young swan with a long curved neck and a little tuft of feathers sticking up on his head looking down in surprise and joy at his own reflection in the water, and the reflection is exactly the same beautiful white young swan with the same tuft, no duckling anywhere in the picture or in the water, a grown swan swimming beside him smiling
+      with: [cisne_joven, cisne]
+      move: amazed
+  - say: cisne
+    es: "[warm, gentle] ¡Claro que puedes! Tú no eras un patito feo... ¡eras un cisne chiquitico! Bienvenido a la familia."
+    it: "[warm, gentle] Ma certo che puoi! Tu non eri un brutto anatroccolo... eri un cigno piccolino! Benvenuto in famiglia."
+
+  # Home -------------------------------------------------------------------------------------------------------
+  - scene:
+      id: sorry
+      picture: the lake in spring, the beautiful young swan with the little tuft on his head bending his long neck down kindly to the mother duck and the three ducklings, now a little bigger, who are swimming up to him with sorry faces, a grown swan smiling nearby
+      with: [cisne_joven, mama_pato, patitos, cisne]
+      move: loving
+  - say: patitos
+    es: "[sheepish, sweet] ¡Hermanito! ¡Perdón por decirte feo! ¡Eres el más bonito de la laguna!"
+    it: "[sheepish, sweet] Fratellino! Scusa se ti abbiamo detto brutto! Sei il più bello del lago!"
+  - say: mama_pato
+    es: "[emotional, warm] ¡Ay, mi niño! Yo siempre supe que eras especial."
+    it: "[emotional, warm] Oh, bambino mio! Io l'ho sempre saputo che eri speciale."
+  - noise:
+      ask:
+        es: "[excited] ¡Aplaudan fuerte y griten: bravo, cisnecito!"
+        it: "[excited] Applaudite forte e gridate: bravo, cignetto!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡Bravooo!"
+        it: "[excited] Più forte! Bravooo!"
+      done:
+        who: patito
+        es: "[happy, laughing] ¡Gracias, amigos! ¡Cuac... digo, qué felicidad!"
+        it: "[happy, laughing] Grazie, amici! Qua... cioè, che felicità!"
+      without:
+        who: patito
+        es: "[happy, laughing] ¡Bravo! ¡Cuac... digo, qué felicidad!"
+        it: "[happy, laughing] Bravo! Qua... cioè, che felicità!"
+      sound: crowd_cheer
+  - choice:
+      id: first
+      ask:
+        es: "[curious] ¿Y qué hace primero el cisnecito: volar por el cielo... o nadar con sus hermanitos?"
+        it: "[curious] E cosa fa per primo il cignetto: volare nel cielo... o nuotare con i suoi fratellini?"
+      options:
+        fly:
+          words: {es: [volar, vuela, por el cielo, el cielo, cielo], it: [volare, vola, nel cielo, il cielo, cielo]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que volar!"
+            it: "[thoughtful] Mmm... secondo me, volare!"
+          then:
+            es: "[delighted] ¡Voló por encima de la laguna, con sus hermanitos montados en la espalda! ¡Cuac, cuac, wiii!"
+            it: "[delighted] Volò sopra il lago, con i fratellini in groppa! Qua, qua, wiii!"
+        swim:
+          words: {es: [nadar, nada, con sus hermanitos, hermanitos, el agua], it: [nuotare, nuota, con i fratellini, fratellini, l'acqua]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que nadar!"
+            it: "[thoughtful] Mmm... secondo me, nuotare!"
+          then:
+            es: "[delighted] ¡Nadó por toda la laguna, con sus hermanitos en fila detrás de él! ¡Cuac, cuac, cuac!"
+            it: "[delighted] Nuotò per tutto il lago, con i fratellini in fila dietro di lui! Qua, qua, qua!"
+  - scene:
+      id: ending
+      about: first
+      with: [cisne_joven, patitos, mama_pato]
+      options:
+        fly: a sunny spring sky over the lake, the beautiful young swan with the little tuft on his head flying with wide wings and the three little ducklings riding happily on his back, the mother duck waving from the water below
+        swim: the sunny spring lake, the beautiful young swan with the little tuft on his head swimming gracefully with the three little ducklings in a happy row behind him, the mother duck swimming alongside, flowers on the shore
+      move: happy
+  - move: dance
+  - music: {name: pato_vuelo, seconds: 8}
+  - say: narrator
+    es: "[warm, playful] Y así, el cisne vivió feliz en su laguna, con su familia de patos y de cisnes. Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E così, il cigno visse felice nel suo lago, con la sua famiglia di anatre e di cigni. E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

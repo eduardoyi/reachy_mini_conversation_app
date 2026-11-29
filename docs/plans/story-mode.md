@@ -201,7 +201,7 @@ The softened ending (cold water, the wolf runs away) is on purpose for the 2-yea
 ## Next stories
 
 Shipped after the prototype (2026-11-07): El nabo gigante, Ricitos de Oro, Los músicos de Bremen, La gran carrera; then
-(2026-11-09) ¿Dónde está Bigotes? and La monedita de plata; (2026-11-11) La Befana and El Cascanueces; (2026-11-13) Cenicienta; (2026-11-29) Jack y los frijoles mágicos and La pulga y el piojo. Ideas for later: an
+(2026-11-09) ¿Dónde está Bigotes? and La monedita de plata; (2026-11-11) La Befana and El Cascanueces; (2026-11-13) Cenicienta; (2026-11-29) Jack y los frijoles mágicos, La pulga y el piojo, Los tres chivitos, El patito feo, El hombrecito de jengibre and Tío Tigre y Tío Conejo. Ideas for later: an
 own Christmas reindeer story (Rudolph is still in copyright and trademarked, so only the bare idea of a teased
 reindeer whose difference saves Christmas, with a different gift), a Venezuelan Christmas (patinatas, hallacas, the
 Niño Jesús), La araña de Navidad, La flor de Nochebuena, Pinocchio in short episodes (Collodi's book,
@@ -407,3 +407,15 @@ our own.
   melody. 15 new roles on voices already on the account; the cat is Misifú. Both languages cost 4,313 credits for 270
   clips, 12 sounds and the tune: v4 Turbo costs half a credit per character (the account history), so `--cost` now
   says so. Whisper heard every clip as written apart from spellings of sounds ("bzzz", "muuu", "la, la, laaa").
+- 2026-11-29: four more the same day, each drafted by its own agent in parallel and merged: `tres_chivitos` (Los tres
+  chivitos / I tre capretti, Asbjørnsen and Moe: trip-trap pats three times louder, "¡espera a mi hermano!", a lonely
+  troll who splashes into the river, says sorry and is given flowers or an apple), `patito_feo` (El patito feo / Il
+  brutto anatroccolo, Andersen 1843, with the sad middle short: the kids crack the eggs, stand up for him ("¡él sabe
+  nadar!") and say what he sees in the water; a tuft of feathers tells him apart on the grey screen, as duckling and
+  as swan), `hombrecito_jengibre` (El hombrecito de jengibre / L'omino di pan di zenzero: the kids shout "¡salta!" so
+  the fox's trick fails, and the fox comes home for a cookie of his own) and `tio_tigre_tio_conejo` (Tío Tigre y Tío
+  Conejo / Zio Tigre e Zio Coniglio, the Venezuelan "big wind" trick in our own words, nothing from Antonio Arráiz's
+  book: the kids are in on the secret, blow the fake hurricane and tell the tied-up tiger "¡no hay viento!"; a slow
+  morrocoy unties him, and a joropo ends it). 15 new roles on voices already on the account, 12 sounds and two tunes
+  (`pato_vuelo`, `tio_joropo`). 3,328 credits for 484 clips and the sounds. The first reflection scene showed the
+  duckling in the water and was redrawn.

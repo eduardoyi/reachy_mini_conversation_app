@@ -1,0 +1,337 @@
+# El hombrecito de jengibre / L'omino di pan di zenzero (docs/plans/story-mode.md).
+# Our own telling for small children of the folk tale The Gingerbread Man (St. Nicholas Magazine, 1875, public
+# domain): a grandma bakes a gingerbread man, he jumps out of the oven and runs away singing that nobody can catch
+# him, and the grandparents, the dog and the cat chase him to the river, where a fox offers to carry him across. The
+# old ending, where the fox eats him, is changed: the children shout "¡salta!" and he jumps safe onto the bank, the
+# fox only says he is hungry, and grandma bakes a cookie for everyone, the fox too. His chant is our own short version.
+# About 6 minutes with 13 moments where the children join in. Spanish is Venezuelan (ustedes, chévere), Italian is
+# standard.
+
+key: hombrecito_jengibre
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: El hombrecito de jengibre
+  it: L'omino di pan di zenzero
+names:
+  es: [el hombrecito de jengibre, hombrecito de jengibre, el hombre de jengibre, la galleta de jengibre,
+       el de la galleta, el cuento de la galleta, la galletita, el hombrecito de galleta, el de jengibre]
+  it: [l'omino di pan di zenzero, omino di pan di zenzero, l omino di pan di zenzero, l'omino di zenzero,
+       il biscotto, quella del biscotto, la storia del biscotto, l'omino biscotto, pan di zenzero]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [jengibre, galleta, galletita, galletas, hombrecito, zorro, horno]
+  it: [zenzero, biscotto, biscotti, omino, volpe, forno]
+pitch:
+  es: "Una galleta sale del horno... ¡y se escapa corriendo! ¿Quién la va a alcanzar?"
+  it: "Un biscotto esce dal forno... e scappa via di corsa! Chi riuscirà a prenderlo?"
+rules: >-
+  Reachy tells The Gingerbread Man (a grandma bakes a gingerbread man who jumps out of the oven and runs away singing
+  that nobody can catch him; the grandparents, the dog and the cat chase him to the river, where a fox offers to
+  carry him across; the children shout "jump!" and he jumps safe onto the bank, and grandma bakes cookies for
+  everyone, the fox too), about 6 minutes, in Spanish or Italian, with character voices, sounds and music. The
+  children join in: they knead the dough, ring the oven by patting his head, say "¡no me alcanzas!" with him, run in
+  place, bark and meow, shout "¡salta!", knock on grandma's door, cheer, and pick small things (chocolate or candy
+  buttons, a star or a heart cookie for the fox). The story never waits for long: if nobody joins in, it carries on.
+cover:
+  id: cover
+  picture: the little gingerbread cookie man running happily along a country path with a big grin, a tiny grandma and grandpa, a scruffy dog and a fluffy cat chasing after him far behind, a sly fox peeking from behind a bush near a river
+  with: [gingerbread, grandma, grandpa, dog, cat, fox]
+
+steps:
+  # The cookie -------------------------------------------------------------------------------------------------
+  - scene:
+      id: kitchen
+      picture: a cozy little farmhouse kitchen, the tiny grandmother rolling out a big sheet of cookie dough on a wooden table with a rolling pin, the grandfather peeking over her shoulder, a gingerbread-man-shaped cutter on the table, an old stove with an oven behind them
+      with: [grandma, grandpa]
+      move: welcoming
+  - say: narrator
+    es: "[warm] Había una vez una abuelita y un abuelito que vivían en una casita en el campo."
+    it: "[warm] C'era una volta una nonnina e un nonnino che vivevano in una casetta in campagna."
+  - say: grandma
+    es: "[cheerful] ¡Hoy vamos a hacer una galleta de jengibre! Pero una galleta muy especial... ¡con forma de hombrecito!"
+    it: "[cheerful] Oggi facciamo un biscotto di pan di zenzero! Ma un biscotto molto speciale... a forma di omino!"
+  - copy:
+      ask:
+        es: "[playful] ¡Ayuden a la abuelita a amasar! Aprieten la masa con las manos... aplasta, aplasta, aplasta..."
+        it: "[playful] Aiutate la nonnina a impastare! Schiacciate la pasta con le mani... schiaccia, schiaccia, schiaccia..."
+      done:
+        es: "[delighted] ¡Qué masa tan suavecita!"
+        it: "[delighted] Che pasta morbida!"
+      move: happy
+      music: story_build
+      seconds: 8
+  - say: grandpa
+    es: "[warm, slow] Y ahora, los botones. ¿De qué se los ponemos?"
+    it: "[warm, slow] E adesso, i bottoni. Di che cosa glieli mettiamo?"
+  - choice:
+      id: buttons
+      ask:
+        es: "[curious] ¿Qué botones le ponen: de chocolate... o de caramelo?"
+        it: "[curious] Che bottoni gli mettete: di cioccolato... o di caramella?"
+      options:
+        chocolate:
+          words: {es: [chocolate, de chocolate, el de chocolate, chocolates], it: [cioccolato, di cioccolato, cioccolata, quelli di cioccolato]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que de chocolate!"
+            it: "[thoughtful] Mmm... secondo me, di cioccolato!"
+          then:
+            who: grandma
+            es: "[delighted] ¡Tres botones de chocolate! Uno, dos y tres. ¡Y al horno!"
+            it: "[delighted] Tre bottoni di cioccolato! Uno, due e tre. E in forno!"
+        candy:
+          words: {es: [caramelo, de caramelo, caramelos, el de caramelo, dulce, dulces], it: [caramella, di caramella, caramelle, quelli di caramella]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que de caramelo!"
+            it: "[thoughtful] Mmm... secondo me, di caramella!"
+          then:
+            who: grandma
+            es: "[delighted] ¡Tres botones de caramelo! Uno, dos y tres. ¡Y al horno!"
+            it: "[delighted] Tre bottoni di caramella! Uno, due e tre. E in forno!"
+  - pat:
+      ask:
+        es: "[playful] ¿Ya estará lista? ¡Hagan sonar el horno! Golpecitos en mi cabeza: ¡din, din, din!"
+        it: "[playful] Sarà pronto? Fate suonare il forno! Colpetti sulla testa: din, din, din!"
+      done:
+        es: "[excited] ¡Din! ¡Lista la galleta! La abuelita abrió el horno... y entonces..."
+        it: "[excited] Din! Il biscotto è pronto! La nonnina aprì il forno... e allora..."
+      without:
+        es: "[excited] ¡Din, din, din! ¡Lista la galleta! La abuelita abrió el horno... y entonces..."
+        it: "[excited] Din, din, din! Il biscotto è pronto! La nonnina aprì il forno... e allora..."
+      sound: jengibre_oven_ding
+  - scene:
+      id: jump_out
+      about: buttons
+      with: [gingerbread, grandma, grandpa]
+      options:
+        chocolate: the cozy farmhouse kitchen, the little gingerbread cookie man with three round chocolate buttons leaping out of the open oven onto the floor with a cheeky grin, the tiny grandmother holding an empty baking tray in surprise, the grandfather dropping his cup
+        candy: the cozy farmhouse kitchen, the little gingerbread cookie man with three shiny round candy buttons leaping out of the open oven onto the floor with a cheeky grin, the tiny grandmother holding an empty baking tray in surprise, the grandfather dropping his cup
+      move: surprised
+  - sound: boing
+  - say: narrator
+    es: "[amazed] ¡La galleta saltó del horno! ¡Estaba viva!"
+    it: "[amazed] Il biscotto saltò fuori dal forno! Era vivo!"
+  - say: gingerbread
+    es: "[cheeky, giggly] ¡Ja, ja! ¡Corre, corre, que no me alcanzas! ¡Soy el hombrecito de jengibre!"
+    it: "[cheeky, giggly] Ah, ah! Corri, corri, non mi prendi! Sono l'omino di pan di zenzero!"
+  - sound: run_away
+
+  # The chase --------------------------------------------------------------------------------------------------
+  - scene:
+      id: grandparents_chase
+      picture: a sunny country path out of the farmhouse gate, the little gingerbread cookie man running ahead with a big grin, the tiny grandmother waving her rolling pin and the grandfather holding his cap, both running after him out of breath, comic
+      with: [gingerbread, grandma, grandpa]
+      move: excited
+  - say: grandma
+    es: "[out of breath, laughing] ¡Espera, galletita! ¡Vuelve acá!"
+    it: "[out of breath, laughing] Aspetta, biscottino! Torna qui!"
+  - copy:
+      ask:
+        es: "[excited] ¡Corran con los abuelitos, sin moverse del sitio! ¡Rápido, rápido!"
+        it: "[excited] Correte con i nonnini, senza muovervi dal posto! Veloci, veloci!"
+      done:
+        es: "[out of breath] ¡Uf! Pero la galleta corría más rápido..."
+        it: "[out of breath] Uff! Ma il biscotto correva più veloce..."
+      move: excited
+      music: story_race
+      seconds: 7
+  - chorus:
+      ask:
+        es: "[playful] ¿Qué dice el hombrecito? Díganlo con él: ¡no me alcanzas!"
+        it: "[playful] Cosa dice l'omino? Ditelo con lui: non mi prendi!"
+      done:
+        who: gingerbread
+        es: "[cheeky, giggly] ¡No me alcanzas! ¡Soy el hombrecito de jengibre!"
+        it: "[cheeky, giggly] Non mi prendi! Sono l'omino di pan di zenzero!"
+      without:
+        who: gingerbread
+        es: "[cheeky, giggly] ¡Corre, corre, que no me alcanzas! ¡Soy el hombrecito de jengibre!"
+        it: "[cheeky, giggly] Corri, corri, non mi prendi! Sono l'omino di pan di zenzero!"
+  - scene:
+      id: dog
+      picture: a meadow by the country path, a friendly scruffy dog bounding after the little gingerbread cookie man with his tongue out, the gingerbread man jumping over a flower laughing, the grandparents far behind
+      with: [dog, gingerbread]
+      move: excited
+  - say: narrator
+    es: "[playful] En el camino estaba el perro. ¡Y el perro también quiso alcanzarlo!"
+    it: "[playful] Lungo la strada c'era il cane. E anche il cane volle prenderlo!"
+  - noise:
+      ask:
+        es: "[playful] ¡Ladren con el perro! Todos juntos: ¡guau, guau!"
+        it: "[playful] Abbaiate con il cane! Tutti insieme: bau, bau!"
+      louder:
+        es: "[playful] ¡Más fuerte! ¡Guau, guau, guau!"
+        it: "[playful] Più forte! Bau, bau, bau!"
+      done:
+        who: dog
+        es: "[eager, panting] ¡Guau! ¡Espérame, galletita, quiero jugar!"
+        it: "[eager, panting] Bau! Aspettami, biscottino, voglio giocare!"
+      without:
+        who: dog
+        es: "[eager, panting] ¡Guau, guau! ¡Espérame, galletita, quiero jugar!"
+        it: "[eager, panting] Bau, bau! Aspettami, biscottino, voglio giocare!"
+      sound: dog_bark
+  - chorus:
+      ask:
+        es: "[playful] ¿Y qué le dijo la galleta? ¡Díganlo con él: no me alcanzas!"
+        it: "[playful] E cosa gli disse il biscotto? Ditelo con lui: non mi prendi!"
+      done:
+        who: gingerbread
+        es: "[cheeky, giggly] ¡No me alcanzas! ¡Soy el hombrecito de jengibre!"
+        it: "[cheeky, giggly] Non mi prendi! Sono l'omino di pan di zenzero!"
+      without:
+        who: gingerbread
+        es: "[cheeky, giggly] ¡Corre, corre, que no me alcanzas! ¡Soy el hombrecito de jengibre!"
+        it: "[cheeky, giggly] Corri, corri, non mi prendi! Sono l'omino di pan di zenzero!"
+  - scene:
+      id: cat
+      picture: a garden fence along the country path, a plump fluffy tabby cat leaping lazily off the fence after the little gingerbread cookie man, who slides under the fence giggling, the scruffy dog running behind
+      with: [cat, gingerbread, dog]
+      move: surprised
+  - say: narrator
+    es: "[playful] Encima de una cerca estaba la gata. ¡Y la gata también saltó detrás de él!"
+    it: "[playful] Sopra uno steccato c'era la gatta. E anche la gatta gli saltò dietro!"
+  - noise:
+      ask:
+        es: "[playful] ¡Maúllen con la gata! Todos juntos: ¡miaaau!"
+        it: "[playful] Miagolate con la gatta! Tutti insieme: miaaao!"
+      louder:
+        es: "[playful] ¡Más fuerte! ¡Miaaaau!"
+        it: "[playful] Più forte! Miaaaao!"
+      done:
+        who: cat
+        es: "[lazy, drawling] Miau... qué galletita tan rápida... ¡espera!"
+        it: "[lazy, drawling] Miao... che biscottino veloce... aspetta!"
+      without:
+        who: cat
+        es: "[lazy, drawling] Miaaau... qué galletita tan rápida... ¡espera!"
+        it: "[lazy, drawling] Miaaao... che biscottino veloce... aspetta!"
+      sound: cat_meow
+  - say: gingerbread
+    es: "[cheeky, giggly] ¡Nadie me alcanza! ¡Ni los abuelitos, ni el perro, ni la gata!"
+    it: "[cheeky, giggly] Nessuno mi prende! Né i nonnini, né il cane, né la gatta!"
+  - copy:
+      ask:
+        es: "[excited] ¡Todos detrás de la galleta! ¡Corran, corran, rapidísimo!"
+        it: "[excited] Tutti dietro al biscotto! Correte, correte, velocissimi!"
+      done:
+        es: "[out of breath] ¡Uf! Y así llegaron... hasta un río."
+        it: "[out of breath] Uff! E così arrivarono... fino a un fiume."
+      move: excited
+      music: story_race
+      seconds: 8
+
+  # The river and the fox --------------------------------------------------------------------------------------
+  - sound: jengibre_river
+  - scene:
+      id: fox
+      picture: the bank of a wide sparkling river, the little gingerbread cookie man standing at the edge looking at the water, a sly but silly fox with a big fluffy tail sitting beside him smiling sweetly, reeds and stones around them
+      with: [gingerbread, fox]
+      move: thinking
+  - say: gingerbread
+    es: "[worried] ¡Ay, no! Un río... ¡y yo no sé nadar!"
+    it: "[worried] Oh, no! Un fiume... e io non so nuotare!"
+  - say: fox
+    es: "[sly, sweet] Hola, galletita... Súbete a mi nariz, que yo te paso al otro lado. ¡Ji, ji, ji!"
+    it: "[sly, sweet] Ciao, biscottino... Sali sul mio naso, che ti porto dall'altra parte. Ih, ih, ih!"
+  - say: narrator
+    es: "[mysterious] La galleta se subió en la nariz del zorro. Y en medio del río... el zorro abrió la boca grandota..."
+    it: "[mysterious] Il biscotto salì sul naso della volpe. E in mezzo al fiume... la volpe aprì la boccona..."
+  - noise:
+      ask:
+        es: "[urgent, excited] ¡Avísenle a la galleta! Griten todos: ¡salta!"
+        it: "[urgent, excited] Avvisate il biscotto! Gridate tutti: salta!"
+      louder:
+        es: "[urgent] ¡Más fuerte, que no los oye! ¡Saltaaa!"
+        it: "[urgent] Più forte, che non vi sente! Saltaaa!"
+      done:
+        es: "[amazed] ¡La galleta los oyó! Saltó... ¡boing!... ¡y cayó sanita en la orilla!"
+        it: "[amazed] Il biscotto vi sentì! Saltò... boing!... e atterrò sano e salvo sulla riva!"
+      without:
+        es: "[amazed] ¡Salta, galleta! Y saltó... ¡boing!... ¡y cayó sanita en la orilla!"
+        it: "[amazed] Salta, biscotto! E saltò... boing!... e atterrò sano e salvo sulla riva!"
+      sound: boing
+  - scene:
+      id: safe
+      picture: the other bank of the sparkling river, the little gingerbread cookie man standing safe on the grass with his arms up in victory, the sly fox in the water up to his neck looking surprised and a little embarrassed, a splash around him
+      with: [gingerbread, fox]
+      move: success
+  - sound: splash
+  - say: fox
+    es: "[sheepish] ¡Splash! Ay... perdón, galletita. Es que tenía muchísima hambre..."
+    it: "[sheepish] Splash! Ahi... scusa, biscottino. È che avevo tantissima fame..."
+  - say: gingerbread
+    es: "[kind, giggly] ¡Pues no se come a los amigos! Pero ven conmigo... ¡la abuelita hace las mejores galletas!"
+    it: "[kind, giggly] Gli amici non si mangiano! Ma vieni con me... la nonnina fa i biscotti più buoni!"
+
+  # Home -------------------------------------------------------------------------------------------------------
+  - pat:
+      ask:
+        es: "[playful] Volvieron a la casita. ¡Toquen la puerta! Golpecitos en mi cabeza: toc, toc, toc."
+        it: "[playful] Tornarono alla casetta. Bussate alla porta! Colpetti sulla testa: toc, toc, toc."
+      done:
+        who: grandma
+        es: "[surprised, laughing] ¿Quién es? ¡Mi galletita! ¡Volviste! ¿Y trajiste un amigo?"
+        it: "[surprised, laughing] Chi è? Il mio biscottino! Sei tornato! E hai portato un amico?"
+      without:
+        who: grandma
+        es: "[surprised, laughing] ¡Mi galletita! ¡Volviste! ¿Y trajiste un amigo?"
+        it: "[surprised, laughing] Il mio biscottino! Sei tornato! E hai portato un amico?"
+      sound: door_knock
+  - say: grandma
+    es: "[warm, cheeky] ¡Pues galletas para todos! Y para el zorro... ¿qué forma le hacemos?"
+    it: "[warm, cheeky] Allora biscotti per tutti! E per la volpe... che forma gli facciamo?"
+  - choice:
+      id: shape
+      ask:
+        es: "[curious] ¿Qué galleta le hacen al zorro: una estrella... o un corazón?"
+        it: "[curious] Che biscotto fanno alla volpe: una stella... o un cuore?"
+      options:
+        star:
+          words: {es: [estrella, una estrella, la estrella, estrellita], it: [stella, una stella, la stella, stellina]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que una estrella!"
+            it: "[thoughtful] Mmm... secondo me, una stella!"
+          then:
+            who: fox
+            es: "[delighted] ¡Una galleta de estrella, para mí! ¡Gracias, abuelita!"
+            it: "[delighted] Un biscotto a stella, per me! Grazie, nonnina!"
+        heart:
+          words: {es: [corazon, un corazon, el corazon, corazoncito], it: [cuore, un cuore, il cuore, cuoricino]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que un corazón!"
+            it: "[thoughtful] Mmm... secondo me, un cuore!"
+          then:
+            who: fox
+            es: "[delighted] ¡Una galleta de corazón, para mí! ¡Gracias, abuelita!"
+            it: "[delighted] Un biscotto a cuore, per me! Grazie, nonnina!"
+  - scene:
+      id: party
+      about: shape
+      with: [gingerbread, grandma, grandpa, dog, cat, fox]
+      options:
+        star: the cozy farmhouse kitchen, everyone around the wooden table with a big plate of cookies, the sly fox happily holding a star-shaped cookie in his mouth, the little gingerbread cookie man dancing on the table, the tiny grandparents laughing, the scruffy dog and the fluffy cat sharing a cookie
+        heart: the cozy farmhouse kitchen, everyone around the wooden table with a big plate of cookies, the sly fox happily holding a heart-shaped cookie in his mouth, the little gingerbread cookie man dancing on the table, the tiny grandparents laughing, the scruffy dog and the fluffy cat sharing a cookie
+      move: happy
+  - noise:
+      ask:
+        es: "[excited] ¡Qué fiesta! Aplaudan fuerte y griten: ¡vivan las galletas!"
+        it: "[excited] Che festa! Applaudite forte e gridate: evviva i biscotti!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡Vivan las galletaaas!"
+        it: "[excited] Più forte! Evviva i biscottiii!"
+      done:
+        who: gingerbread
+        es: "[giggly, delighted] ¡Ja, ja! ¡Qué fiesta tan chévere!"
+        it: "[giggly, delighted] Ah, ah! Che bella festa!"
+      without:
+        who: gingerbread
+        es: "[giggly, delighted] ¡Vivan las galletas! ¡Qué fiesta tan chévere!"
+        it: "[giggly, delighted] Evviva i biscotti! Che bella festa!"
+      sound: crowd_cheer
+  - move: dance
+  - music: {name: story_dance, seconds: 8}
+  - say: narrator
+    es: "[warm, playful] Y desde ese día, el hombrecito de jengibre ya no se escapa: ¡ahora corre, pero jugando! Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E da quel giorno, l'omino di pan di zenzero non scappa più: adesso corre, ma per giocare! E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

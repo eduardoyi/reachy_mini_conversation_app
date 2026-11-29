@@ -1,0 +1,321 @@
+# Tío Tigre y Tío Conejo / Zio Tigre e Zio Coniglio (docs/plans/story-mode.md).
+# Our own telling for small children of the Venezuelan folk tale of the big wind (a traditional trickster tale, public
+# domain; nothing from Antonio Arráiz's book, which is still in copyright, beyond the two traditional names): hungry
+# Tío Tigre wants to eat Tío Conejo, so Tío Conejo says the biggest wind of the llano is coming and offers to tie him to
+# a tree so he won't blow away. The children are in on the trick: they blow the "wind" themselves and tell Tío Tigre
+# there is no wind at all. Nobody gets hurt: a slow old morrocoy (tortoise) unties the tiger the next morning, and Tío
+# Tigre gives up and eats mamones instead. About 6 minutes with 12 moments where the children join in. Spanish is
+# Venezuelan (ustedes, chévere, mecate, bejuco, vivo), Italian is standard.
+
+key: tio_tigre_tio_conejo
+# Drawn from turnaround sheets (stories/cast-turnaround/) with free poses.
+turnaround: true
+title:
+  es: Tío Tigre y Tío Conejo
+  it: Zio Tigre e Zio Coniglio
+names:
+  es: [tio tigre y tio conejo, tio conejo y tio tigre, tio tigre, tio conejo, el de tio tigre, el de tio conejo,
+       el cuento de tio conejo, el cuento de tio tigre, el ventarron, el del ventarron, el tigre y el conejo]
+  it: [zio tigre e zio coniglio, zio coniglio e zio tigre, zio tigre, zio coniglio, quella di zio coniglio,
+       la storia di zio coniglio, la storia di zio tigre, il tigre e il coniglio, la tigre e il coniglio]
+# Single words that point to this story alone, said next to "cuento", "historia", "el de"...
+keywords:
+  es: [tigre, conejo, ventarron, morrocoy, mamones, llano]
+  it: [tigre, coniglio, ventaccio, tartaruga, uragano]
+pitch:
+  es: "Tío Tigre se quiere comer a Tío Conejo... ¡pero Tío Conejo tiene un plan secreto, y ustedes lo van a ayudar!"
+  it: "Zio Tigre vuole mangiare Zio Coniglio... ma Zio Coniglio ha un piano segreto, e voi lo aiuterete!"
+rules: >-
+  Reachy tells Tío Tigre y Tío Conejo (the Venezuelan folk tale of the big wind: hungry Tío Tigre wants to eat Tío
+  Conejo, who says the biggest wind of the llano is coming and ties him to a tree "so he won't blow away"; a slow old
+  tortoise unties him the next day and Tío Tigre gives up; nobody gets hurt), about 6 minutes, in Spanish or Italian,
+  with character voices, sounds and music. The children are in on the trick: they hop like the rabbit, roar with the
+  tiger, blow the "wind" when Tío Conejo winks, tie the knots, tell Tío Tigre there is no wind, walk slowly like the
+  tortoise, untie the knots by patting his head, dance a joropo, and pick small things (a rope or a vine, where Tío
+  Conejo hides). The story never waits for long: if nobody joins in, it carries on.
+cover:
+  id: cover
+  picture: on the wide sunny Venezuelan plains, a cheeky rabbit in a straw hat laughing and holding the end of a rope, a big silly tiger tied to a fat tree trunk with loops of rope, his eyes squeezed shut and his whiskers blowing as if in a great wind, comic and not scary
+  with: [tio_conejo, tio_tigre]
+
+steps:
+  # Tío Conejo and the mamones ---------------------------------------------------------------------------------
+  - scene:
+      id: llano
+      picture: the wide sunny Venezuelan plains with tall grass, palm trees and a big leafy mamón tree heavy with little round green fruit, a cheeky rabbit in a straw hat sitting under it happily peeling and eating the little fruits
+      with: [tio_conejo]
+      move: welcoming
+  - say: narrator
+    es: "[warm] Había una vez, allá en el llano, un conejo muy vivo, vivísimo... ¡Tío Conejo!"
+    it: "[warm] C'era una volta, nelle grandi pianure, un coniglio furbo, furbissimo... Zio Coniglio!"
+  - say: tio_conejo
+    es: "[cheeky, happy] ¡Epa! ¡Qué mamones tan dulces! Ñam, ñam... ¡y ahora, a saltar!"
+    it: "[cheeky, happy] Ehi! Che frutti dolcissimi! Gnam, gnam... e adesso, si salta!"
+  - copy:
+      ask:
+        es: "[playful] ¡Salten con Tío Conejo! Las orejas bien paradas... ¡y salta, salta, salta!"
+        it: "[playful] Saltate con Zio Coniglio! Le orecchie dritte dritte... e salta, salta, salta!"
+      done:
+        es: "[laughing] ¡Qué conejitos tan saltarines!"
+        it: "[laughing] Che coniglietti saltellanti!"
+      move: excited
+      music: story_move
+      seconds: 7
+
+  # Tío Tigre arrives ------------------------------------------------------------------------------------------
+  - sound: tummy_rumble
+  - say: narrator
+    es: "[mysterious] Pero entre la hierba... algo se movía. Y se oía una barriga que hacía... ¡grrrr!"
+    it: "[mysterious] Ma tra l'erba... qualcosa si muoveva. E si sentiva una pancia che faceva... grrrr!"
+  - scene:
+      id: tiger
+      picture: on the sunny plains under the mamón tree, a big, round, silly tiger with a big round tummy popping out of the tall grass with his paws up and his mouth wide open in a comic roar, the cheeky rabbit in the straw hat jumping in surprise and dropping his fruit, comic and not scary
+      with: [tio_tigre, tio_conejo]
+      move: surprised
+  - noise:
+      ask:
+        es: "[playful] ¡Es Tío Tigre! ¿Cómo ruge Tío Tigre? Todos juntos: ¡grauuu!"
+        it: "[playful] È Zio Tigre! Come ruggisce Zio Tigre? Tutti insieme: grauuu!"
+      louder:
+        es: "[playful] ¡Más fuerte, como un tigre grandote! ¡Grauuuu!"
+        it: "[playful] Più forte, come una tigre grandissima! Grauuuu!"
+      done:
+        who: tio_tigre
+        es: "[booming, silly] ¡Grauuu! ¡Tío Conejo! ¡Tengo un hambre... y te voy a comer!"
+        it: "[booming, silly] Grauuu! Zio Coniglio! Ho una fame... e adesso ti mangio!"
+      without:
+        who: tio_tigre
+        es: "[booming, silly] ¡Grauuu! ¡Tío Conejo! ¡Tengo un hambre... y te voy a comer!"
+        it: "[booming, silly] Grauuu! Zio Coniglio! Ho una fame... e adesso ti mangio!"
+      sound: tio_roar
+
+  # The secret plan --------------------------------------------------------------------------------------------
+  - say: narrator
+    es: "[playful] Tío Conejo se rascó una oreja... y se le ocurrió un plan. Y se lo contó a ustedes, en secreto."
+    it: "[playful] Zio Coniglio si grattò un orecchio... e gli venne un'idea. E la raccontò a voi, in segreto."
+  - say: tio_conejo
+    es: "[whispers, cheeky] Psst... ¿me ayudan? Cuando yo les guiñe el ojo, soplen como un ventarrón. ¡Pero no le digan nada a Tío Tigre!"
+    it: "[whispers, cheeky] Psst... mi aiutate? Quando vi faccio l'occhiolino, soffiate come un ventaccio. Ma non dite niente a Zio Tigre!"
+  - say: tio_conejo
+    es: "[alarmed, theatrical] ¡Tío Tigre, Tío Tigre! ¡Corre! ¡Viene un ventarrón gigante, el más grande del llano!"
+    it: "[alarmed, theatrical] Zio Tigre, Zio Tigre! Presto! Arriva un ventaccio gigante, il più grande della pianura!"
+  - noise:
+      ask:
+        es: "[whispers] ¡Tío Conejo les guiñó el ojo! Soplen un poquito... ¡fuuu!"
+        it: "[whispers] Zio Coniglio vi ha fatto l'occhiolino! Soffiate un pochino... fuuu!"
+      louder:
+        es: "[whispers] ¡Un poquito más! ¡Fuuuu!"
+        it: "[whispers] Ancora un pochino! Fuuuu!"
+      done:
+        who: tio_tigre
+        es: "[scared, silly] ¡Ay, ay, ay! ¿Sintieron eso? ¡Ya viene el viento!"
+        it: "[scared, silly] Ahi, ahi, ahi! Avete sentito? Arriva il vento!"
+      without:
+        who: tio_tigre
+        es: "[scared, silly] ¡Fuuu! ¡Ay, ay, ay! ¡Ya viene el viento!"
+        it: "[scared, silly] Fuuu! Ahi, ahi, ahi! Arriva il vento!"
+      sound: tio_wind
+  - say: tio_tigre
+    es: "[panicked, silly] ¡Tío Conejo, ayúdame! ¡Yo soy muy grande, me va a llevar el viento!"
+    it: "[panicked, silly] Zio Coniglio, aiutami! Sono troppo grande, il vento mi porterà via!"
+  - say: tio_conejo
+    es: "[sweet, cheeky] Tranquilo, Tío Tigre. Yo te amarro a este árbol... ¡y así no sales volando!"
+    it: "[sweet, cheeky] Tranquillo, Zio Tigre. Ti lego a quest'albero... e così non voli via!"
+
+  # Tying the tiger --------------------------------------------------------------------------------------------
+  - choice:
+      id: rope
+      ask:
+        es: "[curious] ¿Con qué lo amarra Tío Conejo: con un mecate... o con un bejuco del monte?"
+        it: "[curious] Con che cosa lo lega Zio Coniglio: con una corda... o con una liana del bosco?"
+      options:
+        rope:
+          words: {es: [mecate, un mecate, el mecate, cuerda, soga], it: [corda, una corda, la corda, fune]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que con un mecate!"
+            it: "[thoughtful] Mmm... secondo me, con una corda!"
+          then:
+            es: "[playful] ¡Con un mecate largo, larguísimo! Vuelta y vuelta alrededor del árbol..."
+            it: "[playful] Con una corda lunga, lunghissima! Giro e giro intorno all'albero..."
+        vine:
+          words: {es: [bejuco, un bejuco, el bejuco, bejucos, liana], it: [liana, una liana, la liana, liane]}
+          picked:
+            es: "[thoughtful] Mmm... ¡yo digo que con un bejuco!"
+            it: "[thoughtful] Mmm... secondo me, con una liana!"
+          then:
+            es: "[playful] ¡Con un bejuco verde, larguísimo! Vuelta y vuelta alrededor del árbol..."
+            it: "[playful] Con una liana verde, lunghissima! Giro e giro intorno all'albero..."
+  - copy:
+      ask:
+        es: "[playful] ¡Ayuden a amarrarlo! Den vueltas con las manos... vuelta, vuelta... ¡y un nudo bien apretado!"
+        it: "[playful] Aiutate a legarlo! Girate le mani... giro, giro... e un nodo bello stretto!"
+      done:
+        es: "[delighted] ¡Listo! ¡Bien amarrado!"
+        it: "[delighted] Fatto! Legato per bene!"
+      move: happy
+      music: story_build
+      seconds: 8
+  - sound: tio_rope
+  - scene:
+      id: tied
+      about: rope
+      with: [tio_tigre, tio_conejo]
+      options:
+        rope: on the sunny plains, the big silly tiger tied to the fat trunk of the mamón tree with many loops of thick rope and a huge knot on his tummy, his eyes squeezed shut, the cheeky rabbit in the straw hat winking with a big grin
+        vine: on the sunny plains, the big silly tiger tied to the fat trunk of the mamón tree with many loops of a long leafy jungle vine and a huge knot on his tummy, his eyes squeezed shut, the cheeky rabbit in the straw hat winking with a big grin
+      move: laugh
+  - say: tio_tigre
+    es: "[scared, silly] ¡Más fuerte, Tío Conejo, más fuerte! ¿Ya viene el ventarrón?"
+    it: "[scared, silly] Più stretto, Zio Coniglio, più stretto! Arriva il ventaccio?"
+
+  # The big wind -----------------------------------------------------------------------------------------------
+  - noise:
+      ask:
+        es: "[whispers, excited] ¡Ahora sí! ¡Soplen el ventarrón más grande del llano! Uno, dos, tres... ¡fuuuu!"
+        it: "[whispers, excited] Adesso sì! Soffiate il ventaccio più grande della pianura! Uno, due, tre... fuuuu!"
+      louder:
+        es: "[excited] ¡Más fuerte! ¡Fuuuuuu!"
+        it: "[excited] Più forte! Fuuuuuu!"
+      done:
+        who: tio_tigre
+        es: "[panicked, silly] ¡Uyyy! ¡Qué viento! ¡Agárrame, árbol, agárrame!"
+        it: "[panicked, silly] Uuuh! Che vento! Tienimi, albero, tienimi!"
+      without:
+        who: tio_tigre
+        es: "[panicked, silly] ¡Fuuuu! ¡Uyyy! ¡Qué viento! ¡Agárrame, árbol, agárrame!"
+        it: "[panicked, silly] Fuuuu! Uuuh! Che vento! Tienimi, albero, tienimi!"
+      sound: big_blow
+  - say: narrator
+    es: "[laughing] Y Tío Tigre, con los ojos bien cerrados, se agarraba al árbol... ¡y no se movía ni una hojita!"
+    it: "[laughing] E Zio Tigre, con gli occhi ben chiusi, si teneva all'albero... e non si muoveva nemmeno una foglia!"
+  - chorus:
+      ask:
+        es: "[whispers, playful] ¿Le decimos la verdad? Todos juntos: ¡Tío Tigre, no hay viento!"
+        it: "[whispers, playful] Gli diciamo la verità? Tutti insieme: Zio Tigre, non c'è vento!"
+      done:
+        who: tio_tigre
+        es: "[surprised, grumpy] ¿Ah? ¿No hay viento? ¡Tío Conejo! ¡Me engañaste!"
+        it: "[surprised, grumpy] Eh? Non c'è vento? Zio Coniglio! Mi hai imbrogliato!"
+      without:
+        who: tio_tigre
+        es: "[surprised, grumpy] ¿Ah? ¡No se mueve ni una hojita! ¡Tío Conejo! ¡Me engañaste!"
+        it: "[surprised, grumpy] Eh? Non si muove nemmeno una foglia! Zio Coniglio! Mi hai imbrogliato!"
+  - say: tio_conejo
+    es: "[laughing, cheeky] ¡Ja, ja, ja! ¡Chao, Tío Tigre! ¡Que te vaya bonito!"
+    it: "[laughing, cheeky] Ah, ah, ah! Ciao, Zio Tigre! Buona giornata!"
+  - noise:
+      ask:
+        es: "[playful] ¡Ríanse con Tío Conejo! Todos juntos: ¡ja, ja, ja!"
+        it: "[playful] Ridete con Zio Coniglio! Tutti insieme: ah, ah, ah!"
+      louder:
+        es: "[playful] ¡Más fuerte! ¡Ja, ja, jaaa!"
+        it: "[playful] Più forte! Ah, ah, aaah!"
+      done:
+        who: tio_conejo
+        es: "[laughing] ¡Ja, ja! ¡Qué buen plan, amiguitos!"
+        it: "[laughing] Ah, ah! Che bel piano, amichetti!"
+      without:
+        who: tio_conejo
+        es: "[laughing] ¡Ja, ja, ja! ¡Qué buen plan, amiguitos!"
+        it: "[laughing] Ah, ah, ah! Che bel piano, amichetti!"
+  - sound: run_away
+
+  # The old tortoise -------------------------------------------------------------------------------------------
+  - scene:
+      id: tortoise
+      picture: early morning on the misty plains, the big silly tiger still tied to the mamón tree looking sleepy and grumpy, a small old tortoise with a high domed shell and tiny spectacles slowly walking up to him through the grass
+      with: [tio_tigre, morrocoy]
+      move: sleepy
+  - say: narrator
+    es: "[softly, playful] Tío Tigre pasó toda la noche amarrado. Y en la mañana... pasó por ahí, despacito, despacito... el viejo Morrocoy."
+    it: "[softly, playful] Zio Tigre passò tutta la notte legato. E la mattina... passò di lì, piano piano... la vecchia Tartaruga."
+  - copy:
+      ask:
+        es: "[slowly, playful] Caminen como el morrocoy... un paaaso... otro paaaso... despaaacito..."
+        it: "[slowly, playful] Camminate come la tartaruga... un paaasso... un altro paaasso... piaaano..."
+      done:
+        es: "[playful] ¡Uf! ¡Por fin llegó!"
+        it: "[playful] Uff! Finalmente è arrivata!"
+      move: calming
+      music: story_tiptoe
+      seconds: 8
+  - say: tio_tigre
+    es: "[pleading, silly] ¡Morrocoy, Morrocoy! ¡Desátame, por favor!"
+    it: "[pleading, silly] Tartaruga, Tartaruga! Slegami, per favore!"
+  - say: morrocoy
+    es: "[slow, kind] Taaanta prisa... Bueno, Tío Tigre... te ayudo."
+    it: "[slow, kind] Quaaanta fretta... Va bene, Zio Tigre... ti aiuto."
+  - pat:
+      ask:
+        es: "[playful] ¡Ayuden al morrocoy a soltar los nudos! Denle golpecitos a mi cabeza: uno, dos, tres..."
+        it: "[playful] Aiutate la tartaruga a sciogliere i nodi! Datemi dei colpetti sulla testa: uno, due, tre..."
+      done:
+        es: "[delighted] ¡Pum! ¡Se soltó el nudo! ¡Tío Tigre está libre!"
+        it: "[delighted] Pum! Il nodo si è sciolto! Zio Tigre è libero!"
+      without:
+        es: "[delighted] Uno, dos, tres... ¡pum! ¡Se soltó el nudo! ¡Tío Tigre está libre!"
+        it: "[delighted] Uno, due, tre... pum! Il nodo si è sciolto! Zio Tigre è libero!"
+      sound: boing
+
+  # Where is Tío Conejo? ---------------------------------------------------------------------------------------
+  - say: tio_tigre
+    es: "[grumpy, silly] ¡Gracias, Morrocoy! ¡Y ahora... ¿dónde está ese conejo?!"
+    it: "[grumpy, silly] Grazie, Tartaruga! E adesso... dov'è quel coniglio?!"
+  - choice:
+      id: hide
+      ask:
+        es: "[excited, whispers] ¿Dónde se escondió Tío Conejo: en su cueva... o arriba en el árbol de mamón?"
+        it: "[excited, whispers] Dove si è nascosto Zio Coniglio: nella sua tana... o in cima all'albero?"
+      options:
+        burrow:
+          words: {es: [cueva, la cueva, en la cueva, su cueva, hueco], it: [tana, la tana, nella tana, buca]}
+          picked:
+            es: "[whispers] Mmm... ¡yo digo que en su cueva!"
+            it: "[whispers] Mmm... secondo me, nella tana!"
+          then:
+            es: "[whispers, playful] Tío Tigre metió la nariz en la cueva... y Tío Conejo le hizo cosquillas en los bigotes. ¡Achís!"
+            it: "[whispers, playful] Zio Tigre infilò il naso nella tana... e Zio Coniglio gli fece il solletico ai baffi. Etciù!"
+        tree:
+          words: {es: [arbol, el arbol, arriba, en el arbol, mamon], it: [albero, l'albero, in cima, sull'albero, su]}
+          picked:
+            es: "[whispers] Mmm... ¡yo digo que arriba en el árbol!"
+            it: "[whispers] Mmm... secondo me, in cima all'albero!"
+          then:
+            es: "[playful] Tío Tigre miró para arriba... ¡y le cayó un mamón en la nariz! ¡Pof!"
+            it: "[playful] Zio Tigre guardò in su... e gli cadde un frutto sul naso! Pof!"
+  - scene:
+      id: found
+      about: hide
+      with: [tio_tigre, tio_conejo]
+      options:
+        burrow: on the sunny plains, the big silly tiger on his tummy with his nose stuck in the round entrance of a rabbit burrow, sneezing comically, the cheeky rabbit in the straw hat poking out of another hole behind him and laughing
+        tree: on the sunny plains, the big silly tiger looking up at the mamón tree with a little round fruit bouncing off his nose, the cheeky rabbit in the straw hat sitting high on a branch and laughing
+      move: laugh
+  - say: tio_tigre
+    es: "[grumpy, giving up] ¡Hmpf! ¡Ese conejo es demasiado vivo! ¿Saben qué? Mejor me como unos mamones..."
+    it: "[grumpy, giving up] Uffa! Quel coniglio è troppo furbo! Sapete che c'è? Mi mangio un po' di frutta..."
+  - say: tio_conejo
+    es: "[laughing, warm] ¡Ja, ja! ¡Así me gusta, Tío Tigre! ¡Hay mamones para todos!"
+    it: "[laughing, warm] Ah, ah! Così mi piaci, Zio Tigre! Ce n'è per tutti!"
+
+  # The joropo -------------------------------------------------------------------------------------------------
+  - scene:
+      id: joropo
+      picture: evening on the plains under the mamón tree, the cheeky rabbit in the straw hat and the big silly tiger dancing together happily stamping their feet, the small old tortoise with tiny spectacles clapping slowly, a pile of little round fruits on the grass, fireflies in the air
+      with: [tio_conejo, tio_tigre, morrocoy]
+      move: dance
+  - sound: cuatro_strum
+  - copy:
+      ask:
+        es: "[excited] ¡Y para celebrar, un joropo! ¡Zapateen fuerte con Tío Tigre y Tío Conejo!"
+        it: "[excited] E per festeggiare, un ballo della pianura! Battete i piedi con Zio Tigre e Zio Coniglio!"
+      done:
+        es: "[delighted, out of breath] ¡Qué joropo tan chévere!"
+        it: "[delighted, out of breath] Che bel ballo!"
+      move: dance
+      music: tio_joropo
+      seconds: 14
+  - say: narrator
+    es: "[warm, playful] Y desde ese día, Tío Tigre nunca más le creyó a Tío Conejo... ¡pero sí le gustaron los mamones! Y colorín colorado... ¡este cuento se ha acabado!"
+    it: "[warm, playful] E da quel giorno, Zio Tigre non credette mai più a Zio Coniglio... ma la frutta gli piacque tanto! E vissero tutti felici e contenti. Fine!"
+  - sound: story_end

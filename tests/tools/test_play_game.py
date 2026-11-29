@@ -80,6 +80,7 @@ async def test_unknown_games_and_no_host() -> None:
         "cenicienta",
         "donde_esta_bigotes",
         "el_cascanueces",
+        "hombrecito_jengibre",
         "jack_frijoles",
         "la_befana",
         "la_gran_carrera",
@@ -87,8 +88,11 @@ async def test_unknown_games_and_no_host() -> None:
         "la_pulga_y_el_piojo",
         "musicos_de_bremen",
         "nabo_gigante",
+        "patito_feo",
         "ricitos_de_oro",
+        "tio_tigre_tio_conejo",
         "tres_cerditos",
+        "tres_chivitos",
     ]
     missing = await tool(_deps(None), game="colors", action="rules")
     assert "not available" in missing["error"]

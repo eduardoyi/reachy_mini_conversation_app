@@ -578,3 +578,168 @@ loro:
     Don Loro, a big, proud parrot with a curved beak, a long tail, a crest of feathers on his head and little round
     glasses on his beak, holding a tiny open book under one wing; a real bird's body with two wings and two legs, no
     arms and no hands
+
+# tres_chivitos (2026-11-29)
+
+# Los tres chivitos (2026-11-29). Every voice is reused from roles that are never in the same story.
+
+goat_small:
+  description: >-
+    Reuses the little straw pig's voice (also the mouse, Monedita and Doña Pulga; never in the same story): an adult
+    voice actor doing a high, squeaky, giggly cartoon voice. The smallest goat brother, quick and clever.
+  voice: "iVT2VOVHkBNE0J6nTdL5"
+  look: >-
+    the smallest goat brother, a tiny round kid goat with light fluffy fur, two little stubby horn buds, big floppy
+    ears, a short tail sticking up and a little bell on a ribbon around his neck; a real goat's body on exactly four
+    legs with hooves, no arms and no hands
+
+goat_middle:
+  description: >-
+    Reuses the middle pig's voice (also Jack and Don Piojo; never in the same story): an adult voice actor doing a
+    bright, bouncy, fast-talking cartoon voice, a little nervous. The middle goat brother.
+  voice: "QBjpKqr4CpQoOnbn40dM"
+  look: >-
+    the middle goat brother, a slim, lanky young goat with dark patchy fur, two short straight horns, a little tuft of
+    beard on his chin and a spotted neckerchief; a real goat's body on exactly four legs with hooves, no arms and no
+    hands
+
+goat_big:
+  description: >-
+    Reuses "Detectives · Who Ate the Cookies? · Uncle Pancho" (also Papa Bear, Don Bus and the baker; never in the
+    same story): big, jolly, loud and booming, a deep, hearty voice. The biggest goat brother, brave and kind.
+  voice: "RmaSlHASRRFcAl1uxzhA"
+  look: >-
+    the biggest goat brother, a huge, strong, shaggy billy goat with long dark fur, enormous curly horns, a long
+    pointed beard and a big friendly grin; a real goat's body on exactly four legs with hooves, no arms and no hands
+
+troll:
+  description: >-
+    Reuses the wolf's voice (also the Mouse King and the giant; never in the same story): silly, goofy, deep and
+    over-dramatic, a clumsy villain who always fails. The troll under the bridge, grumpy because he is lonely, funny
+    and never scary.
+  voice: "W7E3KNQawoiz0OiRXuF3"
+  look: >-
+    a silly, lumpy, round troll about as tall as a door, with a huge potato-shaped nose, big pointy ears, a wild tuft of
+    mossy hair, little round eyes under bushy eyebrows, a patched tunic tied with a rope and big bare feet; grumpy and
+    comic, never scary, no sharp teeth
+
+# patito_feo (2026-11-29)
+
+# El patito feo (2026-11-29). Every voice is reused from roles that are never in the same story; the cat is Misifú
+# from El nabo gigante. The duckling keeps his little tuft as a swan, so the children can tell it is him.
+
+mama_pato:
+  description: >-
+    Reuses "Detectives · The Last Toast · Rosa, the housekeeper" (also Mama Bear, the painter, the harp and the ant;
+    never in the same story): warm, chatty and expressive. The mother duck, fussy and loving.
+  voice: "54EN6WFsqQUTL9ULPowR"
+  look: >-
+    the mother duck, a plump, proud farm duck with a round body, a short flat beak, a little frilly bonnet tied under
+    her beak and a small apron; a real bird's body with two wings and two webbed feet, no arms and no hands
+
+patito:
+  description: >-
+    Reuses the little straw pig's voice (also the mouse, Monedita and Doña Pulga; never in the same story): an adult
+    voice actor doing a high, squeaky, sweet cartoon voice, shy at first. The ugly duckling.
+  voice: "iVT2VOVHkBNE0J6nTdL5"
+  look: >-
+    the ugly duckling, a big, gangly, scruffy duckling twice the size of his brothers, with dark grey fluffy feathers
+    sticking out every which way, a long thin neck, big flat webbed feet, big shy eyes and one little tuft of feathers
+    sticking straight up on top of his head; a real bird's body with two small wings and two legs, no arms and no hands
+
+patitos:
+  description: >-
+    Reuses the middle pig's voice (also Jack and Don Piojo; never in the same story): an adult voice actor doing a
+    bright, bouncy, fast-talking cartoon voice. The three duckling brothers, who always speak together.
+  voice: "QBjpKqr4CpQoOnbn40dM"
+  look: >-
+    three identical tiny, round, very light fluffy ducklings, each small enough to fit in a hand, with round little
+    heads, short flat beaks, tiny wings and little orange webbed feet, always together in a row; real birds' bodies
+    with two wings and two legs each, no arms and no hands
+
+gallina:
+  description: >-
+    Reuses "Detectives · The Last Toast · Valeria Montoro" (also the stepmother; never in the same story): sharp,
+    proud and impatient. A fussy, bossy hen who thinks laying eggs is all that matters.
+  voice: "nIrHKPn3gy1hRnQGS0kK"
+  look: >-
+    a plump, fussy, bossy hen with her beak in the air, a big floppy comb, a pair of little round spectacles, a short
+    shawl over her shoulders and a fan of tail feathers; a real bird's body with two wings and two legs, no arms and no
+    hands
+
+cisne:
+  description: >-
+    Reuses "mama_pig" (also the tailor, the Sugar Plum Fairy and Jack's mother; never in the same story): a kind, warm,
+    gentle adult voice. A grown swan who welcomes the duckling.
+  voice: "Xg76FEi4dbIiAKTuqhdB"
+  look: >-
+    a tall, graceful, kind grown swan with smooth pure white feathers, a long elegant curved neck, a dark mask around
+    the eyes and a smooth rounded head with no tuft; a real bird's body with two big wings and two legs, no arms and no
+    hands
+
+cisne_joven:
+  description: The ugly duckling grown into a swan; when he speaks it is the `patito` role, so this role needs no voice.
+  voice: ""
+  look: >-
+    a beautiful young swan with smooth pure white feathers, a long elegant curved neck, a dark mask around the eyes,
+    big kind shy eyes and one little tuft of feathers sticking straight up on top of his head, the same tuft he had as
+    a duckling; a real bird's body with two big wings and two legs, no arms and no hands
+
+# hombrecito_jengibre (2026-11-29)
+
+# El hombrecito de jengibre (2026-11-29). The grandparents are El nabo gigante's, and the dog and the cat (Misifú) too.
+
+gingerbread:
+  description: >-
+    Reuses the little straw pig's voice (also the mouse, Monedita and Doña Pulga; never in the same story): an adult
+    voice actor doing a high, squeaky, giggly cartoon voice. The gingerbread man, cheeky, fast and proud.
+  voice: "iVT2VOVHkBNE0J6nTdL5"
+  look: >-
+    a little gingerbread cookie man with a round head, two round icing eyes and a wide icing smile, wavy icing lines
+    at his wrists and ankles, three round buttons down his tummy, two short arms and two short legs, a cookie only,
+    flat and crunchy-looking, with no clothes
+
+fox:
+  description: >-
+    Reuses "Detectives · Blackout at the Gala · Marco Bellini" (also Flecha, the magician and the godfather; never in
+    the same story): theatrical, grand and showy. The fox, sly and sweet-talking but silly, who ends up a friend.
+  voice: "hjcB1XpogPinAIk1gMPk"
+  look: >-
+    a slim, sly but silly cartoon fox with pointy ears, a long narrow snout, half-closed sly eyes, a light chest, a
+    huge fluffy tail with a white tip and a little spotted neckerchief; a real fox's body on exactly four legs, no
+    hands; comic, never scary, no sharp teeth showing
+
+# tio_tigre_tio_conejo (2026-11-29)
+
+# Tío Tigre y Tío Conejo (2026-11-29). Every voice is reused from roles that are never in the same story.
+
+tio_conejo:
+  description: >-
+    Reuses "Detectives · The Last Toast · Tomás Rivas" (also the dog, the prince and Don Ratón; never in the same
+    story): warm, chatty, quick to laugh, a slightly husky voice. Tío Conejo, a cheeky, clever rabbit of the llano.
+  voice: "md3DYVVA3AQ29K3RXagc"
+  look: >-
+    Tío Conejo, a lanky, cheeky cartoon rabbit standing upright on two long feet, with two arms, very long ears (one
+    standing straight, one bent at the tip), a wide-brimmed llanero straw hat, a little knotted neckerchief, a short
+    fluffy tail and a big sly grin
+
+tio_tigre:
+  description: >-
+    Reuses the wolf's voice (also the Mouse King and the giant; never in the same story): silly, goofy, deep and
+    over-dramatic, a clumsy villain who always fails. Tío Tigre, always hungry, easily fooled, funny and never scary.
+  voice: "W7E3KNQawoiz0OiRXuF3"
+  look: >-
+    Tío Tigre, a big, round, silly cartoon tiger standing upright on two legs, with two arms, bold stripes, a big
+    round tummy, droopy long whiskers, small round ears, a long striped tail and a patched waistcoat that is too small
+    for him; goofy and clumsy, never scary, no sharp teeth showing
+
+morrocoy:
+  description: >-
+    Reuses "Detectives · The Last Toast · Doctor Julián Ferrer" (also the grandpa, the gardener and the bean man;
+    never in the same story): a calm, kind man in his sixties, a deep, warm, slow voice. The old morrocoy (tortoise),
+    very slow and very kind.
+  voice: "EarNa3mBc7Rrt6ArOQi1"
+  look: >-
+    the old Morrocoy, a small, wrinkly old tortoise with a high domed shell covered in big plates, sleepy kind eyes,
+    tiny round spectacles and a little tuft of white hair on his head; a real tortoise's body on exactly four short
+    legs, no arms and no hands
