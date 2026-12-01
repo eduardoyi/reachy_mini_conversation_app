@@ -1,7 +1,8 @@
 """Show the planes seen from the living-room window on the e-ink screen.
 
-Every few seconds adsb.lol says which aircraft are near the window (asked at the window's position rounded to
-about 1 km, so the flat itself is never sent). Each aircraft is projected up to 30 s ahead from its speed, track
+From 7:00 to 23:00 adsb.lol says which aircraft are near the window (asked at the window's position rounded to
+about 1 km, so the flat itself is never sent), as often as its daily allowance lets; every 5 s in between, positions
+are projected from the last answer. Each aircraft is projected up to 30 s ahead from its speed, track
 and climb; it is in view when it is inside the window's view, above the rooftop line and within 30 km. The first
 plane coming into view gets its card, which stays while the plane is in view and a minute after, unless another
 plane is coming; a plane in view at under half the distance takes the screen over. Cards replace only the resting card or an earlier plane card. Each aircraft type and airline is
@@ -19,6 +20,7 @@ import logging
 from typing import Any, Callable, Awaitable
 from pathlib import Path
 from datetime import date, datetime
+from datetime import time as dt_time
 from dataclasses import replace, dataclass
 
 import httpx
@@ -37,6 +39,12 @@ USER_AGENT = "reachy-mini-conversation-app"
 FETCH_TIMEOUT_S = 8.0
 POLL_S = 5.0
 FAILED_POLL_S = 30.0
+# adsb.lol allows 500 requests a day per address without a key, 1,000 with a requested one, 7,200 for feeders
+# (2026-12-01), and says how many are left in every answer. The feed is asked as often as what is left allows
+# until the end of the day's watch, and positions are projected from the last answer in between.
+WATCH_FROM, WATCH_UNTIL = dt_time(7, 0), dt_time(23, 0)
+MAX_FEED_GAP_S = 300.0
+FEED_RESERVE = 10  # requests kept back for restarts
 # A low departure is in view for 30 s to 3 min and the TRMNL takes ~5 s to change, so the card goes up early.
 LEAD_S = 30.0
 LEAD_STEP_S = 5.0
@@ -387,6 +395,21 @@ def projected(aircraft: Aircraft, seconds: float) -> tuple[float, float, float]:
     return latitude, longitude, aircraft.altitude_m + aircraft.climb_mps * seconds
 
 
+def moved(aircraft: Aircraft, seconds: float) -> Aircraft:
+    """Return ``aircraft`` where it will be after ``seconds``."""
+    latitude, longitude, altitude_m = projected(aircraft, seconds)
+    return replace(aircraft, latitude=latitude, longitude=longitude, altitude_m=altitude_m)
+
+
+@dataclass(frozen=True)
+class FeedAnswer:
+    """The aircraft near the window, and how many requests the feed allows until ``reset_s`` from now."""
+
+    aircraft: list[Aircraft]
+    remaining: int | None = None
+    reset_s: float | None = None
+
+
 def seconds_until_seen(window: Window, aircraft: Aircraft) -> float | None:
     """Return 0 when ``aircraft`` is in view, the seconds until it will be (up to LEAD_S), else None."""
     steps = int(LEAD_S / LEAD_STEP_S)
@@ -478,7 +501,7 @@ class WindowPlanes:
         self,
         display: EInkDisplay,
         window: Window,
-        fetch_aircraft: Callable[[], Awaitable[list[Aircraft]]],
+        fetch_aircraft: Callable[[], Awaitable[FeedAnswer]],
         fetch_route: Callable[[str], Awaitable[Route | None]],
         fetch_type: Callable[[str], Awaitable[str | None]],
         *,
@@ -508,6 +531,9 @@ class WindowPlanes:
         self._not_drawn: set[str] = set()
         self._drawing: asyncio.Task[None] | None = None
         self._failing = False
+        self._sky: list[Aircraft] = []  # the last answer, as it was then
+        self._sky_at = -math.inf
+        self._next_feed = -math.inf
 
     async def run(self) -> None:
         """Watch until cancelled."""
@@ -540,15 +566,28 @@ class WindowPlanes:
             self._shown = None
             if owner != "home":
                 return POLL_S
-        try:
-            aircraft = await self._fetch_aircraft()
-        except (httpx.HTTPError, ValueError) as error:
-            log = logger.debug if self._failing else logger.warning
-            log("Plane feed unavailable: %s", type(error).__name__)
-            self._failing = True
-            return FAILED_POLL_S
-        self._failing = False
+        moment = self._now()
+        if not WATCH_FROM <= moment.time() < WATCH_UNTIL:
+            if owner == "plane":
+                self._display.show_home()
+            self._shown = None
+            return 60.0
         now = self._clock()
+        if now >= self._next_feed:
+            try:
+                answer = await self._fetch_aircraft()
+            except (httpx.HTTPError, ValueError) as error:
+                log = logger.debug if self._failing else logger.warning
+                log("Plane feed unavailable: %s", type(error).__name__)
+                self._failing = True
+                self._next_feed = now + _retry_after(error)
+                return POLL_S
+            self._failing = False
+            self._sky, self._sky_at = answer.aircraft, now
+            self._next_feed = now + self._feed_gap(moment, answer)
+        if now - self._sky_at > MAX_FEED_GAP_S + LEAD_S:
+            self._sky = []  # too old to project
+        aircraft = [moved(plane, now - self._sky_at) for plane in self._sky]
         coming = sorted(
             (
                 (eta, plane)
@@ -581,6 +620,18 @@ class WindowPlanes:
                 self._shown = None
         return POLL_S
 
+    def _feed_gap(self, moment: datetime, answer: FeedAnswer) -> float:
+        """Return the seconds until the next request, spreading what the feed allows over the rest of the watch."""
+        if answer.remaining is None:
+            return POLL_S
+        watch_left = (datetime.combine(moment.date(), WATCH_UNTIL) - moment).total_seconds()
+        if answer.reset_s is not None:
+            watch_left = min(watch_left, answer.reset_s)
+        usable = answer.remaining - FEED_RESERVE
+        if usable <= 0:
+            return answer.reset_s if answer.reset_s is not None else MAX_FEED_GAP_S
+        return min(MAX_FEED_GAP_S, max(POLL_S, watch_left / usable))
+
     def _much_closer(self, current: Aircraft, in_view: list[Aircraft]) -> Aircraft | None:
         """Return a plane in view at under half the current one's distance: the one people are looking at."""
 
@@ -595,13 +646,7 @@ class WindowPlanes:
     async def _show(self, eta: float, aircraft: Aircraft) -> None:
         route = await self._route(aircraft.callsign)
         type_name = TYPE_NAMES.get(aircraft.type_code) or await self._type_name(aircraft.hex)
-        latitude, longitude, altitude_m = projected(aircraft, eta)  # its height and distance once in view
-        text = card_text(
-            replace(aircraft, latitude=latitude, longitude=longitude, altitude_m=altitude_m),
-            route,
-            self._window,
-            type_name,
-        )
+        text = card_text(moved(aircraft, eta), route, self._window, type_name)  # once in view
         self._seen_today.add(aircraft.hex)
         moment = self._now()
         footer = [aircraft.registration, f"Nº {len(self._seen_today)} de hoy", self._window.place]
@@ -659,19 +704,41 @@ class WindowPlanes:
         self._drawing = asyncio.create_task(draw())
 
 
+def _retry_after(error: Exception) -> float:
+    """Return how long to wait after a failed request: the feed's Retry-After when it is over quota."""
+    if isinstance(error, httpx.HTTPStatusError):
+        try:
+            return max(FAILED_POLL_S, float(error.response.headers.get("retry-after") or 0))
+        except ValueError:
+            pass
+    return FAILED_POLL_S
+
+
+def _header_number(headers: httpx.Headers, name: str) -> float | None:
+    """Return the first number of a rate-limit header ("500, 500;w=86400" gives 500), or None."""
+    try:
+        return float((headers.get(name) or "").split(",")[0].split(";")[0])
+    except ValueError:
+        return None
+
+
 def adsb_fetcher(
-    window: Window, transport: httpx.AsyncBaseTransport | None = None
-) -> Callable[[], Awaitable[list[Aircraft]]]:
+    window: Window, api_key: str | None = None, transport: httpx.AsyncBaseTransport | None = None
+) -> Callable[[], Awaitable[FeedAnswer]]:
     """Return a fetch for the aircraft near ``window``, asked at its position rounded to about 1 km."""
     url = FEED_URL.format(latitude=window.latitude, longitude=window.longitude, radius=FEED_RADIUS_NM)
+    headers = {"User-Agent": USER_AGENT, **({"x-api-key": api_key} if api_key else {})}
 
-    async def fetch() -> list[Aircraft]:
-        async with httpx.AsyncClient(
-            timeout=FETCH_TIMEOUT_S, transport=transport, headers={"User-Agent": USER_AGENT}
-        ) as client:
+    async def fetch() -> FeedAnswer:
+        async with httpx.AsyncClient(timeout=FETCH_TIMEOUT_S, transport=transport, headers=headers) as client:
             response = await client.get(url)
             response.raise_for_status()
-            return parse_aircraft(response.json(), window.geoid_height_m)
+            remaining = _header_number(response.headers, "x-ratelimit-remaining")
+            return FeedAnswer(
+                parse_aircraft(response.json(), window.geoid_height_m),
+                remaining=None if remaining is None else int(remaining),
+                reset_s=_header_number(response.headers, "x-ratelimit-reset"),
+            )
 
     return fetch
 

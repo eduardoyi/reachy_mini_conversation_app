@@ -21,7 +21,7 @@ normal resting card.
 | Art | A library of side-view drawings, one per aircraft type and airline, each drawn once by the image model (`gpt-image-2.5-flare`, medium quality, 1536x1024: 343 output tokens, ~15 s) and cached; no registration marks. A combination not drawn yet is drawn in the background the first time it is seen, and the card shows without a picture until then |
 | Look | Black background, the plane shaded with dots in four greys (chosen over flat posterized greys), Libre Baskerville text: "DESDE LA VENTANA" header with date and time, the airline large, the type, the route with an arrow, height and distance in grey, and a footer with the registration, the day's count and the place |
 | Text | Spanish, metres, private and military planes included. No "where to look" line (the household did not like it) |
-| Data | adsb.lol (free, no key) asked every 5 s for aircraft within 20 nm of the window rounded to 0.01° (~1 km), so the exact flat is never sent; adsbdb.com for each callsign's route, cached for the day |
+| Data | adsb.lol (free; optional key) asked as often as its daily allowance lets, 7:00–23:00, for aircraft within 20 nm of the window rounded to 0.01° (~1 km), so the exact flat is never sent; adsbdb.com for each callsign's route, cached for the day |
 | "In view" | The aircraft's bearing is inside the window's view, its elevation is at least 0.5° above the rooftop line there, and it is within 30 km. Altitude is GNSS (geometric) minus the local geoid height |
 | Lead and tail | Each aircraft's position is projected 30 s ahead from its ground speed, track and climb rate, so the card goes up before the plane clears the rooftops; the card stays 60 s after it leaves, unless another plane is coming |
 | Several planes | The plane on the screen keeps it while in view, unless another in view is at under half its distance; each plane gets one card per pass (not again for 15 minutes unless another screen interrupted it) |
@@ -115,3 +115,14 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
   airborne ones were NetJets business jets (Phenom 300, Challenger 650), unknown to adsbdb too. Added 89 types (136 in all)
   to `TYPE_NAMES` (business jets, turboprops, light aircraft, helicopters, military) and adsbdb's aircraft record
   for any other code; city particles put in lower case ("Río de Janeiro").
+- 2026-12-01 12:20: adsb.lol limits anonymous use to 500 requests a day per IP (`x-ratelimit-limit: 500;w=86400`,
+  reset 00:00 UTC; https://www.adsb.lol/docs/open-data/api/), and polling every 5 s needs ~17,000, so the feed
+  runs dry within the first hour each day and then answers 429. Higher tiers: a free requested key gives 1,000 a
+  day, feeding the network with a receiver gives 7,200 a day; airplanes.live asks projects to email them first.
+  Options put to the household: an RTL-SDR receiver on the mini (local, unlimited), or polling every ~2 min with
+  dead reckoning in between.
+- 2026-12-01: the household chose slower polling now and a requested adsb.lol key (1,000 a day) soon; a receiver is
+  deferred. Requests are spread over the rest of 7:00–23:00 by `x-ratelimit-remaining`, with every aircraft moved
+  along its track every 5 s in between. Replayed the 30-minute recording at one answer every 5 s, 60 s and 120 s:
+  180, 28 and 15 requests, 11 cards each time; at 120 s most cards came within 30 s of the 5 s ones, two about a
+  minute late (a 767 and an A330 at 9–11 km instead of 4 km).

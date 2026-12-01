@@ -879,6 +879,8 @@ class Config:
     # While a plane is in view of the window, show its portrait; needs the window file (position and rooftop line).
     DISPLAY_WINDOW_PLANES = _env_flag("DISPLAY_WINDOW_PLANES", default=True)
     WINDOW_PLANES_FILE = os.path.expanduser(os.getenv("WINDOW_PLANES_FILE") or "~/.config/reachy-home/window.json")
+    # adsb.lol allows 500 requests a day without a key; a requested key gives 1,000, feeding the network 7,200.
+    ADSB_LOL_API_KEY = (os.getenv("ADSB_LOL_API_KEY") or "").strip() or None
     DISPLAY_IMAGE_MODEL = (os.getenv("DISPLAY_IMAGE_MODEL") or "").strip() or "gpt-image-2.5-flare"
     # Web pictures: Brave Image Search finds them, Jev (TypeSafe) checks each one. Both keys are needed.
     BRAVE_API_KEY = (os.getenv("BRAVE_API_KEY") or "").strip() or None
@@ -1134,6 +1136,7 @@ def refresh_runtime_config_from_env() -> None:
     config.WINDOW_PLANES_FILE = os.path.expanduser(
         os.getenv("WINDOW_PLANES_FILE") or "~/.config/reachy-home/window.json"
     )
+    config.ADSB_LOL_API_KEY = (os.getenv("ADSB_LOL_API_KEY") or "").strip() or None
     config.DISPLAY_IMAGE_MODEL = (os.getenv("DISPLAY_IMAGE_MODEL") or "").strip() or "gpt-image-2.5-flare"
     config.BRAVE_API_KEY = (os.getenv("BRAVE_API_KEY") or "").strip() or None
     config.TYPESAFE_API_KEY = (os.getenv("TYPESAFE_API_KEY") or "").strip() or None

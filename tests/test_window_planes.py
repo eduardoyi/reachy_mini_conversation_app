@@ -23,6 +23,7 @@ from reachy_mini_conversation_app.window_planes import (
     Route,
     Window,
     Aircraft,
+    FeedAnswer,
     WindowPlanes,
     card_text,
     load_window,
@@ -244,10 +245,31 @@ async def test_the_feed_is_asked_at_the_window_rounded_to_a_kilometre() -> None:
         asked.append(str(request.url))
         return httpx.Response(200, json={"ac": [_entry()]})
 
-    found = await adsb_fetcher(WINDOW, httpx.MockTransport(serve))()
+    found = await adsb_fetcher(WINDOW, transport=httpx.MockTransport(serve))()
 
     assert asked == ["https://api.adsb.lol/v2/point/38.78/-9.10/20"]
-    assert [plane.hex for plane in found] == ["4951d2"]
+    assert [plane.hex for plane in found.aircraft] == ["4951d2"]
+    assert (found.remaining, found.reset_s) == (None, None)
+
+
+@pytest.mark.asyncio
+async def test_the_feed_reads_the_allowance_and_sends_the_key() -> None:
+    """The key goes in x-api-key; what is left of the day's allowance and when it resets come back."""
+    keys: list[str | None] = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        keys.append(request.headers.get("x-api-key"))
+        headers = {
+            "x-ratelimit-remaining": "334",
+            "x-ratelimit-reset": "41958",
+            "x-ratelimit-limit": "500, 500;w=86400",
+        }
+        return httpx.Response(200, json={"ac": []}, headers=headers)
+
+    found = await adsb_fetcher(WINDOW, "secret", httpx.MockTransport(serve))()
+
+    assert keys == ["secret"]
+    assert (found.remaining, found.reset_s) == (334, 41958.0)
 
 
 @pytest.mark.asyncio
@@ -307,6 +329,8 @@ class _Sky:
         self.entries: list[dict[str, Any]] = []
         self.feed_error: Exception | None = None
         self.feed_calls = 0
+        self.remaining: int | None = None  # None: the feed gives no allowance, so it is asked every look
+        self.reset_s: float | None = None
         self.route_calls: list[str] = []
         self.type_calls: list[str] = []
         self.types: dict[str, str] = {}
@@ -333,11 +357,11 @@ class _Sky:
             clock=self.clock,
         )
 
-    async def fetch(self) -> list[Aircraft]:
+    async def fetch(self) -> FeedAnswer:
         self.feed_calls += 1
         if self.feed_error is not None:
             raise self.feed_error
-        return parse_aircraft({"ac": self.entries}, WINDOW.geoid_height_m)
+        return FeedAnswer(parse_aircraft({"ac": self.entries}, WINDOW.geoid_height_m), self.remaining, self.reset_s)
 
     async def route(self, callsign: str) -> Route | None:
         self.route_calls.append(callsign)
@@ -509,8 +533,12 @@ async def test_a_failed_feed_leaves_the_screen_and_waits(tmp_path: Path) -> None
     sky = _Sky(tmp_path)
     sky.feed_error = httpx.ConnectError("down")
 
-    assert await sky.check() == FAILED_POLL_S
+    assert await sky.check(FAILED_POLL_S - 1) == POLL_S
     assert sky.screen()[0] == "home"
+    await sky.check()
+    assert sky.feed_calls == 1
+    await sky.check()
+    assert sky.feed_calls == 2
 
 
 @pytest.mark.asyncio
@@ -557,6 +585,61 @@ async def test_a_listed_type_is_never_looked_up(tmp_path: Path) -> None:
     sky.entries = [_entry()]
     await sky.check()
     assert sky.type_calls == []
+
+
+@pytest.mark.asyncio
+async def test_requests_are_spread_over_the_rest_of_the_watch(tmp_path: Path) -> None:
+    """With 490 requests left at 7:00, the feed is asked about every two minutes until 23:00."""
+    sky = _Sky(tmp_path)
+    sky.today = datetime(2026, 12, 1, 7, 0)
+    sky.remaining, sky.reset_s = 490 + 10, 17 * 3600
+    for _ in range(int(120 / POLL_S)):
+        await sky.check()
+    assert sky.feed_calls == 1
+    await sky.check()
+    assert sky.feed_calls == 2
+
+
+@pytest.mark.asyncio
+async def test_planes_move_between_answers(tmp_path: Path) -> None:
+    """Between two answers the plane is projected along its track, so its card goes up when it comes into view."""
+    sky = _Sky(tmp_path)
+    sky.today = datetime(2026, 12, 1, 7, 0)
+    sky.remaining, sky.reset_s = 110, 17 * 3600  # one request every ~10 minutes
+    # 15 km out at 270°, outside the view, flying north-east at 250 kt: in view a minute or so later.
+    sky.entries = [_entry(bearing=270, distance_m=15_000, altitude_ft=6000, track=30, speed_kt=250)]
+    await sky.check()
+    assert sky.screen()[0] == "home"
+
+    for _ in range(int(120 / POLL_S)):
+        await sky.check()
+
+    assert sky.feed_calls == 1 and sky.screen()[0] == "plane"
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_asked_at_night(tmp_path: Path) -> None:
+    """From 23:00 to 7:00 the feed is not asked and a plane card goes back to the resting card."""
+    sky = _Sky(tmp_path)
+    sky.entries = [_entry()]
+    await sky.check()
+    sky.today = datetime(2026, 12, 1, 23, 0)
+
+    assert await sky.check() == 60.0
+    assert sky.feed_calls == 1 and sky.screen()[0] == "home"
+
+
+@pytest.mark.asyncio
+async def test_over_quota_waits_as_long_as_the_feed_asks(tmp_path: Path) -> None:
+    """A 429 with Retry-After is not asked again before then."""
+    sky = _Sky(tmp_path)
+    response = httpx.Response(429, headers={"retry-after": "600"}, request=httpx.Request("GET", "https://x"))
+    sky.feed_error = httpx.HTTPStatusError("over quota", request=response.request, response=response)
+    await sky.check(599)
+    await sky.check()
+    assert sky.feed_calls == 1
+    await sky.check()
+    assert sky.feed_calls == 2
 
 
 @pytest.mark.asyncio

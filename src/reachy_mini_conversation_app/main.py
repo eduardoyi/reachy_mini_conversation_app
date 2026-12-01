@@ -489,7 +489,9 @@ def _build_window_planes(display: Any) -> Any:
             "Planes out the window off: the window file is unreadable (%s)", type(error).__name__
         )
         return None
-    return WindowPlanes(display, window, adsb_fetcher(window), route_fetcher(), aircraft_type_fetcher())
+    return WindowPlanes(
+        display, window, adsb_fetcher(window, config.ADSB_LOL_API_KEY), route_fetcher(), aircraft_type_fetcher()
+    )
 
 
 def _build_now_playing(display: Any) -> Any:
