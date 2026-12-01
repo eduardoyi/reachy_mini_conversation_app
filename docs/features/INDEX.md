@@ -13,6 +13,7 @@ the implementation.
 | Household memory | [household-memory.md](household-memory.md) | M1–M2 user accepted; M3 daily tidy-up default off; synthetic Luna review passed; live follow-up pending |
 | Gemini Live provider | [gemini-live-provider.md](gemini-live-provider.md) | in-progress |
 | Hybrid runtime | [hybrid-runtime.md](hybrid-runtime.md) | in-progress |
+| Event-loop watchdog | [loop-watchdog.md](loop-watchdog.md) | in-progress: logs the stack of whatever blocks the asyncio loop for 30 s |
 | Games | [games.md](games.md) | in-progress: game host and color hunt built and tested; not yet played on the robot |
 | Big Brain (team quiz show) | [big-brain.md](big-brain.md) | in-progress: played twice on 2026-11-01 and fixed after each; Hogwarts (Harry Potter), Middle-earth (Lord of the Rings), Galactic (Star Wars) and Disney editions |
 | Scribble Rush (drawing race) | [scribble-rush.md](scribble-rush.md) | in-progress: built and tested with fakes on 2026-11-01; not yet played, vision guesses not yet measured on real drawings |

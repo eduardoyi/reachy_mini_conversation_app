@@ -130,3 +130,8 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
   with a transparent background (unasked); converting to grey dropped the alpha, leaving black with a glow, which
   the cut-out (white touching the edges) could not remove. Drawings are now laid on white first (regression test);
   the 4 bad ones were deleted from the mini to be redrawn.
+- 2026-12-01 13:22–13:33: Reachy froze for 10 minutes after a woken story request: one task on the asyncio loop
+  spun through already-finished futures without yielding (seen in a `sample`; the Python stack was not available).
+  No earlier freeze in the logs since 2026-11-22; the plane watcher always sleeps 5–60 s between looks, but the
+  cause is not known and the planes cannot be ruled out. Restarted; the same story started normally afterwards. An
+  event-loop watchdog ([loop-watchdog.md](../features/loop-watchdog.md)) now logs the blocking stack after 30 s.

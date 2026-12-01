@@ -27,6 +27,7 @@ from reachy_mini_conversation_app.privacy import PRIVACY, quiet_now, listening_a
 from reachy_mini_conversation_app.wake_clips import WakeClipRecorder, wake_clips_directory
 from reachy_mini_conversation_app.control_api import ControlApi, load_or_create_token, start_control_server
 from reachy_mini_conversation_app.eink_display import render_text
+from reachy_mini_conversation_app.loop_watchdog import watch_event_loop
 from reachy_mini_conversation_app.acoustic_wake_word import OpenWakeWordDetector
 from reachy_mini_conversation_app.conversation_record import ConversationRecorder, conversation_record_directory
 from reachy_mini_conversation_app.wake_learning.store import (
@@ -1292,6 +1293,7 @@ def run(
         background_tasks=[
             task
             for task in (
+                watch_event_loop,
                 deps.now_playing.run if deps.now_playing is not None else None,
                 morning_page.run if morning_page is not None else None,
                 window_planes.run if window_planes is not None else None,
