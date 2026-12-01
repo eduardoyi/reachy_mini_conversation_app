@@ -531,6 +531,10 @@ class HybridRuntime:
     _LISTENING_GAP_S = 1.0
     # A rejected wake pauses the wake model for its name check; within this it carries on where it was.
     _ACOUSTIC_RESUME_S = 1.5
+    # A fire this soon after a rejected one needs the accurate model to hear the name. Such re-fires passed with
+    # no name in 46 of 61 checks (117 of 276 for other fires, 2026-11-17 to 11-30): the wake window stops filling
+    # while a check runs, so the fast model often got under 1.5 s of audio and turned a word into the name.
+    _REFIRE_S = 2.5
     _NAME_TAKE_POLL_S = 0.1
     _NAME_TAKE_MAX_S = 4.0
     # "He woke for nothing" from the phone can come a while later; sent to sleep within the minute after a wake,
@@ -664,6 +668,7 @@ class HybridRuntime:
         self._wake_lead_audio: tuple[int, NDArray[np.int16]] | None = None  # the wider window, for the second look
         self._second_look_failed: int | None = None  # the generation whose second look did not hear the name
         self._wake_score: float | None = None  # the wake model's score for that audio
+        self._rejected_at: float | None = None  # when the latest acoustic wake was rejected (clock)
         self._wake_event: str | None = None  # that fire's id in the wake clip record
         self._name_event: str | None = None  # a room-transcript wake's id in the record
         # The accurate model's check of that wake's audio: True/False, None when it could not check.
@@ -1575,15 +1580,28 @@ class HybridRuntime:
             # request shows it was for him. On 2026-10-29 a TV programme opened two conversations this way.
             trusted_unnamed = False
             if wake_audio is not None:
+                since_rejected = self._clock() - self._rejected_at if self._rejected_at is not None else None
+                refire = since_rejected is not None and since_rejected <= self._REFIRE_S
+                heard_by: list[str] = []
                 heard, second_look = await self._check_wake_name(
                     wake_audio,
                     wake_lead if clip_request else None,
                     asleep=asleep,
                     generation=generation,
+                    accurate_only=refire,
+                    heard_by=heard_by,
                 )
                 trusted_unnamed = not heard and self._trusted_voice_wake(wake_audio, wake_score, asleep=asleep)
-                self._note_wake(wake_event, heard=heard, trusted=trusted_unnamed)
+                # How much audio the check had, which model heard the name and how soon after a rejected fire:
+                # enough to measure window rules on real wakes, which replayed clips do not reproduce.
+                checked: dict[str, object] = {"window_s": round(wake_audio[1].size / wake_audio[0], 2)}
+                if heard_by:
+                    checked["heard_by"] = heard_by[0]
+                if since_rejected is not None and since_rejected <= 10.0:
+                    checked["after_rejected_s"] = round(since_rejected, 2)
+                self._note_wake(wake_event, heard=heard, trusted=trusted_unnamed, **checked)
                 if not heard and not trusted_unnamed:
+                    self._rejected_at = self._clock()
                     self._note_wake(wake_event, outcome="rejected")
                     return await self._drop_unconfirmed_wake(generation, asleep=asleep)
                 with self._lifecycle_lock:
@@ -1766,6 +1784,7 @@ class HybridRuntime:
                     confirmed = True
                 if not confirmed:
                     logger.info("Second look did not hear the name again; dropping the wake")
+                    self._rejected_at = self._clock()
                     self._note_wake(wake_event, second_look=False, outcome="rejected")
                     return await self._drop_unconfirmed_wake(generation, asleep=asleep)
             if reason == "awaited_answer":
@@ -1817,6 +1836,7 @@ class HybridRuntime:
             if trusted_unnamed:
                 if not name_in_request:
                     logger.info("Sure wake without the name, and neither a name nor a command followed; dropped")
+                    self._rejected_at = self._clock()
                     self._note_wake(wake_event, outcome="rejected")
                     return await self._drop_unconfirmed_wake(generation, asleep=False)
                 self._note_wake(wake_event, outcome="woke")
@@ -2172,6 +2192,8 @@ class HybridRuntime:
         *,
         asleep: bool,
         generation: int,
+        accurate_only: bool = False,
+        heard_by: list[str] | None = None,
     ) -> tuple[bool, asyncio.Task[bool] | None]:
         """Return whether the name is heard in the wake audio, and the second look to await before acting on it.
 
@@ -2180,9 +2202,14 @@ class HybridRuntime:
         the antennas down 1-2 s for half the calls. Only a name the wake audio held gets a second look (with
         ``lead``; none without): the longer audio already is its first window. The same wakes pass as before.
         """
-        short = asyncio.create_task(self._name_in_wake_audio(wake_audio, asleep=asleep), name="hybrid-name-check")
+        short = asyncio.create_task(
+            self._name_in_wake_audio(wake_audio, asleep=asleep, accurate_only=accurate_only, heard_by=heard_by),
+            name="hybrid-name-check",
+        )
         longer = asyncio.create_task(
-            self._name_with_rest_of_it(wake_audio, asleep=asleep, generation=generation),
+            self._name_with_rest_of_it(
+                wake_audio, asleep=asleep, generation=generation, accurate_only=accurate_only, heard_by=heard_by
+            ),
             name="hybrid-name-check-longer",
         )
         handed_on: set[asyncio.Task[bool]] = set()
@@ -2223,29 +2250,55 @@ class HybridRuntime:
         return asyncio.create_task(look(), name=f"hybrid-second-look-{generation}")
 
     async def _name_with_rest_of_it(
-        self, wake_audio: tuple[int, NDArray[np.int16]], *, asleep: bool, generation: int
+        self,
+        wake_audio: tuple[int, NDArray[np.int16]],
+        *,
+        asleep: bool,
+        generation: int,
+        accurate_only: bool = False,
+        heard_by: list[str] | None = None,
     ) -> bool:
         """Whether the name is heard in the wake audio and the moments after the fire; False with nobody speaking."""
         longer = await self._wake_audio_with_rest_of_name(wake_audio, generation)
         if longer is None:
             return False
-        return await self._name_in_wake_audio(longer, asleep=asleep)
+        return await self._name_in_wake_audio(longer, asleep=asleep, accurate_only=accurate_only, heard_by=heard_by)
 
-    async def _name_in_wake_audio(self, audio: tuple[int, NDArray[np.int16]], *, asleep: bool) -> bool:
+    async def _name_in_wake_audio(
+        self,
+        audio: tuple[int, NDArray[np.int16]],
+        *,
+        asleep: bool,
+        accurate_only: bool = False,
+        heard_by: list[str] | None = None,
+    ) -> bool:
         """Return whether Whisper hears the name in the audio the wake model fired on.
 
         Both models are asked (``_hear_name``). Awake, the name anywhere counts; asleep, it must lead a sentence. If
         no check could run at all (Whisper down), an awake Reachy wakes as he did before the check and an asleep one
         stays asleep.
         """
-        heard = await self._hear_name(audio, asleep=asleep, check="name check")
+        heard = await self._hear_name(
+            audio, asleep=asleep, check="name check", accurate_only=accurate_only, heard_by=heard_by
+        )
         if heard is None:
             logger.info("Wake name check could not run; %s", "staying asleep" if asleep else "waking anyway")
             return not asleep
         return heard
 
-    async def _hear_name(self, audio: tuple[int, NDArray[np.int16]], *, asleep: bool, check: str) -> bool | None:
+    async def _hear_name(
+        self,
+        audio: tuple[int, NDArray[np.int16]],
+        *,
+        asleep: bool,
+        check: str,
+        accurate_only: bool = False,
+        heard_by: list[str] | None = None,
+    ) -> bool | None:
         """Ask the fast and the accurate model for the name in ``audio``; None when neither could run.
+
+        With ``accurate_only`` (and an accurate model) the fast one is not asked. The model that heard it is added
+        to ``heard_by``.
 
         The accurate one starts ``_NAME_CHECK_STAGGER_S`` after the fast one (or as soon as it misses) rather than
         after it: one at a time, its request waited behind the room clip the speech server took up in between
@@ -2256,13 +2309,16 @@ class HybridRuntime:
             for label, transcriber in (("fast", self._name_check_transcriber), ("accurate", self._request_transcriber))
             if transcriber is not None
         ]
+        if accurate_only and self._request_transcriber is not None:
+            transcribers = [("accurate", self._request_transcriber)]
+        labels: dict[asyncio.Task[bool | None], str] = {}
         pending: set[asyncio.Task[bool | None]] = set()
         failed = 0
         try:
             for index, (label, transcriber) in enumerate(transcribers):
-                pending.add(
-                    asyncio.create_task(self._name_heard_by(label, transcriber, audio, asleep=asleep, check=check))
-                )
+                task = asyncio.create_task(self._name_heard_by(label, transcriber, audio, asleep=asleep, check=check))
+                labels[task] = label
+                pending.add(task)
                 more = index < len(transcribers) - 1
                 while pending:
                     done, pending = await asyncio.wait(
@@ -2270,9 +2326,11 @@ class HybridRuntime:
                         timeout=self._NAME_CHECK_STAGGER_S if more else None,
                         return_when=asyncio.FIRST_COMPLETED,
                     )
-                    for task in done:
-                        heard = task.result()
+                    for finished in done:
+                        heard = finished.result()
                         if heard:
+                            if heard_by is not None:
+                                heard_by.append(labels[finished])
                             return True
                         failed += heard is None
                     if more:

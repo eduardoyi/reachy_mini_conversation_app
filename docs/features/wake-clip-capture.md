@@ -1,7 +1,7 @@
 # Feature: Wake clip capture
 
 - Status: `in-progress` (running on the Mac mini since 2026-10-27; event records added 2026-10-31)
-- Last updated: 2026-10-31
+- Last updated: 2026-12-01
 - Plan: [wake-clip-capture.md](../plans/wake-clip-capture.md); learning from the clips: [wake-learning.md](wake-learning.md)
 
 ## Overview
@@ -35,7 +35,7 @@ the day's `events.jsonl` and saves a clip:
   - for a fire, also whether he was asleep and whether the TV was on.
 
   What came of an event is added later under the same `id`:
-  - the name check (`heard`, `trusted`), the outcome (`rejected`, `woke`, `ignored` with why);
+  - the name check (`heard`, `trusted`; since 2026-12-01 `window_s`, `heard_by` and `after_rejected_s`), the outcome (`rejected`, `woke`, `ignored` with why);
   - the request's length (`request_chars`, 0 when nothing was said), and who marked a missed call;
   - `said: "not_called"` with `by` (`voice`, `conversation` or `app`) when someone said the wake wasn't for him,
     and `slept_after_s` when he was sent to sleep within a minute of it.

@@ -1,7 +1,7 @@
 # Feature: hybrid ambient runtime
 
 - Status: `in-progress`
-- Last updated: 2026-11-03 (game answers through Scribe v2)
+- Last updated: 2026-12-01 (re-fires need the accurate model)
 - Plan: [Reachy hybrid household companion](../plans/reachy-hybrid-household-companion.md)
 
 ## Overview
@@ -998,6 +998,19 @@ Tests (`tests/test_hybrid_runtime.py`):
 `test_a_name_cut_off_by_the_fire_is_checked_again_with_what_followed`,
 `test_the_accurate_model_does_not_wait_for_a_slow_fast_one`,
 `test_a_name_heard_with_the_rest_of_it_does_not_wait_for_the_first_check`.
+
+**Re-fires need the accurate model (2026-12-01).** A fire within `_REFIRE_S` (2.5 s) of a rejected acoustic
+wake (`_rejected_at`, set where the name check, the second look or the trusted path drops one; never a
+room-transcript wake) skips the fast model: only the accurate one can pass it (`accurate_only` through
+`_check_wake_name` to `_hear_name`). On 2026-11-17 to 11-30 such re-fires passed with no name 46 times in 61,
+against 117 in 276 for other fires. While a check runs the runtime is out of ambient mode, so the wake window
+stops filling and the next check often had under 1.5 s. Estimated effect: false wakes from about 2.6 to 1.8 a
+day, with at most about one named wake a day checked by the slower model. Each acoustic wake's record now holds
+`window_s` (audio the check had), `heard_by` (`fast` or `accurate`, when heard) and `after_rejected_s` (within
+10 s of a rejected fire), so window rules can be measured on real wakes; replaying saved clips did not
+reproduce the live verdicts. Tests: `test_a_fire_right_after_a_rejected_one_needs_the_accurate_model`,
+`test_a_fire_long_after_a_rejected_one_is_checked_as_any_other`, `test_a_confirmed_wake_records_its_name_check`,
+`test_a_rejected_wake_keeps_listening_without_a_reset_and_its_record_says_why`.
 
 **Second look (2026-11-06).** The check can turn a word or two in its 2.5 s into the name: on 2026-11-05 four
 of the ten false wakes came through it (adult talk, children playing, near silence). When the first check heard

@@ -4650,6 +4650,32 @@ async def test_the_accurate_model_gets_a_second_try_when_the_fast_one_misses_the
         await runtime.close()
 
 
+@pytest.mark.parametrize(("accurate", "wakes"), [("so", False), ("Richie.", True)])
+@pytest.mark.asyncio
+async def test_a_fire_right_after_a_rejected_one_needs_the_accurate_model(accurate: str, wakes: bool) -> None:
+    """Re-fires passed nameless 46 times in 61 (2026-11-17 to 11-30): the fast model's "Richie" is not enough."""
+    runtime, _handler, acknowledged, _listening, asked = _runtime_with_wake_audio("Richie.", accurate)
+    runtime._rejected_at = runtime._clock() - 1.0
+    try:
+        assert await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0) is wakes
+        assert asked == ["accurate"]
+        assert acknowledged == (["acoustic_wake"] if wakes else [])
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_a_fire_long_after_a_rejected_one_is_checked_as_any_other() -> None:
+    """Past the re-fire window the fast model's verdict counts again."""
+    runtime, _handler, acknowledged, _listening, asked = _runtime_with_wake_audio("Richie.", "unused")
+    runtime._rejected_at = runtime._clock() - 30.0
+    try:
+        assert await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0)
+        assert asked == ["fast"] and acknowledged == ["acoustic_wake"]
+    finally:
+        await runtime.close()
+
+
 @pytest.mark.asyncio
 async def test_a_wake_with_no_name_in_its_audio_goes_back_to_listening_without_reacting() -> None:
     """Breakfast clinks scored 0.98 but neither model hears a name: no cue, no conversation, still listening."""
@@ -5999,6 +6025,8 @@ async def test_a_rejected_wake_keeps_listening_without_a_reset_and_its_record_sa
         await settled()
 
         assert model.resets == resets
+        second = [event for event in _wake_events(tmp_path) if event["kind"] == "wake"][1]
+        assert 0 <= second["after_rejected_s"] <= 10 and "heard_by" not in second
         first = _wake_events(tmp_path)[0]
         assert (first["heard"], first["trusted"], first["outcome"]) == (False, False, "rejected")
         assert first["score"] == 1.0 and first["head"] == "reachy" and first["asleep"] is False
@@ -6035,6 +6063,7 @@ async def test_a_confirmed_wake_records_its_name_check(tmp_path: Path) -> None:
 
         [wake] = [event for event in _wake_events(tmp_path) if event["kind"] == "wake"]
         assert (wake["heard"], wake["trusted"]) == (True, False)
+        assert wake["heard_by"] == "fast" and wake["window_s"] > 0 and "after_rejected_s" not in wake
     finally:
         await runtime.close()
 
