@@ -792,6 +792,19 @@ async def test_planes_are_drawn_wide_once_and_kept_apart(tmp_path: Path) -> None
     assert not (tmp_path / DRAWINGS_DIR).exists()
 
 
+@pytest.mark.asyncio
+async def test_a_transparent_drawing_is_laid_on_white(tmp_path: Path) -> None:
+    """A drawing that comes back with a transparent background gets a white one, not black."""
+    image = Image.new("RGBA", (1536, 1024), (0, 0, 0, 0))
+    ImageDraw.Draw(image).rectangle((300, 450, 1200, 560), fill=(200, 30, 40, 255))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+
+    plane = await _openai_display(tmp_path, _FakeImages(buffer.getvalue())).drawing("Embraer E195", PLANES_DIR)
+
+    assert plane.getpixel((5, 5)) == 255 and plane.getpixel((plane.width // 2, plane.height // 2)) < 128
+
+
 def _side_view() -> Image.Image:
     """Return a red-tailed white plane with a faint outline on white, like the image model's drawings."""
     image = Image.new("RGB", (720, 480), (255, 255, 255))

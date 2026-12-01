@@ -1436,7 +1436,10 @@ class EInkDisplay:
         if data is None:
             raise DrawingError("no picture came back (it may have been blocked)")
         with Image.open(io.BytesIO(data)) as made:
-            picture = made.convert("L")
+            # gpt-image sometimes answers with a transparent background even when asked for white; dropping the
+            # alpha left black with a glow around a plane (2026-12-01), so it is laid on white instead.
+            rgba = made.convert("RGBA")
+            picture = Image.alpha_composite(Image.new("RGBA", rgba.size, (255, 255, 255, 255)), rgba).convert("L")
         picture.thumbnail((WIDTH, HEIGHT))
         return picture.filter(ImageFilter.MedianFilter(3))  # JPEG noise would speckle flat fills
 

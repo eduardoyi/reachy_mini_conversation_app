@@ -126,3 +126,7 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
   along its track every 5 s in between. Replayed the 30-minute recording at one answer every 5 s, 60 s and 120 s:
   180, 28 and 15 requests, 11 cards each time; at 120 s most cards came within 30 s of the 5 s ones, two about a
   minute late (a 767 and an A330 at 9–11 km instead of 4 km).
+- 2026-12-01 13:19: a TAP E195 card showed its whole drawing as a grey box. 4 of the first 15 drawings had come back
+  with a transparent background (unasked); converting to grey dropped the alpha, leaving black with a glow, which
+  the cut-out (white touching the edges) could not remove. Drawings are now laid on white first (regression test);
+  the 4 bad ones were deleted from the mini to be redrawn.
