@@ -1,6 +1,6 @@
 # Plan: Planes out the window on the e-ink screen
 
-- Status: `in-progress`
+- Status: `in-progress` (deployed 2026-12-01; rooftop check pending)
 - Created: 2026-12-01
 - Feature doc: [eink-display.md](../features/eink-display.md#planes-out-the-window)
 
@@ -109,3 +109,9 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
   cards showed the position before the plane was in view ("a 34 km"). With height and distance taken once in view
   and "much closer takes over": 19 cards, going back and forth between pairs of planes. With one card per pass:
   11 cards for 11 planes, the low departures shown at ~4 km, planes on screen 69% of the time.
+- 2026-12-01 12:00: deployed to the Mac mini (8211ec2) with the household's window file; the watcher started and the
+  first card (Air France A350-900, Paris → Rio) went up within a second, its drawing 15 s later.
+- 2026-12-01: coverage. Of 53 aircraft in the 30-minute recording, every airliner was named; the two unnamed
+  airborne ones were NetJets business jets (Phenom 300, Challenger 650), unknown to adsbdb too. Added 89 types (136 in all)
+  to `TYPE_NAMES` (business jets, turboprops, light aircraft, helicopters, military) and adsbdb's aircraft record
+  for any other code; city particles put in lower case ("Río de Janeiro").

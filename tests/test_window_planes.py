@@ -33,6 +33,8 @@ from reachy_mini_conversation_app.window_planes import (
     route_fetcher,
     parse_aircraft,
     seconds_until_seen,
+    parse_aircraft_type,
+    aircraft_type_fetcher,
 )
 
 
@@ -200,12 +202,37 @@ def test_the_card_words_are_spanish_with_metres() -> None:
 
 
 def test_the_drawing_names_the_type_and_livery() -> None:
-    """A known type is drawn in its airline's livery, or plain white without one; an unknown type is not drawn."""
+    """A type is drawn in its airline's livery, or plain white without one."""
     tap = card_text(_aircraft(), Route("TAP Portugal", "Lisboa", "Funchal"), WINDOW)
-    assert plane_subject(tap, "A21N") == "Airbus A321neo in TAP Air Portugal livery"
-    private = card_text(_aircraft(callsign="CSDXY", type_code="PC12"), None, WINDOW)
-    assert plane_subject(private, "PC12") == "Pilatus PC-12 in a plain white livery with no airline markings"
-    assert plane_subject(card_text(_aircraft(type_code="ZZZZ"), None, WINDOW), "ZZZZ") is None
+    assert plane_subject(tap) == "Airbus A321neo in TAP Air Portugal livery"
+    private = card_text(_aircraft(callsign="CSPJE", type_code="E55P"), None, WINDOW)
+    assert plane_subject(private) == "Embraer Phenom 300 in a plain white livery with no airline markings"
+
+
+def test_an_aircraft_record_names_its_maker_and_model() -> None:
+    """Adsbdb's aircraft record gives the maker and model, without repeating the maker or shouting."""
+
+    def record(model: str, maker: str) -> dict[str, Any]:
+        return {"response": {"aircraft": {"type": model, "manufacturer": maker, "icao_type": "X"}}}
+
+    assert parse_aircraft_type(record("A320 214SL", "Airbus")) == "Airbus A320 214SL"
+    assert parse_aircraft_type(record("PHENOM 300", "EMBRAER")) == "Embraer Phenom 300"
+    assert parse_aircraft_type(record("Learjet 45", "Learjet")) == "Learjet 45"
+    assert parse_aircraft_type({"response": "unknown aircraft"}) is None
+
+
+def test_city_particles_are_lower_case() -> None:
+    """Adsbdb's "Rio De Janeiro" is "Río de Janeiro"; any "De", "Da" or "La" inside a name is lower case."""
+    body = {
+        "response": {
+            "flightroute": {
+                "airline": {"name": "Azul"},
+                "origin": {"municipality": "Rio De Janeiro"},
+                "destination": {"municipality": "Santa Cruz De La Sierra"},
+            }
+        }
+    }
+    assert parse_route(body) == Route("Azul", "Río de Janeiro", "Santa Cruz de la Sierra")
 
 
 @pytest.mark.asyncio
@@ -221,6 +248,19 @@ async def test_the_feed_is_asked_at_the_window_rounded_to_a_kilometre() -> None:
 
     assert asked == ["https://api.adsb.lol/v2/point/38.78/-9.10/20"]
     assert [plane.hex for plane in found] == ["4951d2"]
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_aircraft_has_no_type_name() -> None:
+    """Adsbdb answers 404, or "unknown aircraft", for aircraft it does not know."""
+    asked: list[str] = []
+
+    def serve(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        return httpx.Response(200, json={"response": "unknown aircraft"})
+
+    assert await aircraft_type_fetcher(httpx.MockTransport(serve))("494145") is None
+    assert asked == ["https://api.adsbdb.com/v0/aircraft/494145"]
 
 
 @pytest.mark.asyncio
@@ -268,6 +308,8 @@ class _Sky:
         self.feed_error: Exception | None = None
         self.feed_calls = 0
         self.route_calls: list[str] = []
+        self.type_calls: list[str] = []
+        self.types: dict[str, str] = {}
         self.privacy = False
         self.today = datetime(2026, 12, 1, 11, 11)
         self.images = _FakeImages()
@@ -285,6 +327,7 @@ class _Sky:
             WINDOW,
             self.fetch,
             self.route,
+            self.aircraft_type,
             privacy_on=lambda: self.privacy,
             now=lambda: self.today,
             clock=self.clock,
@@ -299,6 +342,10 @@ class _Sky:
     async def route(self, callsign: str) -> Route | None:
         self.route_calls.append(callsign)
         return Route("TAP Portugal", "Lisboa", "Washington") if callsign.startswith("TAP") else None
+
+    async def aircraft_type(self, hex_code: str) -> str | None:
+        self.type_calls.append(hex_code)
+        return self.types.get(hex_code)
 
     async def check(self, seconds: float = POLL_S) -> float:
         delay = await self.watcher.check()
@@ -483,6 +530,33 @@ async def test_a_new_type_and_livery_is_drawn_once_and_the_card_redrawn_with_it(
     assert with_drawing != without and sky.screen()[1] == with_drawing
     assert len(sky.images.prompts) == 1 and "Airbus A321neo in TAP Air Portugal livery" in sky.images.prompts[0]
     assert sky.display.kept_drawing("Airbus A321neo in TAP Air Portugal livery", PLANES_DIR) is not None
+
+
+@pytest.mark.asyncio
+async def test_a_type_not_on_the_list_is_named_from_its_record_and_drawn(tmp_path: Path) -> None:
+    """A code missing from TYPE_NAMES is looked up once by hex; with a name it is drawn, without one it is not."""
+    sky = _Sky(tmp_path)
+    sky.types = {"rare": "Antonov An-124"}
+    sky.entries = [_entry("rare", type_code="A124", callsign="")]
+    await sky.check()
+    while sky.watcher._drawing is not None and not sky.watcher._drawing.done():
+        await asyncio.sleep(0)
+    sky.entries = [_entry("unknown", type_code="ZZZZ", callsign="")]
+    await sky.check()
+    await sky.check()
+
+    assert sky.type_calls == ["rare", "unknown"]
+    assert len(sky.images.prompts) == 1 and "Antonov An-124 in a plain white livery" in sky.images.prompts[0]
+    assert sky.watcher._card["aircraft"] == "ZZZZ"
+
+
+@pytest.mark.asyncio
+async def test_a_listed_type_is_never_looked_up(tmp_path: Path) -> None:
+    """A type on the list needs no aircraft lookup."""
+    sky = _Sky(tmp_path)
+    sky.entries = [_entry()]
+    await sky.check()
+    assert sky.type_calls == []
 
 
 @pytest.mark.asyncio

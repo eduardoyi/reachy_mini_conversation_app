@@ -5,7 +5,8 @@ about 1 km, so the flat itself is never sent). Each aircraft is projected up to 
 and climb; it is in view when it is inside the window's view, above the rooftop line and within 30 km. The first
 plane coming into view gets its card, which stays while the plane is in view and a minute after, unless another
 plane is coming; a plane in view at under half the distance takes the screen over. Cards replace only the resting card or an earlier plane card. Each aircraft type and airline is
-drawn once by the image model, in the background the first time it is seen.
+drawn once by the image model, in the background the first time it is seen; a type code not in TYPE_NAMES is
+named from adsbdb's aircraft record.
 
 Logs name flights only at debug level.
 """
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 FEED_URL = "https://api.adsb.lol/v2/point/{latitude:.2f}/{longitude:.2f}/{radius}"
 FEED_RADIUS_NM = 20
 ROUTE_URL = "https://api.adsbdb.com/v0/callsign/{callsign}"
+AIRCRAFT_URL = "https://api.adsbdb.com/v0/aircraft/{hex}"
 USER_AGENT = "reachy-mini-conversation-app"
 FETCH_TIMEOUT_S = 8.0
 POLL_S = 5.0
@@ -98,6 +100,100 @@ TYPE_NAMES = {
     "C130": "Lockheed C-130 Hercules",
     "C30J": "Lockheed C-130J Hercules",
     "PC12": "Pilatus PC-12",
+    # Airliners and freighters seen less often
+    "A306": "Airbus A300-600",
+    "A310": "Airbus A310",
+    "A346": "Airbus A340-600",
+    "A3ST": "Airbus Beluga",
+    "A337": "Airbus BelugaXL",
+    "B733": "Boeing 737-300",
+    "B734": "Boeing 737-400",
+    "B753": "Boeing 757-300",
+    "B762": "Boeing 767-200",
+    "B773": "Boeing 777-300",
+    "B77L": "Boeing 777-200LR",
+    "MD11": "McDonnell Douglas MD-11",
+    "E170": "Embraer E170",
+    "E75L": "Embraer E175",
+    "E75S": "Embraer E175",
+    "CRJ2": "Bombardier CRJ200",
+    "CRJ7": "Bombardier CRJ700",
+    "CRJX": "Bombardier CRJ1000",
+    "AT72": "ATR 72",
+    "AT45": "ATR 42-500",
+    "AT46": "ATR 42-600",
+    "DH8C": "De Havilland Dash 8-300",
+    "SB20": "Saab 2000",
+    "SF34": "Saab 340",
+    "D328": "Dornier 328",
+    "B190": "Beechcraft 1900",
+    "C919": "COMAC C919",
+    # Business jets (NetJets Europe is based in Lisbon) and turboprops
+    "E50P": "Embraer Phenom 100",
+    "E55P": "Embraer Phenom 300",
+    "E545": "Embraer Praetor 500",
+    "E550": "Embraer Praetor 600",
+    "E35L": "Embraer Legacy 600",
+    "CL30": "Bombardier Challenger 300",
+    "CL35": "Bombardier Challenger 350",
+    "CL60": "Bombardier Challenger 650",
+    "GL5T": "Bombardier Global 5000",
+    "GLEX": "Bombardier Global 6000",
+    "GL7T": "Bombardier Global 7500",
+    "LJ45": "Learjet 45",
+    "LJ75": "Learjet 75",
+    "C510": "Cessna Citation Mustang",
+    "C525": "Cessna CitationJet",
+    "C25A": "Cessna Citation CJ2",
+    "C25B": "Cessna Citation CJ3",
+    "C25C": "Cessna Citation CJ4",
+    "C560": "Cessna Citation Encore",
+    "C56X": "Cessna Citation Excel",
+    "C680": "Cessna Citation Sovereign",
+    "C68A": "Cessna Citation Latitude",
+    "C700": "Cessna Citation Longitude",
+    "C750": "Cessna Citation X",
+    "F2TH": "Dassault Falcon 2000",
+    "F900": "Dassault Falcon 900",
+    "FA50": "Dassault Falcon 50",
+    "FA6X": "Dassault Falcon 6X",
+    "FA7X": "Dassault Falcon 7X",
+    "FA8X": "Dassault Falcon 8X",
+    "G280": "Gulfstream G280",
+    "GLF4": "Gulfstream IV",
+    "GLF5": "Gulfstream G550",
+    "GLF6": "Gulfstream G650",
+    "H25B": "Hawker 800",
+    "HDJT": "HondaJet",
+    "PC24": "Pilatus PC-24",
+    "SF50": "Cirrus Vision Jet",
+    "P180": "Piaggio P.180 Avanti",
+    "BE9L": "Beechcraft King Air 90",
+    "BE20": "Beechcraft King Air 200",
+    "B350": "Beechcraft King Air 350",
+    "TBM7": "Daher TBM 700",
+    "TBM9": "Daher TBM 900",
+    # Light aircraft and helicopters
+    "C152": "Cessna 152",
+    "C172": "Cessna 172",
+    "P28A": "Piper PA-28 Cherokee",
+    "SR22": "Cirrus SR22",
+    "DA40": "Diamond DA40",
+    "DA42": "Diamond DA42",
+    "AS50": "Airbus H125",
+    "EC30": "Airbus H130",
+    "EC35": "Airbus H135",
+    "EC45": "Airbus H145",
+    "A109": "Leonardo AW109",
+    "A139": "Leonardo AW139",
+    "EH10": "AgustaWestland AW101 Merlin",
+    "R44": "Robinson R44",
+    # Military aircraft over Portugal
+    "C295": "Airbus C295",
+    "C17": "Boeing C-17 Globemaster III",
+    "K35R": "Boeing KC-135 Stratotanker",
+    "P3": "Lockheed P-3 Orion",
+    "F16": "Lockheed Martin F-16",
 }
 # adsbdb's names where they are not what the airline calls itself.
 AIRLINE_NAMES = {"TAP": "TAP Air Portugal"}
@@ -142,6 +238,16 @@ CITY_NAMES = {
     "Philadelphia": "Filadelfia",
     "Montreal": "Montreal",
     "Moscow": "Moscú",
+    "Sao Paulo": "São Paulo",
+    "Rio de Janeiro": "Río de Janeiro",
+    "Marrakesh": "Marrakech",
+    "Algiers": "Argel",
+    "Tunis": "Túnez",
+    "Havana": "La Habana",
+    "Mexico City": "Ciudad de México",
+    "Bogota": "Bogotá",
+    "Panama City": "Ciudad de Panamá",
+    "Belem": "Belém",
 }
 
 
@@ -309,6 +415,10 @@ def parse_route(body: Any) -> Route | None:
 
     def city(end: Any) -> str:
         name = str(end.get("municipality") or "") if isinstance(end, dict) else ""
+        # adsbdb capitalises every word ("Belo Horizonte", but also "Santa Cruz De La Sierra").
+        name = " ".join(
+            word.lower() if word in ("De", "Da", "Do", "Del", "La", "Las", "Los") else word for word in name.split()
+        )
         return CITY_NAMES.get(name, name)
 
     airline = flight.get("airline")
@@ -319,11 +429,27 @@ def parse_route(body: Any) -> Route | None:
     )
 
 
+def parse_aircraft_type(body: Any) -> str | None:
+    """Return an aircraft's maker and model from an adsbdb aircraft answer ("Embraer Phenom 300"), or None."""
+    found = (body.get("response") or {}) if isinstance(body, dict) else {}
+    aircraft = found.get("aircraft") if isinstance(found, dict) else None
+    if not isinstance(aircraft, dict) or not str(aircraft.get("type") or "").strip():
+        return None
+    # "PHENOM 300" becomes "Phenom 300", but codes such as "A320 214SL" stay as they are.
+    model, maker = (
+        " ".join(
+            word.title() if word.isalpha() and word.isupper() and len(word) > 3 else word for word in text.split()
+        )
+        for text in (str(aircraft["type"]), str(aircraft.get("manufacturer") or ""))
+    )
+    return model if not maker or model.lower().startswith(maker.lower()) else f"{maker} {model}"
+
+
 def _thousands(value: int) -> str:
     return f"{value:,}".replace(",", ".")
 
 
-def card_text(aircraft: Aircraft, route: Route | None, window: Window) -> dict[str, str]:
+def card_text(aircraft: Aircraft, route: Route | None, window: Window, type_name: str | None = None) -> dict[str, str]:
     """Return the card's words for ``aircraft`` as it is now: airline, type, route, height and distance."""
     airline = AIRLINE_NAMES.get(aircraft.callsign[:3]) if aircraft.callsign[:3].isalpha() else None
     _, _, distance = look_angles(window, aircraft.latitude, aircraft.longitude, aircraft.altitude_m)
@@ -331,17 +457,15 @@ def card_text(aircraft: Aircraft, route: Route | None, window: Window) -> dict[s
     away = f"a {round(distance / 100) * 100} m" if distance < 1000 else f"a {round(distance / 1000)} km"
     return {
         "airline": airline or (route.airline if route is not None else ""),
-        "aircraft": TYPE_NAMES.get(aircraft.type_code, aircraft.type_code),
+        "aircraft": type_name or TYPE_NAMES.get(aircraft.type_code, aircraft.type_code),
         "origin": route.origin if route is not None else "",
         "destination": route.destination if route is not None else "",
         "facts": f"{_thousands(height)} m de altura  ·  {away}",
     }
 
 
-def plane_subject(text: dict[str, str], type_code: str) -> str | None:
-    """Return what to draw for a card (the type in its livery), or None for a type we cannot name."""
-    if type_code not in TYPE_NAMES:
-        return None
+def plane_subject(text: dict[str, str]) -> str:
+    """Return what to draw for a card: its type in its airline's livery, or plain white without an airline."""
     if text["airline"]:
         return f"{text['aircraft']} in {text['airline']} livery"
     return f"{text['aircraft']} in a plain white livery with no airline markings"
@@ -356,16 +480,18 @@ class WindowPlanes:
         window: Window,
         fetch_aircraft: Callable[[], Awaitable[list[Aircraft]]],
         fetch_route: Callable[[str], Awaitable[Route | None]],
+        fetch_type: Callable[[str], Awaitable[str | None]],
         *,
         privacy_on: Callable[[], bool] = lambda: PRIVACY.on,
         now: Callable[[], datetime] = datetime.now,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        """Watch ``window`` with ``fetch_aircraft``; ``fetch_route`` looks up a callsign's airline and cities."""
+        """Watch ``window`` with ``fetch_aircraft``; look up routes by callsign and unknown types by hex code."""
         self._display = display
         self._window = window
         self._fetch_aircraft = fetch_aircraft
         self._fetch_route = fetch_route
+        self._fetch_type = fetch_type
         self._privacy_on = privacy_on
         self._now = now
         self._clock = clock
@@ -378,6 +504,7 @@ class WindowPlanes:
         self._day: date | None = None
         self._seen_today: set[str] = set()
         self._routes: dict[str, Route | None] = {}
+        self._types: dict[str, str | None] = {}
         self._not_drawn: set[str] = set()
         self._drawing: asyncio.Task[None] | None = None
         self._failing = False
@@ -399,7 +526,8 @@ class WindowPlanes:
         """Look at the sky once, update the screen, and return the seconds until the next look."""
         today = self._now().date()
         if today != self._day:
-            self._day, self._seen_today, self._routes, self._not_drawn = today, set(), {}, set()
+            self._day, self._seen_today, self._routes, self._types = today, set(), {}, {}
+            self._not_drawn = set()
         owner = self._display.owner()
         if self._privacy_on():
             if owner == "plane":
@@ -466,9 +594,13 @@ class WindowPlanes:
 
     async def _show(self, eta: float, aircraft: Aircraft) -> None:
         route = await self._route(aircraft.callsign)
+        type_name = TYPE_NAMES.get(aircraft.type_code) or await self._type_name(aircraft.hex)
         latitude, longitude, altitude_m = projected(aircraft, eta)  # its height and distance once in view
         text = card_text(
-            replace(aircraft, latitude=latitude, longitude=longitude, altitude_m=altitude_m), route, self._window
+            replace(aircraft, latitude=latitude, longitude=longitude, altitude_m=altitude_m),
+            route,
+            self._window,
+            type_name,
         )
         self._seen_today.add(aircraft.hex)
         moment = self._now()
@@ -478,7 +610,7 @@ class WindowPlanes:
             "stamp": f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}  ·  {moment:%H:%M}",
             "footer": "  ·  ".join(part for part in footer if part),
         }
-        self._subject = plane_subject(text, aircraft.type_code)
+        self._subject = plane_subject(text) if type_name else None  # a bare type code is not drawn
         picture = None
         if self._subject is not None:
             picture = self._display.kept_drawing(self._subject, PLANES_DIR)
@@ -501,6 +633,15 @@ class WindowPlanes:
                 logger.info("Route lookup failed: %s", type(error).__name__)
                 return None
         return self._routes[callsign]
+
+    async def _type_name(self, hex_code: str) -> str | None:
+        if hex_code not in self._types:
+            try:
+                self._types[hex_code] = await self._fetch_type(hex_code)
+            except (httpx.HTTPError, ValueError) as error:
+                logger.info("Aircraft lookup failed: %s", type(error).__name__)
+                return None
+        return self._types[hex_code]
 
     def _draw(self, subject: str) -> None:
         """Start drawing ``subject`` in the background, one at a time, trying each subject once a day."""
@@ -547,5 +688,21 @@ def route_fetcher(transport: httpx.AsyncBaseTransport | None = None) -> Callable
                 return None
             response.raise_for_status()
             return parse_route(response.json())
+
+    return fetch
+
+
+def aircraft_type_fetcher(transport: httpx.AsyncBaseTransport | None = None) -> Callable[[str], Awaitable[str | None]]:
+    """Return a lookup of an aircraft's maker and model on adsbdb, by its hex code."""
+
+    async def fetch(hex_code: str) -> str | None:
+        async with httpx.AsyncClient(
+            timeout=FETCH_TIMEOUT_S, transport=transport, headers={"User-Agent": USER_AGENT}
+        ) as client:
+            response = await client.get(AIRCRAFT_URL.format(hex=hex_code))
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            return parse_aircraft_type(response.json())
 
     return fetch

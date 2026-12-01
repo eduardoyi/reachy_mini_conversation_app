@@ -225,16 +225,20 @@ and time, and a footer with the registration, the day's count ("Nº 23 de hoy") 
   (gpt-image-2.5-flare: ~343 output tokens, ~15 s; recorded as `display_plane`) the first time that combination
   is seen, in the background, one at a time, each subject tried once a day. It is kept in `display/planes/`,
   outside the admin app's gallery. Until it exists the card shows without a picture. Types not in `TYPE_NAMES`
-  are never drawn. A bad drawing can be deleted from `display/planes/` to be redrawn on the next sighting.
+  are named from adsbdb's aircraft record when it knows them, else never drawn. A bad drawing can be deleted from `display/planes/` to be redrawn on the next sighting.
 - **The card** (`render_window_plane`): the drawing is cut out of its white background (the white touching the
   edges, after closing gaps in faint outlines), its tones lifted so dark livery colours show on black, and
   dithered to four greys. Long airline names shrink; a missing route or drawing just leaves that part out.
 - **Words:** Spanish city names (`CITY_NAMES` maps adsbdb's English ones that differ), airline names from adsbdb
   with `AIRLINE_NAMES` overrides by callsign prefix ("TAP Air Portugal"), type names from `TYPE_NAMES` (else the
-  ICAO code), metres with "." for thousands.
+  ICAO code), metres with "." for thousands. `TYPE_NAMES` covers 136 types: airliners, freighters, the business
+  jets NetJets Europe flies from Lisbon, turboprops, light aircraft, helicopters and military aircraft over
+  Portugal. A code missing from it is looked up once a day by hex code in adsbdb's aircraft records ("Embraer
+  Phenom 300"); a type named either way is drawn, a bare code is not. adsbdb's capitalised city particles
+  ("Rio De Janeiro") are put in lower case.
 - **Data and privacy:** adsb.lol (`/v2/point`, free, no key) is asked at the window rounded to two decimals
   (~1 km) with a 20 nm radius, so the flat itself is never sent. adsbdb.com is asked once per callsign per day
-  for the route (404: no route). Nothing from the household goes out. Info logs say a plane card was shown and
+  for the route (404: no route), and once per unlisted aircraft for its maker and model. Nothing from the household goes out. Info logs say a plane card was shown and
   whether it had its drawing; callsigns and types only at debug level. A failing feed is logged once as a warning,
   then at debug until it answers, and asked every 30 s.
 - **The window file** (`WINDOW_PLANES_FILE`, default `~/.config/reachy-home/window.json`; not in the repository):
@@ -365,7 +369,7 @@ flowchart LR
 | Screens | `eink_display.py` | `render_home/drawing/photo/word/text/steps/lesson/writing/now_playing() -> bytes` (PNG); `encode_png`; `EInkDisplay.show(png, owner, expires_after_s)/show_home/current/owner/keep_alive/awake/drawing/lesson/edit_photo/picture/start/stop`; `lesson(subject, title) -> [(caption, panel)] * 4` |
 | Richie magazine | `tools/magazine_cover.py`, `eink_display.render_magazine`, `photo_archive.count` | `magazine_cover(headline, lines)`; `render_magazine(photo, headline, lines, issue) -> bytes`; `issue_line(number, day)` |
 | Morning page | `morning_page.py`, `eink_display.render_morning_page` | `MorningPage(display, weather, now, privacy_on).run/check`; `word_for(day) -> MorningWord(subject, spanish, portuguese)`; `render_morning_page(weekday, date_line, word, school_word, sky, temperatures, conditions, picture) -> bytes` |
-| Planes out the window | `window_planes.py`, `eink_display.render_window_plane` | `load_window(path) -> Window` (`horizon(bearing)`, `sees(bearing, elevation, distance)`); `parse_aircraft(body, geoid_height_m) -> [Aircraft]`; `look_angles`, `projected`, `seconds_until_seen`; `parse_route(body) -> Route`; `card_text`, `plane_subject`; `WindowPlanes(display, window, fetch_aircraft, fetch_route, privacy_on, now, clock).run/check`; `adsb_fetcher(window)`, `route_fetcher()`; `render_window_plane(picture, airline, aircraft, origin, destination, facts, stamp, footer) -> bytes`; `EInkDisplay.drawing(subject, PLANES_DIR)`, `kept_drawing(subject, folder)` |
+| Planes out the window | `window_planes.py`, `eink_display.render_window_plane` | `load_window(path) -> Window` (`horizon(bearing)`, `sees(bearing, elevation, distance)`); `parse_aircraft(body, geoid_height_m) -> [Aircraft]`; `look_angles`, `projected`, `seconds_until_seen`; `parse_route(body) -> Route`; `parse_aircraft_type(body)`, `card_text(aircraft, route, window, type_name)`, `plane_subject(text)`; `WindowPlanes(display, window, fetch_aircraft, fetch_route, fetch_type, privacy_on, now, clock).run/check`; `adsb_fetcher(window)`, `route_fetcher()`, `aircraft_type_fetcher()`; `render_window_plane(picture, airline, aircraft, origin, destination, facts, stamp, footer) -> bytes`; `EInkDisplay.drawing(subject, PLANES_DIR)`, `kept_drawing(subject, folder)` |
 | Now playing | `now_playing.py` | `parse_playback(body, device_id) -> Playback`; `NowPlaying(display, fetch, in_conversation, art_dir).run/check/show_now/refresh_soon`; `spotify_fetcher(credentials, device)` |
 | Device server | `eink_server.py` | Separate process; `DeviceServer(spool, port, refresh_s)`; spool contract `current.json` (incl. `owner`, `expires_at`, `private`) / `device.json` / `server.json`; `current_filename`, `is_awake`, `fingerprint`, `running_pid` |
 | Web pictures | `web_pictures.py` | `WebPictures(..., screen_preview=render_photo).find(subject) -> WebPicture(image, source)`; raises `PictureError`. Downloads only from `THUMBNAIL_HOST` |
@@ -459,7 +463,7 @@ TRMNL device API, as served (firmware 1.8.17 checked):
 | `tests/test_now_playing.py` | A writing screen holds through new songs; track and episode parsing; other devices and empty players ignored; covers only from `i.scdn.co` over https; each new song gets the card once, covers cached; the next look at the song's end; no idle return during a long track; requested screens hold during the conversation, then return at the next song or after 2 minutes; 2 minutes after the music stops; nothing playing leaves screens alone; "what song is this"; a missing cover; `refresh_soon`; the Spotify fetch (token, episodes, 204); the watcher needs the screen, the switch and Spotify |
 | `tests/tools/test_magazine_cover.py` | The cover is shown for 10 minutes like a photo and kept with outcome `magazine`; the next cover is the next issue; no screen, camera, headline or picture each says why and keeps nothing; a busy photo with emoji and curly quotes still fits the TRMNL; the issue line |
 | `tests/test_morning_page.py` | Consecutive days never share a word, every word has both languages; the page fits the TRMNL for every weather picture; 7:00 shows it, drawn once a day, 10:00 restores his card once; privacy keeps its card and the page returns after; no weather or no drawing still shows the page; the watcher needs the screen and the switch |
-| `tests/test_window_planes.py` | The window file wraps bearings past north and interpolates the rooftops, nothing outside the view; malformed files refused; look angles; feed parsing (GNSS height less the geoid, pressure fallback, ground and position-less dropped, climb rate); in view now, coming within 30 s, flying away; hidden behind rooftops, south, too far; Spanish routes and card words in metres; drawing subjects per type and livery, unknown types not drawn; the feed asked at the window rounded to ~1 km; 404 routes; the card goes up once per plane and the route is asked once; a minute's tail then the resting card; the current plane keeps the screen, the next one follows; an approaching plane shows early with its height and distance once in view; a much closer plane takes over; one card per pass; other owners never replaced and the feed not asked; the plane returns after a requested screen goes home; privacy; a failed feed; a new drawing made once and the card redrawn with it; the day's count and stamp |
+| `tests/test_window_planes.py` | The window file wraps bearings past north and interpolates the rooftops, nothing outside the view; malformed files refused; look angles; feed parsing (GNSS height less the geoid, pressure fallback, ground and position-less dropped, climb rate); in view now, coming within 30 s, flying away; hidden behind rooftops, south, too far; Spanish routes and card words in metres; drawing subjects per type and livery; aircraft records named without repeating the maker or shouting; lower-case city particles; unknown aircraft; an unlisted type named from its record and drawn, a bare code not, a listed one never looked up; the feed asked at the window rounded to ~1 km; 404 routes; the card goes up once per plane and the route is asked once; a minute's tail then the resting card; the current plane keeps the screen, the next one follows; an approaching plane shows early with its height and distance once in view; a much closer plane takes over; one card per pass; other owners never replaced and the feed not asked; the plane returns after a requested screen goes home; privacy; a failed feed; a new drawing made once and the card redrawn with it; the day's count and stamp |
 | `tests/tools/test_spotify_control.py` | Pause, next and resume refresh the screen; rejected commands do not |
 | `tests/test_config.py` | `TRMNL_*` parsing and fallbacks |
 
@@ -481,7 +485,9 @@ through a spoken conversation.
 
 - 2026-12-01: planes out the window (`window_planes.py`, `render_window_plane`): while a plane is in view of the
   living-room window its portrait replaces the resting card; adsb.lol and adsbdb; a library of side-view drawings
-  per type and airline; Libre Baskerville bundled. Built and tested; not yet deployed.
+  per type and airline; Libre Baskerville bundled. Deployed to the Mac mini the same day; the first card, an Air
+  France A350 to Rio, got its drawing in 15 s. Later the same day: 89 more types (business jets, turboprops,
+  helicopters, military) and adsbdb aircraft records for types not on the list.
 - 2026-11-15: Richie magazine (`magazine_cover`): the framed burst photo as a magazine cover with a headline and cover
   lines Gemini writes, an issue number, kept in the gallery, not sent anywhere. Not yet tried by voice.
 

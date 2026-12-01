@@ -471,7 +471,13 @@ def _build_window_planes(display: Any) -> Any:
 
     if display is None or not config.DISPLAY_WINDOW_PLANES:
         return None
-    from reachy_mini_conversation_app.window_planes import WindowPlanes, load_window, adsb_fetcher, route_fetcher
+    from reachy_mini_conversation_app.window_planes import (
+        WindowPlanes,
+        load_window,
+        adsb_fetcher,
+        route_fetcher,
+        aircraft_type_fetcher,
+    )
 
     path = Path(config.WINDOW_PLANES_FILE)
     if not path.is_file():
@@ -483,7 +489,7 @@ def _build_window_planes(display: Any) -> Any:
             "Planes out the window off: the window file is unreadable (%s)", type(error).__name__
         )
         return None
-    return WindowPlanes(display, window, adsb_fetcher(window), route_fetcher())
+    return WindowPlanes(display, window, adsb_fetcher(window), route_fetcher(), aircraft_type_fetcher())
 
 
 def _build_now_playing(display: Any) -> Any:
