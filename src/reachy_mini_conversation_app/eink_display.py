@@ -1199,6 +1199,23 @@ class EInkDisplay:
         owner = current.get("owner")
         return owner if isinstance(owner, str) else "requested"
 
+    def saved(self) -> Callable[[], None]:
+        """Return a restore for what shows now, for a game to call when it ends.
+
+        Someone's screen and the music card come back. A game's own screen (left by a game that ended badly) or a
+        plane card gives the resting card instead: brought back as "requested", it held for 30 minutes after a
+        story (2026-12-01), and the plane watcher puts the plane in view back by itself.
+        """
+        owner, screen = self.owner(), self.current().png
+
+        def restore() -> None:
+            if owner in ("home", "game", "plane") or not screen:
+                self.show_home()
+            else:
+                self.show(screen, owner="music" if owner == "music" else "requested")
+
+        return restore
+
     def keep_alive(self) -> None:
         """Keep the music card from idling back to the resting card while music plays."""
         with self._lock:

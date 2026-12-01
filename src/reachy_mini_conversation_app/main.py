@@ -233,17 +233,7 @@ def _build_games(
             display.show(png, owner="game")
 
     def save_screen() -> Callable[[], None]:
-        if display is None:
-            return lambda: None
-        owner, screen = display.owner(), display.current().png
-
-        def restore() -> None:
-            if owner == "home" or not screen:
-                display.show_home()
-            else:
-                display.show(screen, owner="music" if owner == "music" else "requested")
-
-        return restore
+        return display.saved() if display is not None else lambda: None
 
     def quiet_head(quiet: bool) -> None:
         """Hold the head still with the speech wobble off, so a pat shows; or let it move again."""

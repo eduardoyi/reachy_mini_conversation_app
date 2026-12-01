@@ -772,6 +772,25 @@ async def test_gpt_image_models_draw_through_openai(tmp_path: Path) -> None:
     assert record["cost_usd"] is not None
 
 
+@pytest.mark.parametrize(
+    ("owner", "back"),
+    [("requested", "requested"), ("music", "music"), ("game", "home"), ("plane", "home"), ("home", "home")],
+)
+def test_a_game_gives_back_only_screens_worth_keeping(tmp_path: Path, owner: str, back: str) -> None:
+    """After a game, someone's screen or the music card returns; a game's or plane's leftover gives the resting card."""
+    display = _display(tmp_path)
+    if owner != "home":
+        display.show(render_text(["antes"]), owner=owner)
+    restore = display.saved()
+    display.show(render_text(["juego"]), owner="game")
+
+    restore()
+
+    assert display.owner() == back
+    if back != "home":
+        assert display.current().png == render_text(["antes"])
+
+
 @pytest.mark.asyncio
 async def test_planes_are_drawn_wide_once_and_kept_apart(tmp_path: Path) -> None:
     """A plane is a 3:2 side view in its livery, kept in planes/ with its own cost line, drawn only once."""

@@ -135,3 +135,7 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
   No earlier freeze in the logs since 2026-11-22; the plane watcher always sleeps 5–60 s between looks, but the
   cause is not known and the planes cannot be ruled out. Restarted; the same story started normally afterwards. An
   event-loop watchdog ([loop-watchdog.md](../features/loop-watchdog.md)) now logs the blocking stack after 30 s.
+- 2026-12-01 13:55: after the story ended at 13:43 the screen kept one of its pictures. The frozen story had left
+  it on the screen; the next story saved it on start and restored it as a "requested" screen, which planes leave
+  alone for 30 minutes (a plane card would have come back the same way). Games now restore only someone's screen
+  or the music card; anything else gives the resting card (`EInkDisplay.saved`, tested).
