@@ -1,6 +1,7 @@
 """Tests for the nightly wake-learning job: labels, scoring heads over whole days, switches, clips to check."""
 
 import random
+import shutil
 from typing import Any
 from pathlib import Path
 from datetime import date, datetime
@@ -268,33 +269,17 @@ class FakeHead:
         return np.asarray(windows[:, -1, self.COLUMNS[self.name]], dtype=np.float32)
 
 
-@pytest.mark.asyncio
-async def test_a_night_seeds_the_live_head_scores_both_and_offers_the_shadow_that_caught_more(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A shadow head that caught three more calls than the live pair, firing no more, is offered for a switch.
+def _record_day(clips: Path, features: Path, start: float) -> None:
+    """Record four minutes from ``start``: four calls; live wakes for the first, the other three fires are rejected.
 
-    The night also seeds the live head from the settings and writes the clips to check and the scoreboard.
+    The shadow head (house-20261029) hears every call; the night's name check finds all four.
     """
-    monkeypatch.setattr(nightly, "Head", FakeHead)
-    clips, features = tmp_path / "clips", tmp_path / "features"
-    model_dir = tmp_path / "models"
-    model_dir.mkdir()
-    (model_dir / "reachy-official33.onnx").write_bytes(b"main")
-    seed = tmp_path / "reachy-richi.onnx"
-    seed.write_bytes(b"richi")
-    store = WakeLearningStore(tmp_path / "learning", clips=clips)
-    shadow = HeadRecord("house-20261029", 0.9, "sha", "2026-10-29T02:30:00", {})
-    store.head_path(shadow).parent.mkdir(parents=True)
-    store.head_path(shadow).write_bytes(b"shadow")
-    store.set_shadow(shadow)
-
-    now = [DAY]
+    now = [start]
     recorder = WakeClipRecorder(clips, keep_days=14, clock=lambda: now[0], rng=random.Random(1))
     log = WakeFeatureLog(features, keep_days=30, clock=lambda: now[0])
-    calls = {DAY + 30: "woke", DAY + 90: "missed", DAY + 150: "missed", DAY + 210: "missed"}
+    calls = {start + 30: "woke", start + 90: "missed", start + 150: "missed", start + 210: "missed"}
     for step in range(int(240 / FRAME_S)):
-        now[0] = DAY + step * FRAME_S
+        now[0] = start + step * FRAME_S
         audio = np.zeros(1280, dtype=np.int16)
         frame = np.zeros(96, dtype=np.float32)
         for at, how in calls.items():
@@ -315,10 +300,40 @@ async def test_a_night_seeds_the_live_head_scores_both_and_offers_the_shadow_tha
         now[0] += FRAME_S
         recorder.feed(np.zeros(1280, dtype=np.int16).tobytes(), RATE)
 
+
+def _night_with_shadow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[WakeLearningStore, NightSettings]:
+    """One recorded day, a seed live head and a shadow head that caught every call."""
+    monkeypatch.setattr(nightly, "Head", FakeHead)
+    clips, features = tmp_path / "clips", tmp_path / "features"
+    model_dir = tmp_path / "models"
+    model_dir.mkdir()
+    (model_dir / "reachy-official33.onnx").write_bytes(b"main")
+    seed = tmp_path / "reachy-richi.onnx"
+    seed.write_bytes(b"richi")
+    store = WakeLearningStore(tmp_path / "learning", clips=clips)
+    shadow = HeadRecord("house-20261029", 0.9, "sha", "2026-10-29T02:30:00", {})
+    store.head_path(shadow).parent.mkdir(parents=True)
+    store.head_path(shadow).write_bytes(b"shadow")
+    store.set_shadow(shadow)
+    _record_day(clips, features, DAY)
     settings = NightSettings(
         store=store, features_dir=features, model_dir=model_dir, main_threshold=0.3, trainer_python=None,
         seed_head=seed, seed_threshold=0.9, today=date(2026, 10, 31),
     )  # fmt: skip
+    return store, settings
+
+
+@pytest.mark.asyncio
+async def test_a_night_seeds_the_live_head_scores_both_and_offers_the_shadow_that_caught_more(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shadow head that caught three more calls than the live pair, firing no more, is offered for a switch.
+
+    The night also seeds the live head from the settings and writes the clips to check and the scoreboard.
+    """
+    store, settings = _night_with_shadow(tmp_path, monkeypatch)
+    monkeypatch.setattr(nightly, "MIN_SHADOW_DAYS", 1)
+
     summary = await run_night(settings, _hears_mark)
 
     assert store.live() is not None and store.live().name == "reachy-richi"  # type: ignore[union-attr]
@@ -331,6 +346,111 @@ async def test_a_night_seeds_the_live_head_scores_both_and_offers_the_shadow_tha
     board = store.scoreboard()
     assert board["week"]["calls"] == 4 and board["week"]["first_time"] == 1
     assert board["shadow"]["name"] == "house-20261029"
+
+
+@pytest.mark.asyncio
+async def test_a_shadow_is_offered_only_after_a_week_beside_the_live_head(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two days swung live's own catch rate between 61% and 90% (November 2026): one good day offers nothing."""
+    store, settings = _night_with_shadow(tmp_path, monkeypatch)
+
+    summary = await run_night(settings, _hears_mark)
+
+    assert summary["shadow"]["calls_caught"] == 4 and summary["shadow"]["days"] == 1
+    assert store.proposal() is None
+
+
+@pytest.mark.asyncio
+async def test_the_night_keeps_its_days_past_the_clips_and_scores_them_from_the_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Once the app deletes a day's clips and features, the archive still has its events, answered clips and features."""
+    store, settings = _night_with_shadow(tmp_path, monkeypatch)
+    answered = store.events("2026-10-30")[1]
+    store.answer(f"{answered['id']}@9.00", "call", "eduardo")
+    before = await run_night(settings, _hears_mark)
+
+    shutil.rmtree(store.clips / "2026-10-30")
+    shutil.rmtree(settings.features_dir / "2026-10-30")
+    after = await run_night(settings, _hears_mark)
+
+    assert store.days() == ["2026-10-30"]
+    assert after["live"] == before["live"] and after["shadow"] == before["shadow"]
+    assert after["live"]["calls"] == 5  # the four calls and the household's answer
+    kept = sorted(path.name for path in (store.archive / "clips" / "2026-10-30").glob("*.wav"))
+    assert kept == [Path(answered["clip"]).name]  # only the clip the household answered about
+    assert store.clip_path(answered["clip"]).is_file()
+
+
+def test_the_test_days_are_fixed_once_as_every_other_of_the_oldest_fourteen(tmp_path: Path) -> None:
+    """Every head is compared on the same days, so they never move once chosen."""
+    store = WakeLearningStore(tmp_path / "learning", clips=tmp_path / "clips")
+    days = [f"2026-11-{day:02d}" for day in range(1, 21)]
+
+    assert nightly.ensure_test_days(store, days[:13]) == []
+    fixed = nightly.ensure_test_days(store, days)
+    assert fixed == ["2026-11-01", "2026-11-03", "2026-11-05", "2026-11-07", "2026-11-09", "2026-11-11", "2026-11-13"]
+    assert nightly.ensure_test_days(store, days[5:]) == fixed
+
+
+@pytest.mark.asyncio
+async def test_a_challenger_trains_weekly_off_the_test_days_on_vouched_names_and_must_beat_live_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Trained on the day that is not a test day, from the wake he answered only, and kept for beating live."""
+    monkeypatch.setattr(nightly, "Head", FakeHead)
+    clips, features = tmp_path / "clips", tmp_path / "features"
+    model_dir = tmp_path / "models"
+    model_dir.mkdir()
+    (model_dir / "reachy-official33.onnx").write_bytes(b"main")
+    store = WakeLearningStore(tmp_path / "learning", clips=clips)
+    live = HeadRecord("reachy-richi", 0.9, "sha", "2026-10-01T00:00:00", {})
+    store.head_path(live).parent.mkdir(parents=True)
+    store.head_path(live).write_bytes(b"richi")
+    store.set_live(live)
+    _record_day(clips, features, DAY - 86400)
+    _record_day(clips, features, DAY)
+    store.set_test_days(["2026-10-30"], "test")
+    trained: list[DayMoments] = []
+    real_examples = nightly.day_examples
+
+    def examples(day: DayScores, runs: Any, moments: DayMoments, rng: random.Random, negatives: int) -> Any:
+        trained.append(moments)
+        return real_examples(day, runs, moments, rng, negatives)
+
+    def train(settings: NightSettings, windows: np.ndarray, labels: np.ndarray, start: Path | None) -> Path:
+        out = tmp_path / "challenger.onnx"
+        out.write_bytes(b"challenger")  # FakeHead scores it like the shadow column: it hears every call
+        return out
+
+    monkeypatch.setattr(nightly, "day_examples", examples)
+    monkeypatch.setattr(nightly, "train_challenger", train)
+    monkeypatch.setitem(FakeHead.COLUMNS, "house-20261102", 2)
+    settings = NightSettings(store=store, features_dir=features, model_dir=model_dir, main_threshold=0.3,
+                             trainer_python="python", today=date(2026, 11, 1))  # fmt: skip
+
+    sunday = await run_night(settings, _hears_mark)
+    settings.today = date(2026, 11, 2)
+    monday = await run_night(settings, _hears_mark)
+
+    assert "challenger" not in sunday
+    assert len(trained) == 1 and trained[0].calls == pytest.approx(
+        [DAY - 86400 + 30.4]
+    )  # the speech model's three left out
+    assert monday["trained_on"]["days"] == 1
+    assert monday["challenger"]["confirmed"] == [0, 0] and monday["challenger"]["calls_caught"] == 4
+    assert monday["live"]["test"]["calls_caught"] == 1
+    assert monday["new_shadow"] == "house-20261102"
+
+
+def test_a_head_that_loses_a_confirmed_call_does_not_beat_live_on_the_test_days() -> None:
+    """More names in all, but the household's own calls come first."""
+    live = nightly.BenchResult(nightly.PairResult(10, 20, 300.0), (5, 6), (8, 8), (0, 6))
+    more = nightly.BenchResult(nightly.PairResult(15, 20, 300.0), (6, 6), (8, 8), (1, 6))
+    loses_one = nightly.BenchResult(nightly.PairResult(15, 20, 300.0), (4, 6), (8, 8), (3, 6))
+    assert nightly.beats_on_test(more, live)
+    assert not nightly.beats_on_test(loses_one, live)
 
 
 def _shadow_days(shadow_calls: list[int]) -> list[tuple[DayScores, DayMoments]]:
@@ -413,20 +533,3 @@ def test_a_head_threshold_keeps_it_out_of_the_trusted_shortcut() -> None:
     day = (DayScores(ends, 16.0, scores), DayMoments(calls=[30.0]))
     choice = nightly.choose_threshold([day], "m", 0.3, "x", fire_budget=100.0)
     assert choice is None or choice[0] >= 0.4
-
-
-def test_a_challenger_is_tuned_on_the_newest_two_days_and_trained_on_the_rest() -> None:
-    """One day chose a threshold that did not hold the next (2026-11-04); two days, and one is always left to train."""
-    week = ["2026-11-03", "2026-10-31", "2026-11-04", "2026-11-01"]
-    assert nightly.dev_days(week) == ["2026-11-03", "2026-11-04"]
-    assert nightly.dev_days(["2026-11-01", "2026-11-02"]) == ["2026-11-02"]
-    assert nightly.dev_days(["2026-11-01"]) == []
-
-
-def test_a_challenger_nearer_the_live_pair_replaces_a_shadow_that_misses_calls() -> None:
-    """A quiet shadow behind the live pair gives way to more calls within the live pair's fires (2026-11-05)."""
-    live, shadow = nightly.PairResult(46, 76, 352.2), nightly.PairResult(37, 76, 230.7)
-    assert nightly.closer_to_live(nightly.PairResult(44, 76, 307.3), shadow, live)
-    assert not nightly.closer_to_live(nightly.PairResult(44, 76, 400.0), shadow, live)  # fires more than live
-    assert not nightly.closer_to_live(nightly.PairResult(36, 76, 200.0), shadow, live)  # fewer calls than the shadow
-    assert not nightly.closer_to_live(nightly.PairResult(47, 76, 300.0), nightly.PairResult(46, 76, 200.0), live)

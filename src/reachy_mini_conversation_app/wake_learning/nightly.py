@@ -1,16 +1,17 @@
 """The nightly wake-learning job (``reachy-wake-nightly``, run by a LaunchAgent during quiet hours).
 
-1. Label: the local speech server checks each kept clip for the name and where it falls (booleans and times,
+1. Keep: each day's events, answered clips and features go to the archive, past the clips' 14 days.
+2. Label: the local speech server checks each kept clip for the name and where it falls (booleans and times,
    never words). The household's answers on the phone overrule it.
-2. Score: the live and shadow heads, next to the main model, over every hour of the feature log: how many calls
-   each pair would have caught and how often it would have fired on everything else.
-3. Offer a switch when the shadow pair caught clearly more calls and fired no more, or as many calls on a fifth
-   fewer fires, over a full day it ran beside the live pair.
-4. Train a challenger from the live head's weights on all labelled days but the newest two; its threshold is
-   chosen on those two, and it becomes the next shadow head if it beats the current one there (more calls
-   without more fires, or as many calls on clearly fewer fires), or catches more than a shadow that is behind
-   the live pair.
-5. Pick tomorrow's clips to check, and write the scoreboard.
+3. Score: the live and shadow heads, next to the main model, over every hour of the feature log: how many calls
+   each pair would have caught and how often it would have fired on everything else, and the same on the fixed
+   test days, where every head is compared on the same days.
+4. Offer a switch when the shadow pair, after a week beside the live pair, caught clearly more calls and fired
+   no more, or as many calls on a fifth fewer fires, and still beats it on the test days.
+5. One night a week, train a challenger from the live head's weights on every kept day but the test days, on
+   names someone vouched for; it becomes the shadow head only if it is clearly better than the live pair on the
+   test days, losing none of the household's confirmed calls, and better than the current shadow.
+6. Pick tomorrow's clips to check, and write the scoreboard.
 
 Everything stays on this computer; training runs in a separate Python with PyTorch (``WAKE_TRAINER_PYTHON``).
 """
@@ -50,6 +51,8 @@ from reachy_mini_conversation_app.wake_learning.store import (
     wake_learning_directory,
 )
 from reachy_mini_conversation_app.local_audio_backends import OpenAICompatibleLocalSTT
+from reachy_mini_conversation_app.wake_learning.archive import prune as prune_archive
+from reachy_mini_conversation_app.wake_learning.archive import archive_day
 from reachy_mini_conversation_app.wake_learning.feature_log import FRAME_S, FeatureRun, read_runs
 
 
@@ -86,9 +89,18 @@ RECORDING_COPIES: Final[int] = 3
 # The name check finds where the name ends to within a quarter second; the main head reacts about 0.4 s
 # after that (checked on 140 recordings of the name). Calls are labelled where the head can tell, not before.
 NAME_LABEL_SHIFT_S: Final[float] = 0.4
-# A threshold chosen on one day did not hold: house-20261104 matched the live pair's 22 calls on 2026-11-03,
-# where it was chosen, and caught 15 to the live pair's 24 on 2026-11-04. Challengers are tuned on this many.
-DEV_DAYS: Final[int] = 2
+# A shadow head runs beside the live one this many days before a switch is offered: two days swung live's own
+# catch rate between 61% and 90% in November.
+MIN_SHADOW_DAYS: Final[int] = 7
+# Test days (``testset.json``): every head is compared on the same fixed days, never trained on. Fixed once, as
+# every other day of the oldest 2 x TEST_DAYS (on the mini, 2026-11-17 to 11-29: five with household answers).
+TEST_DAYS: Final[int] = 7
+# The scoreboard's and the log's live numbers cover the newest this many days, as before the archive.
+RECENT_DAYS: Final[int] = 14
+# A shadow is judged on at most its newest this many days (each scored day holds about 15 MB).
+SHADOW_DAYS: Final[int] = 28
+# House windows of room sound to train on, shared by all the days kept, besides each day's sure non-calls.
+HOUSE_NEGATIVES: Final[int] = 420_000
 # Name checks: the whole clip in pieces of at most this, then 1.5 s windows every 0.25 s to find where it is.
 CHECK_PIECE_S: Final[float] = 10.0
 LOCATE_WINDOW_S: Final[float] = 1.5
@@ -156,7 +168,7 @@ async def label_day(store: WakeLearningStore, day: str, check: NameCheck) -> dic
         if event["kind"] not in LABELLED_KINDS or not event.get("clip") or event["id"] in labels:
             continue
         try:
-            rate, audio = _read_wav(store.clips / event["clip"])
+            rate, audio = _read_wav(store.clip_path(event["clip"]))
         except (OSError, wave.Error):
             continue
         try:
@@ -179,11 +191,42 @@ class DayMoments:
     not_calls: list[float] = field(default_factory=list)
     unsure: list[tuple[float, float]] = field(default_factory=list)
     mentions: list[float] = field(default_factory=list)
+    # The names someone vouched for: the household's answers, and wakes he answered that nobody told off (for a
+    # transcript wake, its located name: the live check and the night both heard it). The rest of ``named`` only
+    # the night's speech model found, and the household said no to 97 of 237 of those it was asked about.
+    confirmed: list[float] = field(default_factory=list)
+    answered: list[float] = field(default_factory=list)
 
     @property
     def named(self) -> list[float]:
         """Every time his name was said, to him or about him: he should wake for both, so a head should catch both."""
         return sorted(self.calls + self.mentions)
+
+    @property
+    def vouched(self) -> list[float]:
+        """The names someone vouched for (the household or a wake he answered), not the speech model alone."""
+        return [time for time in self.named if _near(time, self.confirmed + self.answered, 1.5)]
+
+    @property
+    def speech_only(self) -> list[float]:
+        """The names only the night's speech model found."""
+        return [time for time in self.named if not _near(time, self.confirmed + self.answered, 1.5)]
+
+    def vouched_only(self) -> "DayMoments":
+        """Return these moments with names only the speech model found left unknown, for training.
+
+        Its "no name" stays: a fire is rarely a call (about 30 calls a day against 360 fires), so it is mostly
+        right, while a name it alone found was wrong about two times in five where the household was asked.
+        """
+        doubtful = self.speech_only
+        return DayMoments(
+            calls=[time for time in self.calls if not _near(time, doubtful, 0.0)],
+            not_calls=self.not_calls,
+            unsure=self.unsure + [(time - 3.0, time + 1.0) for time in doubtful],
+            mentions=[time for time in self.mentions if not _near(time, doubtful, 0.0)],
+            confirmed=self.confirmed,
+            answered=self.answered,
+        )
 
 
 def _woke(event: dict[str, Any]) -> bool:
@@ -258,6 +301,7 @@ def day_moments(events: list[dict[str, Any]], names: dict[str, list[float]], ans
     found: list[float] = []
     about: list[float] = []
     quiet: list[float] = []
+    answered: list[float] = []
     for event in events:
         located = _located(event, names, said_not)
         kind, at = event["kind"], float(event["t"])
@@ -273,6 +317,8 @@ def day_moments(events: list[dict[str, Any]], names: dict[str, list[float]], ans
             target = about if _not_called(event) else found
             if not _near(at, said_call + said_about + said_not, 1.5):
                 target.extend(located)
+                if target is found:
+                    answered.extend(located)
                 if not located:
                     moments.unsure.append(_sentence_span(event))
         elif _woke(event):
@@ -283,6 +329,8 @@ def day_moments(events: list[dict[str, Any]], names: dict[str, list[float]], ans
                 moments.unsure.append((at - 1.5, at + 0.5))
             else:
                 target.append(at)
+                if target is found:
+                    answered.append(at)
             target.extend(time for time in located if time < at - EARLIER_CALL_S)
         elif located:
             found.extend(located)  # the name was there: a call, or someone talking about him
@@ -292,6 +340,8 @@ def day_moments(events: list[dict[str, Any]], names: dict[str, list[float]], ans
     moments.mentions = sorted([time for time in about if not _near(time, said_call, 1.5)] + said_about)
     # A name heard close by outweighs an automatic "no name" (a repeat the check missed); never a person's answer.
     moments.not_calls = sorted([time for time in quiet if not _near(time, moments.named, 3.0)] + said_not)
+    moments.confirmed = sorted(said_call + said_about)
+    moments.answered = sorted(time for time in answered if not _near(time, said_about + said_not, 1.5))
     return moments
 
 
@@ -440,12 +490,6 @@ def choose_threshold(days: list[tuple[DayScores, DayMoments]], main: str, main_t
     return best
 
 
-def dev_days(days: Iterable[str]) -> list[str]:
-    """Return the newest ``DEV_DAYS`` days a challenger is tuned on, always leaving one to train on."""
-    ordered = sorted(days)
-    return ordered[-min(DEV_DAYS, len(ordered) - 1) :] if len(ordered) > 1 else []
-
-
 def better(candidate: PairResult, current: PairResult, margin: int, fires_share: float) -> bool:
     """Whether ``candidate`` catches ``margin`` more calls without firing more, or as many on a share of the fires."""
     more = candidate.caught >= current.caught + margin and candidate.fires_per_day <= current.fires_per_day + 0.5
@@ -453,22 +497,46 @@ def better(candidate: PairResult, current: PairResult, margin: int, fires_share:
     return more or quieter
 
 
-def closer_to_live(candidate: PairResult, shadow: PairResult, live: PairResult) -> bool:
-    """Whether ``candidate`` catches more calls than a shadow behind the live pair, firing no more than live.
-
-    A shadow that fires little but misses calls would otherwise keep out a challenger nearer to replacing the live
-    pair (2026-11-05: 44 of 76 calls at 307 fires a day against the shadow's 37 at 231 and live's 46 at 352).
-    """
-    return (
-        shadow.caught < live.caught
-        and candidate.caught > shadow.caught
-        and candidate.fires_per_day <= live.fires_per_day
-    )
-
-
 def clearly_better(candidate: PairResult, current: PairResult) -> bool:
     """Whether ``candidate`` is better by enough to offer a switch."""
     return better(candidate, current, max(SWITCH_MARGIN_CALLS, int(0.05 * current.calls + 0.999)), SWITCH_FIRES_SHARE)
+
+
+@dataclass(frozen=True)
+class BenchResult:
+    """How a pair did on the test days: every name, and (caught, of) for each kind of name."""
+
+    all: PairResult
+    confirmed: tuple[int, int]  # the household's answers
+    answered: tuple[int, int]  # wakes he answered: the live pair catches these by construction
+    speech_only: tuple[int, int]  # names only the speech model found
+
+    def as_json(self) -> dict[str, Any]:
+        """Return the numbers the scoreboard shows."""
+        return {**self.all.as_json(), "confirmed": list(self.confirmed), "answered": list(self.answered),
+                "speech_only": list(self.speech_only)}  # fmt: skip
+
+
+def bench_result(days: list[tuple[DayScores, DayMoments]], main: str, main_threshold: float, extra: str | None,
+                extra_threshold: float) -> BenchResult:  # fmt: skip
+    """Score one pair on the test days, every name and each kind of name apart."""
+    views: dict[str, list[int]] = {"confirmed": [0, 0], "answered": [0, 0], "speech_only": [0, 0]}
+    for day, moments in days:
+        scores = pair_scores(day, main, extra, main_threshold / extra_threshold)
+        for view, names in (("confirmed", moments.confirmed), ("answered", moments.answered),
+                            ("speech_only", moments.speech_only)):  # fmt: skip
+            hit, covered = caught(day.ends, scores, main_threshold, names)
+            views[view][0] += hit
+            views[view][1] += covered
+    return BenchResult(evaluate(days, main, main_threshold, extra, extra_threshold),
+                       confirmed=(views["confirmed"][0], views["confirmed"][1]),
+                       answered=(views["answered"][0], views["answered"][1]),
+                       speech_only=(views["speech_only"][0], views["speech_only"][1]))  # fmt: skip
+
+
+def beats_on_test(candidate: BenchResult, current: BenchResult) -> bool:
+    """Whether ``candidate`` is clearly better than ``current`` on the test days and loses no household-confirmed call."""
+    return clearly_better(candidate.all, current.all) and candidate.confirmed[0] >= current.confirmed[0]
 
 
 def shadow_switch(days: list[tuple[DayScores, DayMoments]], main: str, main_threshold: float, shadow: HeadRecord,
@@ -504,8 +572,8 @@ def shadow_switch(days: list[tuple[DayScores, DayMoments]], main: str, main_thre
 
 
 # ---- training data -------------------------------------------------------------------------------------------
-def day_examples(day: DayScores, runs: list[FeatureRun], moments: DayMoments, rng: random.Random
-                 ) -> tuple[NDArray[np.float16], NDArray[np.float32]]:  # fmt: skip
+def day_examples(day: DayScores, runs: list[FeatureRun], moments: DayMoments, rng: random.Random,
+                 negatives: int = NEGATIVES_PER_DAY) -> tuple[NDArray[np.float16], NDArray[np.float32]]:  # fmt: skip
     """Return a day's training windows: his name, to him or about him (1), sure non-calls and a sample of the rest (0)."""
     ends = day.ends
     labels = np.full(len(ends), -1.0, dtype=np.float32)
@@ -523,8 +591,8 @@ def day_examples(day: DayScores, runs: list[FeatureRun], moments: DayMoments, rn
         first, last = np.searchsorted(ends, [start - 3.0, end + 3.0])
         quiet[first:last] = False
     everything_else = np.flatnonzero(quiet)[::NEGATIVE_STRIDE]
-    if len(everything_else) > NEGATIVES_PER_DAY:
-        everything_else = np.array(sorted(rng.sample(list(everything_else), NEGATIVES_PER_DAY)))
+    if len(everything_else) > negatives:
+        everything_else = np.array(sorted(rng.sample(list(everything_else), negatives)))
     labels[everything_else] = 0.0
     chosen = np.flatnonzero(labels >= 0)
     offsets = np.cumsum([0] + [len(run.windows()[1]) for run in runs])
@@ -753,6 +821,9 @@ class NightSettings:
     restart: Callable[[], Awaitable[None]] | None = None
     base_set: Path | None = None  # a saved training set mixed into every night's (WAKE_BASE_SET)
     today: date = field(default_factory=date.today)
+    train_weekday: int | None = (
+        0  # the night a challenger is trained (Monday = 0, the night after Sunday); None: never
+    )
 
 
 def seed_live_head(settings: NightSettings) -> HeadRecord | None:
@@ -792,14 +863,35 @@ def train_challenger(
     return out
 
 
+def day_runs(settings: NightSettings, day: str) -> list[FeatureRun]:
+    """Return the day's feature log, from the app's folder or, once it is gone there, the archive."""
+    return read_runs(settings.features_dir, day) or read_runs(settings.store.archive / "features", day)
+
+
+def ensure_test_days(store: WakeLearningStore, days: list[str]) -> list[str]:
+    """Return the test days, fixing them the first time there are enough: every other day of the oldest ones."""
+    fixed = store.test_days()
+    if not fixed and len(days) >= 2 * TEST_DAYS:
+        fixed = sorted(days)[: 2 * TEST_DAYS : 2]
+        store.set_test_days(fixed, f"every other day of the oldest {2 * TEST_DAYS}, by the night")
+        logger.info("Wake test days fixed: %s", ", ".join(fixed))
+    return fixed
+
+
 async def run_night(settings: NightSettings, check: NameCheck) -> dict[str, Any]:
-    """Run one night: label, score, offer a switch, train, pick clips to check and write the scoreboard."""
+    """Run one night: keep, label, score, offer a switch, train (one night a week), pick clips, write the scoreboard."""
     store = settings.store
     rng = random.Random(settings.today.toordinal())
     answers = store.answers()
     live = seed_live_head(settings)
     shadow = store.shadow()
-    days = [day for day in store.days() if day < settings.today.isoformat()]
+    today = settings.today.isoformat()
+    answered_events = {item.rpartition("@")[0] for item in answers}
+    for day in store.days():
+        if day < today and (store.clips / day).is_dir():
+            archive_day(store.clips, settings.features_dir, store.archive, day, answered_events)
+    days = [day for day in store.days() if day < today]
+    test_days = set(ensure_test_days(store, days))
     labelled: dict[str, tuple[list[dict[str, Any]], dict[str, list[float]], DayMoments]] = {}
     for day in days:
         events = store.events(day)
@@ -807,28 +899,45 @@ async def run_night(settings: NightSettings, check: NameCheck) -> dict[str, Any]
         labelled[day] = (events, names, day_moments(events, names, answers))
 
     heads = [Head(settings.model_dir / MAIN_HEAD)]
-    main = heads[0].name
+    main, main_threshold = heads[0].name, settings.main_threshold
     for record in (live, shadow):
         if record is not None and store.head_path(record).is_file():
             heads.append(Head(store.head_path(record)))
+    # Only the days compared tonight are scored and held: the newest, the test days and the shadow's.
+    shadow_since = shadow.created[:10] if shadow is not None else today
+    compared = set(days[-RECENT_DAYS:]) | test_days | set([day for day in days if day >= shadow_since][-SHADOW_DAYS:])
     scored: dict[str, DayScores] = {}
-    runs_by_day: dict[str, list[FeatureRun]] = {}
     for day in days:
-        runs = read_runs(settings.features_dir, day)
-        if runs:
-            runs_by_day[day] = runs
+        if day in compared and (runs := day_runs(settings, day)):
             scored[day] = score_day(runs, heads, store.root / "scores" / day)
-    evaluated = [(scored[day], labelled[day][2]) for day in days if day in scored]
-    summary: dict[str, Any] = {"days_scored": len(evaluated)}
+    recent = [(scored[day], labelled[day][2]) for day in days[-RECENT_DAYS:] if day in scored]
+    test = [(scored[day], labelled[day][2]) for day in days if day in scored and day in test_days]
+    summary: dict[str, Any] = {"days_scored": len(recent), "test_days": len(test)}
 
-    live_result = evaluate(evaluated, main, settings.main_threshold, live.name if live else None,
-                           live.threshold if live else 1.0)  # fmt: skip
-    summary["live"] = {"name": live.name if live else None, **live_result.as_json()}
+    live_name, live_threshold = (live.name, live.threshold) if live else (None, 1.0)
+    summary["live"] = {
+        "name": live_name,
+        **evaluate(recent, main, main_threshold, live_name, live_threshold).as_json(),
+    }
+    live_test = bench_result(test, main, main_threshold, live_name, live_threshold) if test else None
+    if live_test is not None:
+        summary["live"]["test"] = live_test.as_json()
+    shadow_test: BenchResult | None = None
     if shadow is not None and store.head_path(shadow).is_file():
-        shadow_days = [(scored[day], labelled[day][2]) for day in days if day in scored and day >= shadow.created[:10]]
-        shadow_result = evaluate(shadow_days, main, settings.main_threshold, shadow.name, shadow.threshold)
-        summary["shadow"] = {"name": shadow.name, "threshold": shadow.threshold, **shadow_result.as_json()}
-        switch = shadow_switch(shadow_days, main, settings.main_threshold, shadow, live) if shadow_days else None
+        shadow_days = [(scored[day], labelled[day][2]) for day in days if day in scored and day >= shadow_since]
+        shadow_result = evaluate(shadow_days, main, main_threshold, shadow.name, shadow.threshold)
+        summary["shadow"] = {"name": shadow.name, "threshold": shadow.threshold, "days": len(shadow_days),
+                             **shadow_result.as_json()}  # fmt: skip
+        if test:
+            shadow_test = bench_result(test, main, main_threshold, shadow.name, shadow.threshold)
+            summary["shadow"]["test"] = shadow_test.as_json()
+        # Offered only after a week beside the live pair, and while it still beats it on the test days.
+        switch = (
+            shadow_switch(shadow_days, main, main_threshold, shadow, live)
+            if len(shadow_days) >= MIN_SHADOW_DAYS
+            and (live_test is None or shadow_test is None or beats_on_test(shadow_test, live_test))
+            else None
+        )
         if switch is not None:
             threshold, offered, live_on_same = switch
             if threshold != shadow.threshold:
@@ -841,59 +950,13 @@ async def run_night(settings: NightSettings, check: NameCheck) -> dict[str, Any]
         elif store.proposal() is not None:
             store.withdraw_proposal()
 
-    if len(evaluated) >= 2:
-        tuning = dev_days(scored)
-        train_days = [day for day in scored if day not in tuning]
-        examples = [day_examples(scored[day], runs_by_day[day], labelled[day][2], rng) for day in train_days]
-        noise = [_read_wav(store.clips / event["clip"])[1] for day in days for event in labelled[day][0]
-                 if event["kind"] == "background" and event.get("clip")][:200]  # fmt: skip
-        examples.append(recording_examples(store, settings.model_dir, noise, rng))
-        examples.append(base_examples(settings.base_set))
-        windows = np.concatenate([pair[0] for pair in examples])
-        labels = np.concatenate([pair[1] for pair in examples])
-        negatives = np.flatnonzero(labels == 0)
-        if len(negatives) > MAX_NEGATIVES:
-            drop = np.array(rng.sample(list(negatives), len(negatives) - MAX_NEGATIVES))
-            keep = np.ones(len(labels), dtype=bool)
-            keep[drop] = False
-            windows, labels = windows[keep], labels[keep]
-        summary["trained_on"] = {"calls": int((labels == 1).sum()), "other": int((labels == 0).sum())}
-        # From the live head's weights: on 2026-11-03/04 that caught 44 of 76 calls (live 46), the main head's 35.
-        start = store.head_path(live) if live is not None and store.head_path(live).is_file() else None
-        challenger_file = train_challenger(settings, windows, labels, start)
-        if challenger_file is not None:
-            name = f"house-{settings.today:%Y%m%d}"
-            path = store.heads / f"{name}.onnx"
-            write_private(path, challenger_file.read_bytes())
-            challenger_file.unlink()
-            dev = [(score_day(runs_by_day[day], [*heads, Head(path)], store.root / "scores" / day), labelled[day][2])
-                   for day in tuning]  # fmt: skip
-            live_dev = evaluate(dev, main, settings.main_threshold, live.name if live else None,
-                                live.threshold if live else 1.0)  # fmt: skip
-            choice = choose_threshold(dev, main, settings.main_threshold, name, max(live_dev.fires_per_day, 1.0))
-            has_shadow = shadow is not None and store.head_path(shadow).is_file()
-            current = (
-                evaluate(dev, main, settings.main_threshold, shadow.name, shadow.threshold)
-                if shadow is not None and has_shadow
-                else live_dev
-            )
-            summary["challenger"] = {"name": name, "threshold": choice[0] if choice else None,
-                                     **(choice[1].as_json() if choice else {})}  # fmt: skip
-            if choice is not None and (
-                better(choice[1], current, 1, SHADOW_FIRES_SHARE) or closer_to_live(choice[1], current, live_dev)
-            ):
-                record = HeadRecord(name, choice[0], hashlib.sha256(path.read_bytes()).hexdigest(),
-                                    datetime.now().isoformat(timespec="seconds"), choice[1].as_json())  # fmt: skip
-                store.set_shadow(record)
-                store.withdraw_proposal()
-                summary["new_shadow"] = name
-                if settings.restart is not None:
-                    await settings.restart()
-            else:
-                path.unlink(missing_ok=True)
+    train_days = [day for day in days if day not in test_days]
+    if settings.train_weekday == settings.today.weekday() and live_test is not None and train_days:
+        await _train_night(settings, labelled, sorted(test_days), train_days, live_test, shadow_test, heads,
+                           summary, rng)  # fmt: skip
 
     newest_day = max(days) if days else None
-    if newest_day is not None:
+    if newest_day is not None and (store.clips / newest_day).is_dir():
         events, names, _ = labelled[newest_day]
         store.write_queue(review_items(events, names, answers, rng))
     week = [day for day in days if day >= (settings.today - timedelta(days=7)).isoformat()]
@@ -912,24 +975,110 @@ async def run_night(settings: NightSettings, check: NameCheck) -> dict[str, Any]
         "targets": {"first_time": 0.95, "false_wakes_per_day": 1.0},
         "live": {**summary["live"], "threshold": live.threshold} if live else None,
         "shadow": summary.get("shadow"),
+        "test_days": sorted(test_days),
     })  # fmt: skip
-    _prune(store.root / "labels", settings.today, keep_days=60)
-    _prune(store.root / "scores", settings.today, keep_days=35)
+    kept = set(days)
+    _prune(store.root / "labels", keep=kept)
+    _prune(store.root / "scores", keep=kept)
+    prune_archive(store.archive, settings.today, keep=test_days)
     logger.info("Wake learning night done: %s", json.dumps(summary))
     return summary
 
 
-def _prune(folder: Path, today: date, *, keep_days: int) -> None:
-    """Delete per-day caches older than ``keep_days``."""
-    oldest = (today - timedelta(days=keep_days)).isoformat()
+async def _train_night(
+    settings: NightSettings,
+    labelled: dict[str, tuple[list[dict[str, Any]], dict[str, list[float]], DayMoments]],
+    test_days: list[str],
+    train_days: list[str],
+    live_test: BenchResult,
+    shadow_test: BenchResult | None,
+    heads: list[Head],
+    summary: dict[str, Any],
+    rng: random.Random,
+) -> None:
+    """Train a challenger on every day kept but the test days, names someone vouched for only, and judge it there.
+
+    It becomes the shadow head only if, on the test days, it is clearly better than the live pair (and loses
+    none of the household's confirmed calls), and better than the current shadow.
+    """
+    store, main, main_threshold = settings.store, heads[0].name, settings.main_threshold
+    live = store.live()
+    per_day = max(1, min(NEGATIVES_PER_DAY, HOUSE_NEGATIVES // len(train_days)))
+    examples = []
+    for day in train_days:  # one day's features at a time: only the chosen windows are kept
+        if runs := day_runs(settings, day):
+            examples.append(day_examples(score_day(runs, []), runs, labelled[day][2].vouched_only(), rng, per_day))
+    noise = [_read_wav(path)[1] for day in train_days for event in labelled[day][0]
+             if event["kind"] == "background" and event.get("clip")
+             and (path := store.clip_path(event["clip"])).is_file()][:200]  # fmt: skip
+    examples.append(recording_examples(store, settings.model_dir, noise, rng))
+    examples.append(base_examples(settings.base_set))
+    windows = np.concatenate([pair[0] for pair in examples])
+    labels = np.concatenate([pair[1] for pair in examples])
+    negatives = np.flatnonzero(labels == 0)
+    if len(negatives) > MAX_NEGATIVES:
+        drop = np.array(rng.sample(list(negatives), len(negatives) - MAX_NEGATIVES))
+        keep = np.ones(len(labels), dtype=bool)
+        keep[drop] = False
+        windows, labels = windows[keep], labels[keep]
+    summary["trained_on"] = {
+        "days": len(train_days),
+        "calls": int((labels == 1).sum()),
+        "other": int((labels == 0).sum()),
+    }
+    # From the live head's weights: on 2026-11-03/04 that caught 44 of 76 calls (live 46), the main head's 35.
+    start = store.head_path(live) if live is not None and store.head_path(live).is_file() else None
+    challenger_file = train_challenger(settings, windows, labels, start)
+    del windows, labels
+    if challenger_file is None:
+        return
+    name = f"house-{settings.today:%Y%m%d}"
+    path = store.heads / f"{name}.onnx"
+    write_private(path, challenger_file.read_bytes())
+    challenger_file.unlink()
+    challenger = Head(path)
+    on_test = [(score_day(runs, [*heads, challenger], store.root / "scores" / day), labelled[day][2])
+               for day in test_days if (runs := day_runs(settings, day))]  # fmt: skip
+    # Its threshold: the one catching the most names on the test days firing no more than the live pair there.
+    choice = choose_threshold(on_test, main, main_threshold, name, max(live_test.all.fires_per_day, 1.0))
+    result = bench_result(on_test, main, main_threshold, name, choice[0]) if choice else None
+    summary["challenger"] = {"name": name, "threshold": choice[0] if choice else None,
+                             **(result.as_json() if result else {})}  # fmt: skip
+    if (
+        choice is not None
+        and result is not None
+        and beats_on_test(result, live_test)
+        and (shadow_test is None or better(result.all, shadow_test.all, 1, SHADOW_FIRES_SHARE))
+    ):
+        record = HeadRecord(name, choice[0], hashlib.sha256(path.read_bytes()).hexdigest(),
+                            datetime.now().isoformat(timespec="seconds"), result.all.as_json())  # fmt: skip
+        store.set_shadow(record)
+        store.withdraw_proposal()
+        summary["new_shadow"] = name
+        if settings.restart is not None:
+            await settings.restart()
+    else:
+        path.unlink(missing_ok=True)
+
+
+def _prune(folder: Path, *, keep: set[str]) -> None:
+    """Delete per-day caches of days no longer kept (here or in the archive)."""
     for path in folder.glob("*"):
-        if path.name[:10] < oldest:
+        if path.name[:10] not in keep:
             if path.is_dir():
                 for child in path.glob("*"):
                     child.unlink(missing_ok=True)
                 path.rmdir()
             else:
                 path.unlink(missing_ok=True)
+
+
+def train_weekday(value: str) -> int | None:
+    """Read ``WAKE_TRAIN_WEEKDAY``: 0 (Monday) to 6, or "off"; unset or unreadable is Monday."""
+    value = value.strip().lower()
+    if value in ("off", "never", "none"):
+        return None
+    return int(value) if value.isdigit() and int(value) <= 6 else 0
 
 
 def main() -> None:
@@ -956,6 +1105,7 @@ def main() -> None:
         seed_threshold=config.LOCAL_ACOUSTIC_WAKE_EXTRA_THRESHOLD,
         restart=restart if service else None,
         base_set=Path(base).expanduser() if (base := os.getenv("WAKE_BASE_SET", "").strip()) else None,
+        train_weekday=train_weekday(os.getenv("WAKE_TRAIN_WEEKDAY", "")),
     )
     if behind_privacy_prompt(settings.model_dir):
         logger.error("Wake models are in %s, where macOS would hold the night on a privacy prompt; move them out",

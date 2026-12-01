@@ -1,7 +1,7 @@
 # Feature: Wake learning
 
-- Status: `in-progress` (live on the Mac mini since 2026-10-31; first nights pending)
-- Last updated: 2026-11-03
+- Status: `in-progress` (live on the Mac mini since 2026-10-31; fixed test days and weekly training built 2026-12-01, not deployed yet)
+- Last updated: 2026-12-01
 - Plan: [wake-word-scoreboard.md](../plans/wake-word-scoreboard.md)
 - Related: [Wake word](wake-word.md), [Wake clip capture](wake-clip-capture.md), [Phone admin app](phone-admin-app.md)
 
@@ -14,8 +14,9 @@ Reachy's wake word improves from the household's own audio, measured instead of 
 - **Each night**, a job does four things:
   - labels the day's clips with the local speech server;
   - counts how many calls each head pair would have caught and how often it would have fired over whole days;
-  - trains a challenger;
-  - offers Eduardo a switch when the shadow head has clearly earned it.
+  - keeps the day in an archive past the clips' 14 days, so the fixed test days and training data stay;
+  - one night a week, trains a challenger and keeps it only if it beats the live head on the test days;
+  - offers Eduardo a switch when the shadow head has clearly earned it, after a week beside the live head.
 - **The household's part** happens in the phone admin app in under a minute: "He missed me", a short daily clip
   check, recording their own calls, and approving a switch.
 
@@ -140,24 +141,38 @@ The name check is a feature here, never the only label: in the 2026-10-29 benchm
   before and 1 s after them. The JSON keeps the keys `calls_caught` and `calls`.
 - **Fires per day.** Fires (one per 3 s) more than 20 s from his name or an unknown stretch, per 16 hours of
   listening.
-- **Switch offer.** The shadow pair must catch at least 2 more calls (and 5% more) than the live pair over the days
-  since the shadow started, with fires no higher than the live pair's plus 0.5 a day; or catch as many calls on at
-  most 80% of the live pair's fires (`SWITCH_FIRES_SHARE`). If it does not at its own threshold, the threshold
-  that catches the most calls on no more fires than live is tried (`shadow_switch`), and offered only if the
-  threshold picked on either half of those days, tested on the other half, caught as many calls as live there on
-  no more fires. The offer carries that threshold (`threshold` in the proposal) and the switch makes the head live
-  at it. On 2026-11-12 `house-20261108` fired more than live at its 0.85 and was never offered, while at 0.9 it
-  caught 77 of 111 calls against live's 66 on fewer fires; it was switched in by hand.
-- **Challenger.** It starts from the live head's weights (`scripts/wake_train.py` loads either head's shape) and
-  trains on every day but the newest two (`DEV_DAYS`; with only two days, the newest one). Its
-  threshold (0.4 to 0.99) is the one that catches the most calls on those two days without firing more than the
-  live pair, the quieter one on a tie. It becomes the shadow if it beats the current shadow there: more calls
-  without more fires, or as many on at most 90% of the fires (`SHADOW_FIRES_SHARE`). Until 2026-11-05 it was
-  tuned on the newest day alone: house-20261104 matched the live pair's 22 calls on the day it was tuned on and
-  caught 15 to the live pair's 24 the next day. A challenger also replaces a shadow that catches fewer calls
-  than the live pair when it catches more than that shadow, within the live pair's fires (`closer_to_live`).
-  On 2026-11-03/04 (76 calls), one started from the live head caught 44 at about 307 fires a day, one started
-  from the main head 35 at about 216; the live pair caught 46 at about 352, the shadow 37 at about 231.
+- **Test days** (`testset.json`, 2026-12-01). Every head is compared on the same fixed days, never trained on:
+  every other day of the oldest 14 the first time there are 14 (`TEST_DAYS`). On the mini these are 2026-11-17,
+  19, 21, 23, 25, 27 and 29, five of them with about 30 household answers. A head's numbers there are split by
+  kind of name (`BenchResult`): the household's `confirmed` calls, the wakes he `answered` (which the live pair
+  catches by construction, so they favour it) and the names only the speech model found (`speech_only`).
+  Before this, live was scored on 14 days, the shadow on the days since it started and the challenger on the
+  newest two, so the nightly numbers could not be compared.
+- **Archive** (`wake_learning/archive.py`). Each night keeps every past day's `events.jsonl`, the clips the
+  household answered about and its feature log under `wake-learning/archive/`, mirroring the app's folders. The
+  store and the night read a day from there once the app has deleted it. Other clips still go after 14 days.
+  Days stay 120 days (`archive.KEEP_DAYS`, about 150 MB of features a day); test days stay for good.
+- **Switch offer.** The shadow must have run beside the live pair for at least 7 days (`MIN_SHADOW_DAYS`) and
+  still beat it on the test days (`beats_on_test`). Then, over the days since the shadow started, it must catch
+  at least 2 more calls (and 5% more) than the live pair, with fires no higher than the live pair's plus 0.5 a day;
+  or catch as many calls on at most 80% of the live pair's fires (`SWITCH_FIRES_SHARE`). If it does not at its
+  own threshold, the threshold that catches the most calls on no more fires than live is tried
+  (`shadow_switch`), and offered only if the threshold picked on either half of those days, tested on the other
+  half, caught as many calls as live there on no more fires. The offer carries that threshold (`threshold` in the
+  proposal) and the switch makes the head live at it. On 2026-11-12 `house-20261108` fired more than live at its
+  0.85 and was never offered, while at 0.9 it caught 77 of 111 calls against live's 66 on fewer fires; it was
+  switched in by hand.
+- **Challenger** (one night a week, `WAKE_TRAIN_WEEKDAY`, Monday by default). It starts from the live head's
+  weights (`scripts/wake_train.py` loads either head's shape) and trains on every kept day but the test days,
+  so training data grows past 14 days; room-sound windows are shared out across the days (`HOUSE_NEGATIVES`).
+  Its names to learn are only those someone vouched for (`DayMoments.vouched_only`): the household's answers
+  and the wakes he answered. A name only the speech model found becomes unknown, since the household said no to
+  97 of 237 of those it was asked about; its "no name" on a fire stays a non-call, as a fire is rarely a call.
+  Its threshold (0.4 to 0.99) is the one that catches the most names on the test days without firing more than
+  the live pair there. It becomes the shadow only if, there, it is clearly better than the live pair (the
+  switch margin) and catches no fewer of the household's confirmed calls, and is better than the current
+  shadow. From 2026-11-12 to 12-01 the old rule, a challenger only had to beat the current shadow on the newest
+  two days, made six shadows in 19 nights and none ever caught up with the live head.
 - **Call labels.** Training labels a call's windows from the located name end to 0.65 s after it
   (`NAME_LABEL_SHIFT_S`, 0.4 s later than the name check's end): the main head reacts about 0.4 s after the end
   the name check finds, on 140 Mac recordings. Labelled where the check put it, challengers learned to fire on
@@ -172,10 +187,12 @@ The name check is a feature here, never the only label: in the 2026-10-29 benchm
 
 | Area | File | Contract |
 |------|------|----------|
-| Records | `wake_learning/store.py` | `WakeLearningStore(root, clips)`: `days`, `events(day)` (notes merged); `write_queue`/`queue`/`answer`/`answers`/`clip_audio` (answers `call`, `mention`, `not_call`, `unsure`; `ReviewItem.follow_up` asks "to him or about him?" after a yes; `queue` leaves out clips answered since the list was made); `write_scoreboard`/`scoreboard`; heads: `live`, `shadow`, `set_live`, `set_shadow`, `head_path`, `propose`, `proposal`, `mark_proposal_notified`, `decline`, `withdraw_proposal`, `switch`, `undoable`, `undo`, `history`; `save_recording`, `recordings_by_person`, `all_recordings`; `wake_features_directory()`, `wake_learning_directory()` |
+| Records | `wake_learning/store.py` | `WakeLearningStore(root, clips)`: `days`, `events(day)` (notes merged); `write_queue`/`queue`/`answer`/`answers`/`clip_audio` (answers `call`, `mention`, `not_call`, `unsure`; `ReviewItem.follow_up` asks "to him or about him?" after a yes; `queue` leaves out clips answered since the list was made); `write_scoreboard`/`scoreboard`; `days()` and `events(day)` include archived days, `clip_path(clip)`, `test_days`/`set_test_days`; heads: `live`, `shadow`, `set_live`, `set_shadow`, `head_path`, `propose`, `proposal`, `mark_proposal_notified`, `decline`, `withdraw_proposal`, `switch`, `undoable`, `undo`, `history`; `save_recording`, `recordings_by_person`, `all_recordings`; `wake_features_directory()`, `wake_learning_directory()` |
 | Feature log | `wake_learning/feature_log.py` | `WakeFeatureLog(directory, keep_days).add(frame)`; `read_runs(directory, day) -> [FeatureRun]`; `FeatureRun.windows(stride)`, `window_at(indices)` |
 | Takes | `wake_learning/takes.py` | `take_finished`, `voiced_span`, `level_db` |
-| Night | `wake_learning/nightly.py` | `run_night(NightSettings, NameCheck)`; `main()` is `reachy-wake-nightly` |
+| Night | `wake_learning/nightly.py` | `run_night(NightSettings, NameCheck)`; `main()` is `reachy-wake-nightly`; `ensure_test_days(store, days)`; `bench_result(days, main, threshold, extra, extra_threshold) -> BenchResult`; `beats_on_test`; `DayMoments.confirmed`, `answered`, `vouched`, `speech_only`, `vouched_only()` |
+| Archive | `wake_learning/archive.py` | `archive_day(clips, features, archive, day, answered_events)` (hard links, copies when it can't); `prune(archive, today, keep=test_days, keep_days=120)` |
+| Benchmark | `wake_learning/benchmark.py` | `reachy-wake-benchmark [head ...]`: one JSON line per head on the test days, at its own threshold and at the one firing no more than live, with `beats_live`; reads the night's labels, asks no speech server |
 | Trainer | `scripts/wake_train.py` | `--data dataset.npz (X float16 n×16×96, Y 0/1) --init reachy-official33.onnx --out head.onnx`; free batch size |
 | Detector | `acoustic_wake_word.py` | `from_directory(..., shadow_head=, shadow_threshold=, frame_observer=)`; `rearm()`; `WakeScoreEvent` |
 | Runtime | `hybrid_runtime.py` | `mark_missed(by=, who=) -> bool`; `mark_false_wake(by=, close=False) -> bool` (notes `said: "not_called"` on the latest wake's record, within 10 minutes); a sleep within 60 s of a wake notes `slept_after_s`; `record_name(wait_s=) -> (rate, samples) | None` (holds wakes meanwhile) |
@@ -189,14 +206,17 @@ The name check is a feature here, never the only label: in the 2026-10-29 benchm
 | `WAKE_FEATURES_KEEP_DAYS` | `30` | Days of feature log kept (about 9 MB per hour of listening). |
 | `WAKE_TRAINER_PYTHON` | (none) | A Python with `torch`, `onnx` and `numpy` for `scripts/wake_train.py`; without it the night labels, scores and offers switches but trains nothing. |
 | `WAKE_BASE_SET` | (none) | A saved training set (`.npz` with `X` 16x96 windows and `Y` 1, 0 or -1 for uncertain) mixed into every night's training. On the mini: `~/wake-retrain/base-richi-acav50k.npz`, the "Richie" head's set (synthetic calls and sound-alikes in macOS voices, plus 2026-10-27 to 10-29 room clips) and 50,000 random windows of openWakeWord's ACAV100M negative features (`davidscripka/openwakeword_features`, CC BY-NC-SA, in `~/wake-retrain/oww`). Missing or malformed, the night trains without it. |
+| `WAKE_TRAIN_WEEKDAY` | `0` | The night a challenger is trained: `0` (Monday, the night after Sunday) to `6`, or `off`. The other nights keep, label, score, offer switches and write the scoreboard. |
 | `ADMIN_APP_SERVICE` | (none) | The app's LaunchAgent label; the night restarts the app after choosing a new shadow head. |
 
 Files on the computer Reachy runs on (`~/.local/share/reachy_mini_conversation_app/`, owner-only):
 - `wake-features/<day>/<HHMMSSmmm>.f16`: the feature log.
 - `wake-learning/`, which holds:
   - `queue.json` and `answers.jsonl`;
-  - `scoreboard.json`;
-  - `labels/<day>.json` (name end times per clip);
+  - `scoreboard.json` (with each head's numbers on the test days, and the test days);
+  - `testset.json` (the test days, why and when they were fixed);
+  - `archive/clips/<day>/` (`events.jsonl` and the answered clips) and `archive/features/<day>/*.f16`;
+  - `labels/<day>.json` (name end times per clip, kept as long as the day);
   - `scores/<day>/<head digest>.npy`;
   - `models/{live,shadow,proposal}.json`, `models/history.jsonl` and `models/heads/*.onnx`;
   - `recordings/<person>/*.wav` and `recordings/recordings.jsonl`.
@@ -227,6 +247,9 @@ Files on the computer Reachy runs on (`~/.local/share/reachy_mini_conversation_a
 
 ## Constraints and gotchas
 
+- **What the test days can say.** Most household answers there are "no name" (130 of 168), and only 15 of the
+  38 confirmed calls fall while the feature log ran (it stops in a conversation), so `confirmed` is a guard, not
+  a measure. Clip checks on the test days add to it; a day's answers count wherever they are given.
 - **What the feature log measures.** It counts a head's fires, not false wakes. The name check and the
   transcript wake are not replayed, so "fires per day" is the acoustic stage only.
 - **Clip timing.** Events are timed with the wall clock when recorded (milliseconds after the audio); feature
@@ -250,7 +273,8 @@ Files on the computer Reachy runs on (`~/.local/share/reachy_mini_conversation_a
 | `tests/wake_learning/test_wake_store.py` | Queue and answers (latest wins, bad answers refused, a clip asked again); clip cut and confinement; switch (at the threshold it was offered at), undo and history; "not now" until the numbers change; recordings per person; events with notes merged |
 | `tests/wake_learning/test_feature_log.py` | Runs split by gaps, start times, windows and `window_at`; pruning |
 | `tests/wake_learning/test_takes.py` | When a take ends; voice span with margins; a far quiet call; level in dB |
-| `tests/wake_learning/test_nightly.py` | Locating names; the name check's spellings; models behind a privacy prompt; calls, non-calls and unknowns with answers winning; mentions ("not for me" over his name, "About him") as his name but no call and no false wake, and unknowns asked about; false wakes from "not for me" and a sleep at once, and no questions about them; fires and calls caught; the clips to check (order, cap, answered skipped; his name before a wake that answered, after missed calls; up to 15 transcript wakes the accurate check doubted, woken or dropped, 30 clips in all); the scoreboard's episodes; a transcript wake's name only where located, and not a missed call inside its own sentence; a whole night with a shadow head that earns a switch; a shadow offered at a stricter threshold that held up on either half, and not when it won on one half only; the switch margin; thresholds kept out of the trusted shortcut |
+| `tests/wake_learning/test_archive.py` | Old archived days deleted, test days kept |
+| `tests/wake_learning/test_nightly.py` | Days kept past the clips' purge and scored the same from the archive, with only the answered clip kept; test days fixed once as every other of the oldest 14; a challenger trained only on its weekday, off the test days, on the wake he answered and not the speech model's names, and kept for beating live there; a head that loses a confirmed call does not beat live; a shadow offered only after a week; locating names; the name check's spellings; models behind a privacy prompt; calls, non-calls and unknowns with answers winning; mentions ("not for me" over his name, "About him") as his name but no call and no false wake, and unknowns asked about; false wakes from "not for me" and a sleep at once, and no questions about them; fires and calls caught; the clips to check (order, cap, answered skipped; his name before a wake that answered, after missed calls; up to 15 transcript wakes the accurate check doubted, woken or dropped, 30 clips in all); the scoreboard's episodes; a transcript wake's name only where located, and not a missed call inside its own sentence; a whole night with a shadow head that earns a switch; a shadow offered at a stricter threshold that held up on either half, and not when it won on one half only; the switch margin; thresholds kept out of the trusted shortcut |
 | `tests/test_acoustic_wake_word.py` | Shadow fires reported, never waking; the model's float32 scores written to the records; feature frames; re-arming inside the cooldown; loading a shadow head |
 | `tests/test_hybrid_runtime.py` | A rejected wake keeps the stream (no reset) and hears a repeated call, and can't be marked false; fire records; missed marks; a false-wake mark closes its conversation and a sleep soon after is noted; recording a name holds wakes |
 | `tests/test_control_api.py` | `/wake/missed` (privacy refuses); `/wake/false`; `/wake/take` keeps only the voice, refuses quiet or long takes and when he can't record |

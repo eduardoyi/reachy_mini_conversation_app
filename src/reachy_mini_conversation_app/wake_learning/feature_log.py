@@ -127,12 +127,15 @@ class WakeFeatureLog:
 
 
 def read_runs(directory: Path, day: str) -> list[FeatureRun]:
-    """Return the day's runs in time order."""
+    """Return the day's runs in time order, their frames mapped from the files rather than read into memory."""
     runs = []
     for path in sorted((directory / day).glob(f"*{SUFFIX}")):
         try:
             stamp = datetime.strptime(f"{day} {path.stem}", "%Y-%m-%d %H%M%S%f")
-            values = np.fromfile(path, dtype="<f2")
+            if path.stat().st_size < FEATURES * 2:
+                continue
+            # Mapped, not read: a night reads weeks of days, about 150 MB each.
+            values = np.memmap(path, dtype="<f2", mode="r")
         except (OSError, ValueError) as error:
             logger.warning("Wake features %s unreadable: %s", path.name, type(error).__name__)
             continue

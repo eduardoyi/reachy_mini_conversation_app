@@ -4,7 +4,8 @@
   shadow fire, transcript wake, antenna wake or "missed me" mark and what came of it. No transcripts.
 - ``wake-features/<day>/`` (the app): the wake model's input features while it listens; not audio.
 - ``wake-learning/`` (the nightly job and the admin app): the clips to check and the answers, the scoreboard,
-  the wake heads (live, shadow, a proposed switch, history) and the household's voice recordings.
+  the wake heads (live, shadow, a proposed switch, history), the household's voice recordings, the test days
+  (``testset.json``) and ``archive/``, which keeps days past the clips' 14 (``wake_learning.archive``).
 """
 
 import io
@@ -137,17 +138,32 @@ class WakeLearningStore:
         self.clips = clips or wake_clips_directory()
         self.heads = root / "models" / "heads"
         self.recordings = root / "recordings"
+        self.archive = root / "archive"
         self._lock = threading.Lock()
 
     # ---- the app's record of wake events -------------------------------------------------------------------
     def days(self) -> list[str]:
-        """Return the days that have a wake event record, oldest first."""
-        return sorted(path.parent.name for path in self.clips.glob(f"*/{EVENTS_FILE}"))
+        """Return the days that have a wake event record, here or in the archive, oldest first."""
+        return sorted(
+            {
+                path.parent.name
+                for folder in (self.clips, self.archive / "clips")
+                for path in folder.glob(f"*/{EVENTS_FILE}")
+            }
+        )
+
+    def clip_path(self, clip: str) -> Path:
+        """Return where an event's clip (``<day>/<name>.wav``) is: the app's folder, or the archive's once gone."""
+        here = self.clips / clip
+        return here if here.is_file() else self.archive / "clips" / clip
 
     def events(self, day: str) -> list[dict[str, Any]]:
         """Return the day's wake events in time order, each with what came of it (its notes) merged in."""
         merged: dict[str, dict[str, Any]] = {}
-        for entry in read_lines(self.clips / day / EVENTS_FILE):
+        source = self.clips / day / EVENTS_FILE
+        if not source.is_file():
+            source = self.archive / "clips" / day / EVENTS_FILE
+        for entry in read_lines(source):
             event_id = entry.get("id")
             if not isinstance(event_id, str):
                 continue
@@ -285,6 +301,18 @@ class WakeLearningStore:
             for entry in read_lines(self.recordings / "recordings.jsonl")
             if (self.recordings / str(entry.get("file", ""))).is_file()
         ]
+
+    # ---- test days -----------------------------------------------------------------------------------------
+    def test_days(self) -> list[str]:
+        """Return the fixed days every head is compared on and none is trained on, or none before they are set."""
+        days = (_read_json(self.root / "testset.json") or {}).get("days")
+        return sorted(str(day) for day in days) if isinstance(days, list) else []
+
+    def set_test_days(self, days: list[str], why: str) -> None:
+        """Fix the test days (``why`` says who chose them and how)."""
+        write_private(
+            self.root / "testset.json", json.dumps({"days": sorted(days), "why": why, "at": _now()}).encode()
+        )
 
     # ---- scoreboard ----------------------------------------------------------------------------------------
     def write_scoreboard(self, scoreboard: dict[str, Any]) -> None:

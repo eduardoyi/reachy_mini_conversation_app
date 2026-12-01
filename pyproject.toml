@@ -67,6 +67,7 @@ reachy-mic-levels = "reachy_mini_conversation_app.mic_level_probe:main"
 reachy-wake-calibrate = "reachy_mini_conversation_app.wake_calibration:main"
 reachy-admin = "reachy_mini_conversation_app.admin.server:main"
 reachy-wake-nightly = "reachy_mini_conversation_app.wake_learning.nightly:main"
+reachy-wake-benchmark = "reachy_mini_conversation_app.wake_learning.benchmark:main"
 
 [tool.uv]
 exclude-newer = "7 days"
