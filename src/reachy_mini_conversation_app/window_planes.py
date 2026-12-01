@@ -1,0 +1,551 @@
+"""Show the planes seen from the living-room window on the e-ink screen.
+
+Every few seconds adsb.lol says which aircraft are near the window (asked at the window's position rounded to
+about 1 km, so the flat itself is never sent). Each aircraft is projected up to 30 s ahead from its speed, track
+and climb; it is in view when it is inside the window's view, above the rooftop line and within 30 km. The first
+plane coming into view gets its card, which stays while the plane is in view and a minute after, unless another
+plane is coming; a plane in view at under half the distance takes the screen over. Cards replace only the resting card or an earlier plane card. Each aircraft type and airline is
+drawn once by the image model, in the background the first time it is seen.
+
+Logs name flights only at debug level.
+"""
+
+import json
+import math
+import time
+import asyncio
+import logging
+from typing import Any, Callable, Awaitable
+from pathlib import Path
+from datetime import date, datetime
+from dataclasses import replace, dataclass
+
+import httpx
+
+from reachy_mini_conversation_app.privacy import PRIVACY
+from reachy_mini_conversation_app.eink_display import PLANES_DIR, EInkDisplay, render_window_plane
+
+
+logger = logging.getLogger(__name__)
+
+FEED_URL = "https://api.adsb.lol/v2/point/{latitude:.2f}/{longitude:.2f}/{radius}"
+FEED_RADIUS_NM = 20
+ROUTE_URL = "https://api.adsbdb.com/v0/callsign/{callsign}"
+USER_AGENT = "reachy-mini-conversation-app"
+FETCH_TIMEOUT_S = 8.0
+POLL_S = 5.0
+FAILED_POLL_S = 30.0
+# A low departure is in view for 30 s to 3 min and the TRMNL takes ~5 s to change, so the card goes up early.
+LEAD_S = 30.0
+LEAD_STEP_S = 5.0
+TAIL_S = 60.0
+# A plane dipping behind a building and coming out again, or one that gave the screen to a closer plane, gets no
+# second card: in a 30-minute replay that went back and forth six times between two planes (2026-12-01).
+SHOWN_AGAIN_AFTER_S = 15 * 60.0
+MAX_DISTANCE_M = 30_000.0
+CLEARANCE_DEG = 0.5  # the rooftop line is accurate to about a degree
+EARTH_RADIUS_M = 6_371_000.0
+# Light bends over the horizon: the usual surveying radius for refraction (k = 0.13).
+SIGHT_RADIUS_M = EARTH_RADIUS_M / (1 - 0.13)
+FEET = 0.3048
+KNOTS = 0.514444
+
+MONTHS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+TYPE_NAMES = {
+    "A19N": "Airbus A319neo",
+    "A20N": "Airbus A320neo",
+    "A21N": "Airbus A321neo",
+    "A318": "Airbus A318",
+    "A319": "Airbus A319",
+    "A320": "Airbus A320",
+    "A321": "Airbus A321",
+    "A332": "Airbus A330-200",
+    "A333": "Airbus A330-300",
+    "A338": "Airbus A330-800",
+    "A339": "Airbus A330-900",
+    "A343": "Airbus A340-300",
+    "A359": "Airbus A350-900",
+    "A35K": "Airbus A350-1000",
+    "A388": "Airbus A380",
+    "A400": "Airbus A400M",
+    "BCS1": "Airbus A220-100",
+    "BCS3": "Airbus A220-300",
+    "B737": "Boeing 737-700",
+    "B738": "Boeing 737-800",
+    "B739": "Boeing 737-900",
+    "B37M": "Boeing 737 MAX 7",
+    "B38M": "Boeing 737 MAX 8",
+    "B39M": "Boeing 737 MAX 9",
+    "B752": "Boeing 757-200",
+    "B763": "Boeing 767-300",
+    "B764": "Boeing 767-400",
+    "B772": "Boeing 777-200",
+    "B77W": "Boeing 777-300ER",
+    "B788": "Boeing 787-8",
+    "B789": "Boeing 787-9",
+    "B78X": "Boeing 787-10",
+    "B744": "Boeing 747-400",
+    "B748": "Boeing 747-8",
+    "E190": "Embraer E190",
+    "E195": "Embraer E195",
+    "E290": "Embraer E190-E2",
+    "E295": "Embraer E195-E2",
+    "E145": "Embraer ERJ-145",
+    "AT75": "ATR 72-500",
+    "AT76": "ATR 72-600",
+    "DH8D": "De Havilland Dash 8-400",
+    "CRJ9": "Bombardier CRJ900",
+    "C130": "Lockheed C-130 Hercules",
+    "C30J": "Lockheed C-130J Hercules",
+    "PC12": "Pilatus PC-12",
+}
+# adsbdb's names where they are not what the airline calls itself.
+AIRLINE_NAMES = {"TAP": "TAP Air Portugal"}
+# adsbdb gives English city names; these are the ones Spanish says differently.
+CITY_NAMES = {
+    "Lisbon": "Lisboa",
+    "Porto": "Oporto",
+    "London": "Londres",
+    "Seville": "Sevilla",
+    "Munich": "Múnich",
+    "Frankfurt am Main": "Fráncfort",
+    "Frankfurt": "Fráncfort",
+    "Hamburg": "Hamburgo",
+    "Berlin": "Berlín",
+    "Cologne": "Colonia",
+    "Dusseldorf": "Düsseldorf",
+    "Geneva": "Ginebra",
+    "Zurich": "Zúrich",
+    "Basel": "Basilea",
+    "Brussels": "Bruselas",
+    "Amsterdam": "Ámsterdam",
+    "Copenhagen": "Copenhague",
+    "Stockholm": "Estocolmo",
+    "Warsaw": "Varsovia",
+    "Prague": "Praga",
+    "Vienna": "Viena",
+    "Rome": "Roma",
+    "Milan": "Milán",
+    "Naples": "Nápoles",
+    "Venice": "Venecia",
+    "Florence": "Florencia",
+    "Turin": "Turín",
+    "Athens": "Atenas",
+    "Istanbul": "Estambul",
+    "Marseille": "Marsella",
+    "Nice": "Niza",
+    "Bordeaux": "Burdeos",
+    "Luxembourg": "Luxemburgo",
+    "Edinburgh": "Edimburgo",
+    "Cairo": "El Cairo",
+    "New York": "Nueva York",
+    "Philadelphia": "Filadelfia",
+    "Montreal": "Montreal",
+    "Moscow": "Moscú",
+}
+
+
+@dataclass(frozen=True)
+class Window:
+    """Where the window is and what it sees: the rooftop line as (bearing, elevation) pairs from left to right."""
+
+    latitude: float
+    longitude: float
+    eye_altitude_m: float  # above mean sea level
+    geoid_height_m: float  # GNSS heights are measured from the ellipsoid, this far below mean sea level here
+    place: str
+    rooftops: tuple[tuple[float, float], ...]  # bearings increase from left to right, past 360 across north
+
+    def horizon(self, bearing: float) -> float | None:
+        """Return the rooftop elevation at ``bearing``, or None when the window does not look that way."""
+        first, last = self.rooftops[0][0], self.rooftops[-1][0]
+        bearing %= 360
+        if bearing < first:
+            bearing += 360
+        if bearing > last:
+            return None
+        for (left, low), (right, high) in zip(self.rooftops, self.rooftops[1:]):
+            if left <= bearing <= right:
+                return low if right == left else low + (high - low) * (bearing - left) / (right - left)
+        return None
+
+    def sees(self, bearing: float, elevation: float, distance_m: float) -> bool:
+        """Whether something at these angles and distance is in view above the rooftops."""
+        horizon = self.horizon(bearing)
+        return horizon is not None and elevation >= horizon + CLEARANCE_DEG and distance_m <= MAX_DISTANCE_M
+
+
+def load_window(path: Path) -> Window:
+    """Read the window file; raises ValueError (or OSError) when it is missing or malformed."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("the window file must hold a JSON object")
+    rooftops: list[tuple[float, float]] = []
+    for pair in raw.get("rooftops") or []:
+        bearing, elevation = float(pair[0]), float(pair[1])
+        while rooftops and bearing < rooftops[-1][0]:
+            bearing += 360
+        rooftops.append((bearing, elevation))
+    if len(rooftops) < 2:
+        raise ValueError("the window file needs at least two rooftop points")
+    return Window(
+        latitude=float(raw["latitude"]),
+        longitude=float(raw["longitude"]),
+        eye_altitude_m=float(raw.get("eye_altitude_m", 0.0)),
+        geoid_height_m=float(raw.get("geoid_height_m", 0.0)),
+        place=str(raw.get("place") or ""),
+        rooftops=tuple(rooftops),
+    )
+
+
+@dataclass(frozen=True)
+class Aircraft:
+    """One aircraft from the feed, with its altitude above mean sea level."""
+
+    hex: str
+    callsign: str
+    registration: str
+    type_code: str
+    latitude: float
+    longitude: float
+    altitude_m: float
+    speed_mps: float
+    track_deg: float
+    climb_mps: float
+
+
+def _number(value: Any) -> float | None:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def parse_aircraft(body: Any, geoid_height_m: float) -> list[Aircraft]:
+    """Return the airborne aircraft with a position and altitude in an adsb.lol answer."""
+    found = []
+    for entry in body.get("ac") or [] if isinstance(body, dict) else []:
+        if not isinstance(entry, dict) or not isinstance(entry.get("hex"), str):
+            continue
+        latitude, longitude = _number(entry.get("lat")), _number(entry.get("lon"))
+        if latitude is None or longitude is None or entry.get("alt_baro") == "ground":
+            continue
+        geometric, barometric = _number(entry.get("alt_geom")), _number(entry.get("alt_baro"))
+        if geometric is not None:
+            altitude_m = geometric * FEET - geoid_height_m
+        elif barometric is not None:
+            altitude_m = barometric * FEET
+        else:
+            continue
+        climb = _number(entry.get("geom_rate"))
+        climb = _number(entry.get("baro_rate")) if climb is None else climb
+        found.append(
+            Aircraft(
+                hex=entry["hex"],
+                callsign=str(entry.get("flight") or "").strip(),
+                registration=str(entry.get("r") or "").strip(),
+                type_code=str(entry.get("t") or "").strip(),
+                latitude=latitude,
+                longitude=longitude,
+                altitude_m=altitude_m,
+                speed_mps=(_number(entry.get("gs")) or 0.0) * KNOTS,
+                track_deg=_number(entry.get("track")) or 0.0,
+                climb_mps=(climb or 0.0) * FEET / 60,
+            )
+        )
+    return found
+
+
+def look_angles(window: Window, latitude: float, longitude: float, altitude_m: float) -> tuple[float, float, float]:
+    """Return the bearing and elevation (degrees) and distance (m) of a point seen from the window."""
+    lat1, lon1, lat2, lon2 = map(math.radians, (window.latitude, window.longitude, latitude, longitude))
+    dlon = lon2 - lon1
+    bearing = math.degrees(
+        math.atan2(
+            math.sin(dlon) * math.cos(lat2),
+            math.cos(lat1) * math.sin(lat2) - math.sin(lat1) * math.cos(lat2) * math.cos(dlon),
+        )
+    )
+    half = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    distance = 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(half)))
+    drop = distance**2 / (2 * SIGHT_RADIUS_M)
+    elevation = math.degrees(math.atan2(altitude_m - window.eye_altitude_m - drop, distance))
+    return bearing % 360, elevation, distance
+
+
+def projected(aircraft: Aircraft, seconds: float) -> tuple[float, float, float]:
+    """Return where ``aircraft`` will be after ``seconds`` at its current speed, track and climb."""
+    travelled = aircraft.speed_mps * seconds
+    track = math.radians(aircraft.track_deg)
+    latitude = aircraft.latitude + math.degrees(travelled * math.cos(track) / EARTH_RADIUS_M)
+    longitude = aircraft.longitude + math.degrees(
+        travelled * math.sin(track) / (EARTH_RADIUS_M * math.cos(math.radians(aircraft.latitude)))
+    )
+    return latitude, longitude, aircraft.altitude_m + aircraft.climb_mps * seconds
+
+
+def seconds_until_seen(window: Window, aircraft: Aircraft) -> float | None:
+    """Return 0 when ``aircraft`` is in view, the seconds until it will be (up to LEAD_S), else None."""
+    steps = int(LEAD_S / LEAD_STEP_S)
+    for step in range(steps + 1):
+        seconds = step * LEAD_STEP_S
+        if window.sees(*look_angles(window, *projected(aircraft, seconds))):
+            return seconds
+    return None
+
+
+@dataclass(frozen=True)
+class Route:
+    """Who flies a callsign and between which cities (Spanish names)."""
+
+    airline: str
+    origin: str
+    destination: str
+
+
+def parse_route(body: Any) -> Route | None:
+    """Return the route in an adsbdb callsign answer, or None when it has none."""
+    route = (body.get("response") or {}) if isinstance(body, dict) else {}
+    flight = route.get("flightroute") if isinstance(route, dict) else None
+    if not isinstance(flight, dict):
+        return None
+
+    def city(end: Any) -> str:
+        name = str(end.get("municipality") or "") if isinstance(end, dict) else ""
+        return CITY_NAMES.get(name, name)
+
+    airline = flight.get("airline")
+    return Route(
+        airline=str(airline.get("name") or "") if isinstance(airline, dict) else "",
+        origin=city(flight.get("origin")),
+        destination=city(flight.get("destination")),
+    )
+
+
+def _thousands(value: int) -> str:
+    return f"{value:,}".replace(",", ".")
+
+
+def card_text(aircraft: Aircraft, route: Route | None, window: Window) -> dict[str, str]:
+    """Return the card's words for ``aircraft`` as it is now: airline, type, route, height and distance."""
+    airline = AIRLINE_NAMES.get(aircraft.callsign[:3]) if aircraft.callsign[:3].isalpha() else None
+    _, _, distance = look_angles(window, aircraft.latitude, aircraft.longitude, aircraft.altitude_m)
+    height = max(0, round(aircraft.altitude_m / 10) * 10)
+    away = f"a {round(distance / 100) * 100} m" if distance < 1000 else f"a {round(distance / 1000)} km"
+    return {
+        "airline": airline or (route.airline if route is not None else ""),
+        "aircraft": TYPE_NAMES.get(aircraft.type_code, aircraft.type_code),
+        "origin": route.origin if route is not None else "",
+        "destination": route.destination if route is not None else "",
+        "facts": f"{_thousands(height)} m de altura  ·  {away}",
+    }
+
+
+def plane_subject(text: dict[str, str], type_code: str) -> str | None:
+    """Return what to draw for a card (the type in its livery), or None for a type we cannot name."""
+    if type_code not in TYPE_NAMES:
+        return None
+    if text["airline"]:
+        return f"{text['aircraft']} in {text['airline']} livery"
+    return f"{text['aircraft']} in a plain white livery with no airline markings"
+
+
+class WindowPlanes:
+    """Keeps the e-ink screen on the plane in view of the window, and on the resting card when there is none."""
+
+    def __init__(
+        self,
+        display: EInkDisplay,
+        window: Window,
+        fetch_aircraft: Callable[[], Awaitable[list[Aircraft]]],
+        fetch_route: Callable[[str], Awaitable[Route | None]],
+        *,
+        privacy_on: Callable[[], bool] = lambda: PRIVACY.on,
+        now: Callable[[], datetime] = datetime.now,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        """Watch ``window`` with ``fetch_aircraft``; ``fetch_route`` looks up a callsign's airline and cities."""
+        self._display = display
+        self._window = window
+        self._fetch_aircraft = fetch_aircraft
+        self._fetch_route = fetch_route
+        self._privacy_on = privacy_on
+        self._now = now
+        self._clock = clock
+        self._shown: str | None = None  # the hex code of the plane on the screen
+        self._card: dict[str, str] = {}
+        self._subject: str | None = None
+        self._has_picture = False
+        self._left_at: float | None = None
+        self._shown_at: dict[str, float] = {}
+        self._day: date | None = None
+        self._seen_today: set[str] = set()
+        self._routes: dict[str, Route | None] = {}
+        self._not_drawn: set[str] = set()
+        self._drawing: asyncio.Task[None] | None = None
+        self._failing = False
+
+    async def run(self) -> None:
+        """Watch until cancelled."""
+        logger.info("Planes out the window enabled")
+        while True:
+            try:
+                delay = await self.check()
+            except asyncio.CancelledError:
+                raise
+            except Exception as error:  # the watcher must outlive any one bad answer
+                logger.warning("Window planes check failed: %s", type(error).__name__)
+                delay = FAILED_POLL_S
+            await asyncio.sleep(delay)
+
+    async def check(self) -> float:
+        """Look at the sky once, update the screen, and return the seconds until the next look."""
+        today = self._now().date()
+        if today != self._day:
+            self._day, self._seen_today, self._routes, self._not_drawn = today, set(), {}, set()
+        owner = self._display.owner()
+        if self._privacy_on():
+            if owner == "plane":
+                self._display.show_home()
+            self._shown = None
+            return POLL_S
+        if owner != "plane":
+            if self._shown is not None:  # something else took the screen; the plane may show again after it
+                self._shown_at.pop(self._shown, None)
+            self._shown = None
+            if owner != "home":
+                return POLL_S
+        try:
+            aircraft = await self._fetch_aircraft()
+        except (httpx.HTTPError, ValueError) as error:
+            log = logger.debug if self._failing else logger.warning
+            log("Plane feed unavailable: %s", type(error).__name__)
+            self._failing = True
+            return FAILED_POLL_S
+        self._failing = False
+        now = self._clock()
+        coming = sorted(
+            (
+                (eta, plane)
+                for plane in aircraft
+                if plane.hex == self._shown or now - self._shown_at.get(plane.hex, -math.inf) >= SHOWN_AGAIN_AFTER_S
+                if (eta := seconds_until_seen(self._window, plane)) is not None
+            ),
+            key=lambda pair: pair[0],
+        )
+        current = next((plane for _, plane in coming if plane.hex == self._shown), None)
+        if current is not None:
+            self._left_at = None
+            closer = self._much_closer(current, [plane for eta, plane in coming if eta == 0])
+            if closer is not None:
+                await self._show(0.0, closer)
+                return POLL_S
+            if not self._has_picture and self._subject is not None:
+                picture = self._display.kept_drawing(self._subject, PLANES_DIR)
+                if picture is not None:  # its drawing has just been made
+                    self._has_picture = True
+                    self._display.show(render_window_plane(picture, **self._card), owner="plane")
+            return POLL_S
+        if coming:
+            await self._show(*coming[0])
+        elif owner == "plane":
+            self._left_at = self._left_at if self._left_at is not None else now
+            if self._shown is None or now - self._left_at >= TAIL_S:  # None: a card from before a restart
+                logger.info("No plane in view; back to the resting card")
+                self._display.show_home()
+                self._shown = None
+        return POLL_S
+
+    def _much_closer(self, current: Aircraft, in_view: list[Aircraft]) -> Aircraft | None:
+        """Return a plane in view at under half the current one's distance: the one people are looking at."""
+
+        def distance(plane: Aircraft) -> float:
+            return look_angles(self._window, plane.latitude, plane.longitude, plane.altitude_m)[2]
+
+        nearest = min(in_view, key=distance, default=None)
+        if nearest is None or nearest.hex == current.hex or distance(nearest) * 2 >= distance(current):
+            return None
+        return nearest
+
+    async def _show(self, eta: float, aircraft: Aircraft) -> None:
+        route = await self._route(aircraft.callsign)
+        latitude, longitude, altitude_m = projected(aircraft, eta)  # its height and distance once in view
+        text = card_text(
+            replace(aircraft, latitude=latitude, longitude=longitude, altitude_m=altitude_m), route, self._window
+        )
+        self._seen_today.add(aircraft.hex)
+        moment = self._now()
+        footer = [aircraft.registration, f"Nº {len(self._seen_today)} de hoy", self._window.place]
+        self._card = {
+            **text,
+            "stamp": f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}  ·  {moment:%H:%M}",
+            "footer": "  ·  ".join(part for part in footer if part),
+        }
+        self._subject = plane_subject(text, aircraft.type_code)
+        picture = None
+        if self._subject is not None:
+            picture = self._display.kept_drawing(self._subject, PLANES_DIR)
+            if picture is None:
+                self._draw(self._subject)
+        self._has_picture = picture is not None
+        self._display.show(render_window_plane(picture, **self._card), owner="plane")
+        self._shown, self._left_at = aircraft.hex, None
+        self._shown_at[aircraft.hex] = self._clock()
+        logger.info("Plane card shown (%s)", "with its drawing" if picture is not None else "no drawing")
+        logger.debug("Plane card: %s %s", aircraft.callsign, aircraft.type_code)
+
+    async def _route(self, callsign: str) -> Route | None:
+        if not callsign:
+            return None
+        if callsign not in self._routes:
+            try:
+                self._routes[callsign] = await self._fetch_route(callsign)
+            except (httpx.HTTPError, ValueError) as error:
+                logger.info("Route lookup failed: %s", type(error).__name__)
+                return None
+        return self._routes[callsign]
+
+    def _draw(self, subject: str) -> None:
+        """Start drawing ``subject`` in the background, one at a time, trying each subject once a day."""
+        if subject in self._not_drawn or (self._drawing is not None and not self._drawing.done()):
+            return
+        self._not_drawn.add(subject)
+
+        async def draw() -> None:
+            try:
+                await self._display.drawing(subject, PLANES_DIR)
+                logger.info("Plane drawn for the library")
+            except Exception as error:  # a failed drawing leaves the card without one
+                logger.warning("Plane drawing failed: %s", type(error).__name__)
+
+        self._drawing = asyncio.create_task(draw())
+
+
+def adsb_fetcher(
+    window: Window, transport: httpx.AsyncBaseTransport | None = None
+) -> Callable[[], Awaitable[list[Aircraft]]]:
+    """Return a fetch for the aircraft near ``window``, asked at its position rounded to about 1 km."""
+    url = FEED_URL.format(latitude=window.latitude, longitude=window.longitude, radius=FEED_RADIUS_NM)
+
+    async def fetch() -> list[Aircraft]:
+        async with httpx.AsyncClient(
+            timeout=FETCH_TIMEOUT_S, transport=transport, headers={"User-Agent": USER_AGENT}
+        ) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+            return parse_aircraft(response.json(), window.geoid_height_m)
+
+    return fetch
+
+
+def route_fetcher(transport: httpx.AsyncBaseTransport | None = None) -> Callable[[str], Awaitable[Route | None]]:
+    """Return a lookup of a callsign's route on adsbdb."""
+
+    async def fetch(callsign: str) -> Route | None:
+        async with httpx.AsyncClient(
+            timeout=FETCH_TIMEOUT_S, transport=transport, headers={"User-Agent": USER_AGENT}
+        ) as client:
+            response = await client.get(ROUTE_URL.format(callsign=callsign))
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            return parse_route(response.json())
+
+    return fetch

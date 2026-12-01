@@ -34,6 +34,7 @@ from reachy_mini_conversation_app.usage_costs import get_ledger
 from reachy_mini_conversation_app.eink_display import (
     WIDTH,
     HEIGHT,
+    PLANES_DIR,
     LESSONS_DIR,
     DRAWINGS_DIR,
     MAX_PNG_BYTES,
@@ -54,6 +55,7 @@ from reachy_mini_conversation_app.eink_display import (
     render_game_prompt,
     render_now_playing,
     render_game_picture,
+    render_window_plane,
 )
 from reachy_mini_conversation_app.web_pictures import WebPicture, PictureError
 
@@ -768,6 +770,67 @@ async def test_gpt_image_models_draw_through_openai(tmp_path: Path) -> None:
     assert record["feature"] == "display_drawing"
     assert record["tokens"] == {"input_text": 191, "input_image": 768, "output_image": 301}
     assert record["cost_usd"] is not None
+
+
+@pytest.mark.asyncio
+async def test_planes_are_drawn_wide_once_and_kept_apart(tmp_path: Path) -> None:
+    """A plane is a 3:2 side view in its livery, kept in planes/ with its own cost line, drawn only once."""
+    images = _FakeImages(_jpeg())
+    display = _openai_display(tmp_path, images)
+    subject = "Airbus A321neo in TAP Air Portugal livery"
+    assert display.kept_drawing(subject, PLANES_DIR) is None
+
+    await display.drawing(subject, PLANES_DIR)
+    await display.drawing(subject, PLANES_DIR)
+
+    assert len(images.calls) == 1
+    prompt, size = images.calls[0][1]["prompt"], images.calls[0][1]["size"]
+    assert subject in prompt and "side-view" in prompt and "no registration marks" in prompt
+    assert size == "1536x1024"
+    assert get_ledger().entries()[-1]["feature"] == "display_plane"
+    assert display.kept_drawing(subject, PLANES_DIR) is not None
+    assert not (tmp_path / DRAWINGS_DIR).exists()
+
+
+def _side_view() -> Image.Image:
+    """Return a red-tailed white plane with a faint outline on white, like the image model's drawings."""
+    image = Image.new("RGB", (720, 480), (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((60, 200, 660, 260), fill=(250, 250, 250), outline=(240, 240, 240))
+    draw.polygon([(60, 200), (60, 120), (130, 200)], fill=(212, 28, 41))
+    return image.convert("L")
+
+
+def test_a_window_plane_card_is_a_print_on_black() -> None:
+    """The plane is cut out of its white background onto black, its dark tail lifted to show, the words below."""
+    png = render_window_plane(
+        _side_view(),
+        airline="TAP Air Portugal",
+        aircraft="Airbus A321neo",
+        origin="Lisboa",
+        destination="Washington",
+        facts="590 m de altura  ·  a 4 km",
+        stamp="1 dic 2026  ·  11:11",
+        footer="CS-TXI  ·  Nº 23 de hoy  ·  Parque das Nações, Lisboa",
+    )
+
+    assert len(png) <= MAX_PNG_BYTES
+    screen = _decoded(png).convert("L")
+    assert screen.getpixel((5, 100)) == 0  # the drawing's white background became the card's black
+    plane = screen.crop((40, 70, 760, 270))
+    assert max(value for _, value in plane.getcolors() or []) == 255  # the fuselage stays white
+    tail = screen.crop((60, 90, 110, 150)).getcolors() or []
+    assert sum(count for count, value in tail if value > 0) > sum(count for count, value in tail if value == 0) / 4
+
+
+def test_a_window_plane_card_without_a_drawing_or_route_still_reads() -> None:
+    """A private plane with no drawing yet shows its type and facts; long names shrink to fit."""
+    png = render_window_plane(None, airline="", aircraft="Pilatus PC-12", facts="1.200 m de altura  ·  a 8 km")
+    long = render_window_plane(
+        None, airline="Compagnie Aérienne Internationale de Transport Régional", aircraft="Airbus A220-300"
+    )
+    assert len(png) <= MAX_PNG_BYTES and len(long) <= MAX_PNG_BYTES
+    assert {value for _, value in _decoded(png).convert("L").getcolors() or []} <= {0, 85, 170, 255}
 
 
 @pytest.mark.asyncio

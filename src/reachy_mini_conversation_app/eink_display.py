@@ -98,6 +98,21 @@ PHOTO_EDIT_PROMPT = (
 DRAWINGS_DIR = "drawings-v3"
 # Drawings a game shows (the treasure hunt's ball, shoe, Lego): kept apart so the gallery does not list them.
 GAME_PICTURES_DIR = "game-pictures"
+# Planes out the window: one side view per aircraft type and livery, drawn once and kept. Medium quality at 3:2 drew
+# an exact TAP A321neo (doors, sharklets, livery) in 15 s and 343 image tokens, as good as high quality at 8x the
+# tokens; without "no registration marks" the model invents one (2026-12-01).
+PLANES_DIR = "planes"
+PLANE_PROMPT = (
+    "Exact side-view profile illustration (orthographic elevation, no perspective) of {plane}, nose pointing right, "
+    "landing gear retracted, flying. Aviation-poster technical illustration: accurate proportions, door layout, "
+    "engines and wingtips of this exact aircraft type, flat clean colour areas, crisp fine outlines, cabin windows as "
+    "a neat row, subtle panel lines. The whole aircraft fits in the frame with generous margin. Plain pure white "
+    "background, no ground, no shadow, no clouds, no frame, no registration marks, no caption or text other than "
+    "the livery's own titles."
+)
+PLANE_IMAGE_SIZE: Any = "1536x1024"
+# Planes are drawn in the background, so they may take longer than a drawing someone waits for.
+PLANE_TIMEOUT_S = 60.0
 # Drawing lessons are one 2x2 "how to draw" sheet cut into its panels: separate drawings per step never showed the
 # same drawing growing (six subjects, 2026-10-30). Without "including the last one" the last panel came back all
 # black; asked for faces only on animals, houses and rockets still got them.
@@ -513,6 +528,91 @@ def render_now_playing(art: Image.Image | None, title: str, artist: str = "", al
     top += 44
     for lines, font, fill in blocks:
         top = _draw_lines(draw, lines, font, left=left, width=width, top=top, fill=fill) + gaps
+    return encode_png(canvas)
+
+
+@functools.lru_cache(maxsize=16)
+def _serif(size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(str(_ASSETS / "Bask-Regular.ttf"), size)
+
+
+def _cut_out(picture: Image.Image) -> tuple[Image.Image, Image.Image]:
+    """Return ``picture`` cropped to its subject and a mask of the subject: the white touching the edges is left out."""
+    gray = picture.convert("L")
+    # The subject is grown by 2 px before the fill and shrunk back after, so the fill cannot leak into a white
+    # fuselage through gaps in its faint outline.
+    regions = gray.point(lambda value: 255 if value > 246 else 0).filter(ImageFilter.MinFilter(5))
+    for corner in ((0, 0), (gray.width - 1, 0), (0, gray.height - 1), (gray.width - 1, gray.height - 1)):
+        if regions.getpixel(corner) == 255:
+            ImageDraw.floodfill(regions, corner, 128)
+    mask = regions.point(lambda value: 0 if value == 128 else 255).filter(ImageFilter.MinFilter(5))
+    box = mask.getbbox() or (0, 0, gray.width, gray.height)
+    return gray.crop(box), mask.crop(box)
+
+
+def render_window_plane(
+    picture: Image.Image | None,
+    *,
+    airline: str,
+    aircraft: str = "",
+    origin: str = "",
+    destination: str = "",
+    facts: str = "",
+    stamp: str = "",
+    footer: str = "",
+) -> bytes:
+    """Render a plane seen from the window: its side view on black, the airline, type and route, like a print."""
+    canvas = Image.new("L", (WIDTH, HEIGHT), 0)
+    draw = ImageDraw.Draw(canvas)
+    left, right = 40, WIDTH - 40
+    _spaced(draw, left, 34, "DESDE LA VENTANA", _serif(15), 4, _LIGHT_GREY)
+    if stamp:
+        stamp = _latin(stamp).upper()
+        _spaced(draw, right - _spaced_width(stamp, _serif(15), 3), 34, stamp, _serif(15), 3, _LIGHT_GREY)
+    top = 300
+    if picture is not None:
+        plane, mask = _cut_out(picture)
+        scale = min(720 / plane.width, 200 / plane.height)
+        size = (round(plane.width * scale), round(plane.height * scale))
+        plane, mask = plane.resize(size, Image.Resampling.LANCZOS), mask.resize(size, Image.Resampling.LANCZOS)
+        palette = Image.new("P", (1, 1))
+        palette.putpalette([level for level in (0, 85, 170, 255) for _ in range(3)])
+        # Lifted so dark livery colours (TAP's red tail) stay visible on black; white stays white.
+        plane = plane.point(lambda value: 60 + value * 195 // 255)
+        dots = plane.convert("RGB").quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG).convert("L")
+        canvas.paste(dots, ((WIDTH - size[0]) // 2, 70 + (200 - size[1]) // 2), mask.point(lambda v: 255 * (v > 110)))
+        left = (WIDTH - size[0]) // 2
+    else:
+        top = 150
+    title = _latin(airline or aircraft)
+    title_font = _serif(34)
+    while title_font.size > 24 and title_font.getlength(title) > right - left:
+        title_font = _serif(title_font.size - 2)
+    draw.text((left, top), title, font=title_font, fill=255)
+    if airline and aircraft:
+        kind = f"·  {_latin(aircraft)}"
+        x = left + title_font.getlength(title) + 14
+        if x + _serif(22).getlength(kind) <= right:
+            draw.text((x, top + title_font.size - 24), kind, font=_serif(22), fill=_LIGHT_GREY)
+        else:
+            top += 8
+            draw.text((left, top + title_font.size + 4), _latin(aircraft), font=_serif(22), fill=_LIGHT_GREY)
+            top += 30
+    top += 50
+    if origin and destination:
+        font = _serif(26)
+        draw.text((left, top), _latin(origin), font=font, fill=255)
+        x = left + font.getlength(_latin(origin)) + 16
+        middle = top + 17
+        draw.line([(x, middle), (x + 34, middle)], fill=255, width=2)
+        draw.polygon([(x + 37, middle), (x + 27, middle - 6), (x + 27, middle + 6)], fill=255)
+        draw.text((x + 52, top), _latin(destination), font=font, fill=255)
+        top += 40
+    if facts:
+        draw.text((left, top), _latin(facts), font=_serif(18), fill=_LIGHT_GREY)
+    draw.line([(40, HEIGHT - 44), (WIDTH - 40, HEIGHT - 44)], fill=_GREY, width=1)
+    if footer:
+        _spaced(draw, 40, HEIGHT - 26, _latin(footer).upper(), _serif(13), 3, _LIGHT_GREY)
     return encode_png(canvas)
 
 
@@ -1153,24 +1253,40 @@ class EInkDisplay:
 
     async def drawing(self, subject: str, folder: str = DRAWINGS_DIR) -> Image.Image:
         """Return a drawing of ``subject``: from the cache in ``folder``, else a new one kept there."""
-        path = self._cache_dir / folder / f"{_cache_key(subject)}.png"
-        if path.is_file():
-            with Image.open(path) as cached:
-                return cached.convert("L")
-        picture = await self._generate(DRAWING_PROMPT.format(subject=subject), None, "display_drawing", "the drawing")
-        path.parent.mkdir(parents=True, exist_ok=True)
+        kept = self.kept_drawing(subject, folder)
+        if kept is not None:
+            return kept
+        if folder == PLANES_DIR:
+            picture = await self._generate(
+                PLANE_PROMPT.format(plane=subject),
+                None,
+                "display_plane",
+                "the plane",
+                size=PLANE_IMAGE_SIZE,
+                timeout_s=PLANE_TIMEOUT_S,
+            )
+        else:
+            picture = await self._generate(
+                DRAWING_PROMPT.format(subject=subject), None, "display_drawing", "the drawing"
+            )
         info = PngInfo()
         info.add_text("subject", subject[:300])  # the file name is cut short; the admin app's gallery shows this
+        path = self._cache_dir / folder / f"{_cache_key(subject)}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
         picture.save(path, pnginfo=info)
         return picture
 
-    def game_picture(self, subject: str) -> Image.Image | None:
-        """Return the kept game drawing of ``subject``, or None when it has not been made (never waits for one)."""
-        path = self._cache_dir / GAME_PICTURES_DIR / f"{_cache_key(subject)}.png"
+    def kept_drawing(self, subject: str, folder: str) -> Image.Image | None:
+        """Return the kept drawing of ``subject`` in ``folder``, or None when it has not been made (never waits)."""
+        path = self._cache_dir / folder / f"{_cache_key(subject)}.png"
         if not path.is_file():
             return None
         with Image.open(path) as cached:
             return cached.convert("L")
+
+    def game_picture(self, subject: str) -> Image.Image | None:
+        """Return the kept game drawing of ``subject``, or None when it has not been made (never waits for one)."""
+        return self.kept_drawing(subject, GAME_PICTURES_DIR)
 
     async def draw_game_pictures(self, subjects: list[str]) -> None:
         """Make the game drawings of ``subjects`` not made yet, one at a time; a failure leaves that one out."""
@@ -1296,13 +1412,23 @@ class EInkDisplay:
         """Redraw a camera photo with ``edit`` in the drawing style; nothing is cached."""
         return await self._generate(PHOTO_EDIT_PROMPT.format(edit=edit), jpeg, "display_photo_edit", "the edit")
 
-    async def _generate(self, prompt: str, photo: bytes | None, feature: str, what: str) -> Image.Image:
+    async def _generate(
+        self,
+        prompt: str,
+        photo: bytes | None,
+        feature: str,
+        what: str,
+        *,
+        size: Any = OPENAI_IMAGE_SIZE,  # Any for the reason OPENAI_IMAGE_SIZE is
+        timeout_s: float | None = None,  # DRAWING_TIMEOUT_S
+    ) -> Image.Image:
         """Ask the image model for one picture, record its cost, and return it cleaned for four grays."""
+        timeout_s = DRAWING_TIMEOUT_S if timeout_s is None else timeout_s
         try:
             if self._image_model.startswith(OPENAI_IMAGE_PREFIX):
-                data, tokens = await asyncio.wait_for(self._openai_image(prompt, photo), DRAWING_TIMEOUT_S)
+                data, tokens = await asyncio.wait_for(self._openai_image(prompt, photo, size), timeout_s)
             else:
-                data, tokens = await asyncio.wait_for(self._gemini_image(prompt, photo), DRAWING_TIMEOUT_S)
+                data, tokens = await asyncio.wait_for(self._gemini_image(prompt, photo), timeout_s)
         except asyncio.TimeoutError as error:
             raise DrawingError(f"{what} took too long") from error
         if tokens:
@@ -1349,21 +1475,23 @@ class EInkDisplay:
         )
         return data, tokens
 
-    async def _openai_image(self, prompt: str, photo: bytes | None) -> tuple[bytes | None, dict[str, int]]:
+    async def _openai_image(
+        self, prompt: str, photo: bytes | None, size: Any = OPENAI_IMAGE_SIZE
+    ) -> tuple[bytes | None, dict[str, int]]:
         """Return a gpt-image model's picture (None when it sent none) and its token counts."""
         if self._openai_client is None:
             raise DrawingError("drawings need OPENAI_API_KEY")
         try:
             if photo is None:
                 response = await self._openai_client.images.generate(
-                    model=self._image_model, prompt=prompt, size=OPENAI_IMAGE_SIZE, quality=OPENAI_IMAGE_QUALITY
+                    model=self._image_model, prompt=prompt, size=size, quality=OPENAI_IMAGE_QUALITY
                 )
             else:
                 response = await self._openai_client.images.edit(
                     model=self._image_model,
                     image=("photo.jpg", photo, "image/jpeg"),
                     prompt=prompt,
-                    size=OPENAI_IMAGE_SIZE,
+                    size=size,
                     quality=OPENAI_IMAGE_QUALITY,
                 )
         except openai.APIStatusError as error:

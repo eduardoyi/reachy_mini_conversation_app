@@ -465,6 +465,27 @@ def _build_morning_page(display: Any) -> Any:
     return MorningPage(display, _home_weather())
 
 
+def _build_window_planes(display: Any) -> Any:
+    """Return the watcher that shows planes seen from the window, or None when it is off or has no window file."""
+    from reachy_mini_conversation_app.config import config
+
+    if display is None or not config.DISPLAY_WINDOW_PLANES:
+        return None
+    from reachy_mini_conversation_app.window_planes import WindowPlanes, load_window, adsb_fetcher, route_fetcher
+
+    path = Path(config.WINDOW_PLANES_FILE)
+    if not path.is_file():
+        return None
+    try:
+        window = load_window(path)
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+        logging.getLogger(__name__).warning(
+            "Planes out the window off: the window file is unreadable (%s)", type(error).__name__
+        )
+        return None
+    return WindowPlanes(display, window, adsb_fetcher(window), route_fetcher())
+
+
 def _build_now_playing(display: Any) -> Any:
     """Return the watcher that shows Spotify songs on the e-ink screen, or None when it is off or not set up."""
     from reachy_mini_conversation_app.config import config
@@ -918,6 +939,7 @@ def run(
     deps.display = _build_display()
     deps.now_playing = _build_now_playing(deps.display)
     morning_page = _build_morning_page(deps.display)
+    window_planes = _build_window_planes(deps.display)
     deps.maribel = _build_maribel()
     deps.whatsapp = _build_whatsapp()
 
@@ -1264,6 +1286,7 @@ def run(
             for task in (
                 deps.now_playing.run if deps.now_playing is not None else None,
                 morning_page.run if morning_page is not None else None,
+                window_planes.run if window_planes is not None else None,
                 deps.tv.watch if deps.tv is not None and hybrid_runtime is not None else None,
             )
             if task is not None

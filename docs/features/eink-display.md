@@ -1,7 +1,7 @@
 # Feature: E-ink display (TRMNL)
 
 - Status: `in-progress` (drawings, web pictures, word cards, text and visual explanations checked live on the household TRMNL; pictures used by voice; explanations and drawing lessons not yet asked for by voice)
-- Last updated: 2026-11-15
+- Last updated: 2026-12-01
 - Plan: [docs/plans/eink-display.md](../plans/eink-display.md)
 
 ## Overview
@@ -11,7 +11,8 @@ explanations and drawing lessons on a TRMNL OG e-ink display (7.5", 800x480, fou
 screen changes only when someone asks; otherwise it shows a resting card with a cartoon Reachy and
 "¡Hola! Soy Reachy / Hi, I'm Reachy".
 
-From 7:00 to 10:00 the resting card is the [morning page](#morning-page). Out of scope so far: a calendar.
+From 7:00 to 10:00 the resting card is the [morning page](#morning-page). While a plane is in view of the living-room
+window, its [portrait](#planes-out-the-window) shows in place of the resting card. Out of scope so far: a calendar.
 
 ## User-visible behavior
 
@@ -194,6 +195,66 @@ From 7:00 to 10:00 local time the resting card is the morning page instead of "�
 - **Off switch:** `DISPLAY_MORNING_PAGE=0`, also in the admin app (Settings → "Morning page"). Needs
   `TRMNL_ENABLED`.
 
+## Planes out the window
+
+While a plane is in view of the living-room window, the screen shows its portrait on black, like a side-view
+airline-livery print: the aircraft type in its livery, shaded with dots in four greys; the airline in large Libre
+Baskerville with the type beside it ("TAP Air Portugal · Airbus A321neo"); the route with an arrow ("Lisboa →
+Washington"); height and distance in grey ("590 m de altura · a 4 km"); a "DESDE LA VENTANA" header with the date
+and time, and a footer with the registration, the day's count ("Nº 23 de hoy") and the place. Plan:
+[window-planes.md](../plans/window-planes.md).
+
+- **What counts as in view** (`window_planes.py`): the aircraft's bearing is inside the window's view, its
+  elevation is at least 0.5° above the rooftop line at that bearing, and it is within 30 km. Elevation allows for
+  the Earth's curvature and standard refraction. Altitude is the GNSS height minus the local geoid height, or
+  pressure altitude when there is none.
+- **Timing:** adsb.lol is asked every 5 s. Each aircraft is projected up to 30 s ahead (ground speed, track,
+  climb rate), so the card goes up before a departure clears the rooftops (a low one is in view 30 s–3 min). The
+  card stays while its plane is in view and 60 s after, unless another plane is in view or coming, which then gets
+  the screen. The plane on the screen keeps it while it stays in view, unless another plane in view is at under
+  half its distance (a jet high and far yields to a departure crossing in front). A plane gets one card per pass:
+  it is not shown again for 15 minutes, unless another screen interrupted its card. Each card is drawn once (no
+  redraw every poll), and once more when its drawing arrives. Height and distance are where the plane will be once
+  in view.
+- **Who wins the screen:** plane cards (owner `plane`) replace only the resting card (including the morning page)
+  and earlier plane cards. A screen someone asked for, a game, writing practice, a call and the music card are
+  left alone, and the feed is not even asked while one is up. While privacy is on, a plane card is taken down and
+  the feed is not asked.
+- **The drawing library:** one drawing per aircraft type and airline (`PLANE_PROMPT`: exact side view, nose right,
+  gear up, no registration marks, plain white background), made by the image model at 1536x1024 medium quality
+  (gpt-image-2.5-flare: ~343 output tokens, ~15 s; recorded as `display_plane`) the first time that combination
+  is seen, in the background, one at a time, each subject tried once a day. It is kept in `display/planes/`,
+  outside the admin app's gallery. Until it exists the card shows without a picture. Types not in `TYPE_NAMES`
+  are never drawn. A bad drawing can be deleted from `display/planes/` to be redrawn on the next sighting.
+- **The card** (`render_window_plane`): the drawing is cut out of its white background (the white touching the
+  edges, after closing gaps in faint outlines), its tones lifted so dark livery colours show on black, and
+  dithered to four greys. Long airline names shrink; a missing route or drawing just leaves that part out.
+- **Words:** Spanish city names (`CITY_NAMES` maps adsbdb's English ones that differ), airline names from adsbdb
+  with `AIRLINE_NAMES` overrides by callsign prefix ("TAP Air Portugal"), type names from `TYPE_NAMES` (else the
+  ICAO code), metres with "." for thousands.
+- **Data and privacy:** adsb.lol (`/v2/point`, free, no key) is asked at the window rounded to two decimals
+  (~1 km) with a 20 nm radius, so the flat itself is never sent. adsbdb.com is asked once per callsign per day
+  for the route (404: no route). Nothing from the household goes out. Info logs say a plane card was shown and
+  whether it had its drawing; callsigns and types only at debug level. A failing feed is logged once as a warning,
+  then at debug until it answers, and asked every 30 s.
+- **The window file** (`WINDOW_PLANES_FILE`, default `~/.config/reachy-home/window.json`; not in the repository):
+
+  ```json
+  {
+    "latitude": 38.7798, "longitude": -9.0969,
+    "eye_altitude_m": 30, "geoid_height_m": 55,
+    "place": "Parque das Nações, Lisboa",
+    "rooftops": [[281, 20.0], [300, 15.6], [330, 5.0], [0, 4.8], [45, 3.6]]
+  }
+  ```
+
+  `rooftops` is the rooftop line from the left edge of the view to the right, as `[bearing, elevation]` in
+  degrees; bearings may wrap past north. The household's line was traced from three window photos placed on
+  compass bearings (see the plan's validation log). To adjust it after a missed or wrong card, raise or lower the
+  points around that bearing.
+- **Off switch:** `DISPLAY_WINDOW_PLANES=0`, or no window file. Needs `TRMNL_ENABLED`.
+- **Cost:** one drawing per new type and airline; the flight data is free.
+
 ## Richie magazine
 
 "¡Richie, sácanos una foto de revista!" (`magazine_cover`, offered with `TRMNL_ENABLED`): Reachy counts "3, 2, 1"
@@ -304,6 +365,7 @@ flowchart LR
 | Screens | `eink_display.py` | `render_home/drawing/photo/word/text/steps/lesson/writing/now_playing() -> bytes` (PNG); `encode_png`; `EInkDisplay.show(png, owner, expires_after_s)/show_home/current/owner/keep_alive/awake/drawing/lesson/edit_photo/picture/start/stop`; `lesson(subject, title) -> [(caption, panel)] * 4` |
 | Richie magazine | `tools/magazine_cover.py`, `eink_display.render_magazine`, `photo_archive.count` | `magazine_cover(headline, lines)`; `render_magazine(photo, headline, lines, issue) -> bytes`; `issue_line(number, day)` |
 | Morning page | `morning_page.py`, `eink_display.render_morning_page` | `MorningPage(display, weather, now, privacy_on).run/check`; `word_for(day) -> MorningWord(subject, spanish, portuguese)`; `render_morning_page(weekday, date_line, word, school_word, sky, temperatures, conditions, picture) -> bytes` |
+| Planes out the window | `window_planes.py`, `eink_display.render_window_plane` | `load_window(path) -> Window` (`horizon(bearing)`, `sees(bearing, elevation, distance)`); `parse_aircraft(body, geoid_height_m) -> [Aircraft]`; `look_angles`, `projected`, `seconds_until_seen`; `parse_route(body) -> Route`; `card_text`, `plane_subject`; `WindowPlanes(display, window, fetch_aircraft, fetch_route, privacy_on, now, clock).run/check`; `adsb_fetcher(window)`, `route_fetcher()`; `render_window_plane(picture, airline, aircraft, origin, destination, facts, stamp, footer) -> bytes`; `EInkDisplay.drawing(subject, PLANES_DIR)`, `kept_drawing(subject, folder)` |
 | Now playing | `now_playing.py` | `parse_playback(body, device_id) -> Playback`; `NowPlaying(display, fetch, in_conversation, art_dir).run/check/show_now/refresh_soon`; `spotify_fetcher(credentials, device)` |
 | Device server | `eink_server.py` | Separate process; `DeviceServer(spool, port, refresh_s)`; spool contract `current.json` (incl. `owner`, `expires_at`, `private`) / `device.json` / `server.json`; `current_filename`, `is_awake`, `fingerprint`, `running_pid` |
 | Web pictures | `web_pictures.py` | `WebPictures(..., screen_preview=render_photo).find(subject) -> WebPicture(image, source)`; raises `PictureError`. Downloads only from `THUMBNAIL_HOST` |
@@ -311,7 +373,7 @@ flowchart LR
 | Gate | `tools/core_tools.py` `DISPLAY_TOOLS` | Present only with `TRMNL_ENABLED`; added automatically unless the profile's tools were customized |
 | Dependency | `ToolDependencies.display` | Built by `main._build_display()` |
 | Config | `config.py` | `TRMNL_ENABLED` (0), `TRMNL_PORT` (8090, 1024–65535), `TRMNL_REFRESH_SECONDS` (1, 1–3600), `DISPLAY_IMAGE_MODEL` (`gpt-image-2.5-flare`), `BRAVE_API_KEY`, `TYPESAFE_API_KEY`, `DISPLAY_CHECK_MODEL` (`jev-latest`) |
-| Assets | `static/eink/` | `reachy.png` (resting-card art, generated from photos of the robot), Atkinson Hyperlegible Regular/Bold (`Atkinson-*.ttf`, short names for the Windows wheel path budget) and its `OFL.txt`; Anton (`Anton.ttf`, cut to Latin-1 and common punctuation, 18 KB) for the game screens' titles and numbers, with `OFL-Anton.txt` |
+| Assets | `static/eink/` | `reachy.png` (resting-card art, generated from photos of the robot), Atkinson Hyperlegible Regular/Bold (`Atkinson-*.ttf`, short names for the Windows wheel path budget) and its `OFL.txt`; Anton (`Anton.ttf`, cut to Latin-1 and common punctuation, 18 KB) for the game screens' titles and numbers, with `OFL-Anton.txt`; Libre Baskerville (`Bask-Regular.ttf`, weight 400, cut to Latin-1 and common punctuation, 35 KB) for the plane cards, with `OFL-Bask.txt` |
 | Guidance | `profiles/household_companion/profile.md` | When to use the screen (explanations for how and why questions); Spanish-style pronunciation and Spanish meanings for Italian words |
 
 TRMNL device API, as served (firmware 1.8.17 checked):
@@ -388,7 +450,7 @@ TRMNL device API, as served (firmware 1.8.17 checked):
 
 | Test file | Covers |
 |-----------|--------|
-| `tests/test_eink_display.py` | Shown screens share one id so the device keeps only the latest; photo dithering keeps four levels; picture cache with source, no keys / failed / slow search; PNG format and four levels; light-grey fills; every layout incl. writing steps (first letter, a space, the longest word, done), overflowing text, explanations of 2–4 panels with and without pictures and lessons with and without captions; a lesson cut from one sheet into four equal panels whose grey grows, its prompts, cost records and caches (a repeat asks nothing, a new title only captions); a lesson with later lines in step 1 shown but not kept; no captions from a bad answer or without a Gemini client; a slow caption answer gets a second request, two slow ones leave no captions; panels in one row up to three, two rows for four, at most four; the music card with and without art; screen owners and keep-alive; camera photos expire, are no longer served and their files are deleted, while normal screens keep theirs; photo edits recorded and never cached; idle return; filename rules; held check-ins answered on change and after the hold; awake only while checking in; a restarted app keeps the screen and the resting card name; a real server process outlives the app, is reused, and is replaced in place when its settings change; oversized screens; drawing cache, prompt and usage record; no key / blocked / timeout; gpt-image models through OpenAI (1024x768 medium, edits send the JPEG, token record, credit / rate / moderation / server errors, missing `OPENAI_API_KEY`); the device API over real HTTP; 404s and the log endpoint |
+| `tests/test_eink_display.py` | Shown screens share one id so the device keeps only the latest; photo dithering keeps four levels; picture cache with source, no keys / failed / slow search; PNG format and four levels; light-grey fills; every layout incl. writing steps (first letter, a space, the longest word, done), overflowing text, explanations of 2–4 panels with and without pictures and lessons with and without captions; a lesson cut from one sheet into four equal panels whose grey grows, its prompts, cost records and caches (a repeat asks nothing, a new title only captions); a lesson with later lines in step 1 shown but not kept; no captions from a bad answer or without a Gemini client; a slow caption answer gets a second request, two slow ones leave no captions; panels in one row up to three, two rows for four, at most four; the music card with and without art; screen owners and keep-alive; camera photos expire, are no longer served and their files are deleted, while normal screens keep theirs; photo edits recorded and never cached; idle return; filename rules; held check-ins answered on change and after the hold; awake only while checking in; a restarted app keeps the screen and the resting card name; a real server process outlives the app, is reused, and is replaced in place when its settings change; oversized screens; drawing cache, prompt and usage record; no key / blocked / timeout; gpt-image models through OpenAI (1024x768 medium, planes 1536x1024 kept in `planes/` as `display_plane`, the plane card cut out on black with its tail lifted, with and without drawing or route, edits send the JPEG, token record, credit / rate / moderation / server errors, missing `OPENAI_API_KEY`); the device API over real HTTP; 404s and the log endpoint |
 | `tests/test_web_pictures.py` | Strict SafeSearch and Brave auth; best-ranked approved candidate and its source; Jev request shape (danger-zone header, bearer, jpg asset, placeholder in state, one Noul question per risk); every rejection rule incl. nudity outside fine art and suggestive art, each with its plain-words reason, and safety outranking clarity outranking match; classical nudes and calm wild animals pass; resizing into Jev's accepted sizes; only Brave thumbnails downloaded (LAN and other hosts never fetched); each search and check recorded with its cost, failures not; every doubt rejects; search, check, tiny and broken-image failures |
 | `tests/tools/test_show_on_display.py` | One picture at a time (others refused without calling the model, text still shown, a cancelled picture frees it); No display; each kind incl. lessons; writing starts practice, refuses a long word with a hint, and needs it set up; a lesson needs a title and tells Reachy not to read the steps; home; incomplete requests; drawing failure message; camera photos shown for 10 minutes and never cached, edits send the photo and the change, no camera / no frame / failed edit; `now_playing` returns the song or says nothing plays / not set up; explanations drawn together, shown with words only when drawings fail, and refused with fewer than two captioned steps; word card without its picture; the drawing fallback tells Reachy why; a sleeping screen is reported, not claimed shown; the `TRMNL_ENABLED` gate |
 | `tests/test_writing_mode.py` | Capitals and spaces from text, letters Spanish lacks refused; each letter's name and sound in context (CH, CE/CI, GE/GI, QU, LL, RR, soft R, silent H, final Y, spaces, digits), all cached lines; a word written one letter per pat with the head held and released and the finished screen back to `requested`; room words step, go back and end, other talk ignored; a pat with a "¡ya!" is one step; 10 idle minutes end it; the hold is renewed; too long or unwritable refused; a new word replaces the old |
@@ -397,6 +459,7 @@ TRMNL device API, as served (firmware 1.8.17 checked):
 | `tests/test_now_playing.py` | A writing screen holds through new songs; track and episode parsing; other devices and empty players ignored; covers only from `i.scdn.co` over https; each new song gets the card once, covers cached; the next look at the song's end; no idle return during a long track; requested screens hold during the conversation, then return at the next song or after 2 minutes; 2 minutes after the music stops; nothing playing leaves screens alone; "what song is this"; a missing cover; `refresh_soon`; the Spotify fetch (token, episodes, 204); the watcher needs the screen, the switch and Spotify |
 | `tests/tools/test_magazine_cover.py` | The cover is shown for 10 minutes like a photo and kept with outcome `magazine`; the next cover is the next issue; no screen, camera, headline or picture each says why and keeps nothing; a busy photo with emoji and curly quotes still fits the TRMNL; the issue line |
 | `tests/test_morning_page.py` | Consecutive days never share a word, every word has both languages; the page fits the TRMNL for every weather picture; 7:00 shows it, drawn once a day, 10:00 restores his card once; privacy keeps its card and the page returns after; no weather or no drawing still shows the page; the watcher needs the screen and the switch |
+| `tests/test_window_planes.py` | The window file wraps bearings past north and interpolates the rooftops, nothing outside the view; malformed files refused; look angles; feed parsing (GNSS height less the geoid, pressure fallback, ground and position-less dropped, climb rate); in view now, coming within 30 s, flying away; hidden behind rooftops, south, too far; Spanish routes and card words in metres; drawing subjects per type and livery, unknown types not drawn; the feed asked at the window rounded to ~1 km; 404 routes; the card goes up once per plane and the route is asked once; a minute's tail then the resting card; the current plane keeps the screen, the next one follows; an approaching plane shows early with its height and distance once in view; a much closer plane takes over; one card per pass; other owners never replaced and the feed not asked; the plane returns after a requested screen goes home; privacy; a failed feed; a new drawing made once and the card redrawn with it; the day's count and stamp |
 | `tests/tools/test_spotify_control.py` | Pause, next and resume refresh the screen; rejected commands do not |
 | `tests/test_config.py` | `TRMNL_*` parsing and fallbacks |
 
@@ -407,7 +470,7 @@ Commands run on 2026-10-25 (macOS, Python 3.12):
 ruff check . --fix && ruff format . && mypy --pretty --show-error-codes && pytest tests/ -v
 ```
 
-Results: full gate clean; 1,817 passed, 4 skipped (v1). Latest (2026-10-25, explanations and picture costs): 1,883 passed, 4 skipped.
+Results: full gate clean; 1,817 passed, 4 skipped (v1). Latest (2026-10-25, explanations and picture costs): 1,883 passed, 4 skipped. Planes out the window (2026-12-01): `pytest tests/test_window_planes.py tests/test_eink_display.py` then the full gate (ruff, mypy, `pytest tests/ -q`): 3,558 passed, 4 skipped.
 
 Live check 2026-10-25 (household TRMNL OG, firmware 1.8.17, MacBook on the same Wi-Fi): the real
 `EInkDisplay` and `show_on_display` served the resting card, a fox drawing made in 2.7 s, a word card
@@ -416,6 +479,9 @@ through a spoken conversation.
 
 ## Changelog
 
+- 2026-12-01: planes out the window (`window_planes.py`, `render_window_plane`): while a plane is in view of the
+  living-room window its portrait replaces the resting card; adsb.lol and adsbdb; a library of side-view drawings
+  per type and airline; Libre Baskerville bundled. Built and tested; not yet deployed.
 - 2026-11-15: Richie magazine (`magazine_cover`): the framed burst photo as a magazine cover with a headline and cover
   lines Gemini writes, an issue number, kept in the gallery, not sent anywhere. Not yet tried by voice.
 

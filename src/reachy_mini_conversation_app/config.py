@@ -876,6 +876,9 @@ class Config:
     DISPLAY_NOW_PLAYING = _env_flag("DISPLAY_NOW_PLAYING", default=True)
     # From 7:00 to 10:00 the resting card is the morning page: the day, the weather and a word of the day.
     DISPLAY_MORNING_PAGE = _env_flag("DISPLAY_MORNING_PAGE", default=True)
+    # While a plane is in view of the window, show its portrait; needs the window file (position and rooftop line).
+    DISPLAY_WINDOW_PLANES = _env_flag("DISPLAY_WINDOW_PLANES", default=True)
+    WINDOW_PLANES_FILE = os.path.expanduser(os.getenv("WINDOW_PLANES_FILE") or "~/.config/reachy-home/window.json")
     DISPLAY_IMAGE_MODEL = (os.getenv("DISPLAY_IMAGE_MODEL") or "").strip() or "gpt-image-2.5-flare"
     # Web pictures: Brave Image Search finds them, Jev (TypeSafe) checks each one. Both keys are needed.
     BRAVE_API_KEY = (os.getenv("BRAVE_API_KEY") or "").strip() or None
@@ -1127,6 +1130,10 @@ def refresh_runtime_config_from_env() -> None:
     config.TRMNL_REFRESH_SECONDS = _bounded_int("TRMNL_REFRESH_SECONDS", 1, 1, 3600)
     config.DISPLAY_NOW_PLAYING = _env_flag("DISPLAY_NOW_PLAYING", default=True)
     config.DISPLAY_MORNING_PAGE = _env_flag("DISPLAY_MORNING_PAGE", default=True)
+    config.DISPLAY_WINDOW_PLANES = _env_flag("DISPLAY_WINDOW_PLANES", default=True)
+    config.WINDOW_PLANES_FILE = os.path.expanduser(
+        os.getenv("WINDOW_PLANES_FILE") or "~/.config/reachy-home/window.json"
+    )
     config.DISPLAY_IMAGE_MODEL = (os.getenv("DISPLAY_IMAGE_MODEL") or "").strip() or "gpt-image-2.5-flare"
     config.BRAVE_API_KEY = (os.getenv("BRAVE_API_KEY") or "").strip() or None
     config.TYPESAFE_API_KEY = (os.getenv("TYPESAFE_API_KEY") or "").strip() or None
