@@ -177,10 +177,11 @@ From 7:00 to 10:00 local time the resting card is the morning page instead of "�
   weather picture for today (sun, sun behind a cloud, cloud, fog, drizzle, rain, heavy rain, showers, snow, storm;
   `_draw_sky` draws it, no image model), the temperature now under "ahora" ("15°"), today's high and low
   ("18° / 11°") and the conditions in Spanish.
-- **Right:** a word of the day with its drawing: the Spanish word with its article ("el tranvía") and, in grey,
-  the European Portuguese the school uses ("o elétrico · em português"). The 60 words (`MORNING_WORDS`) are
-  things a 2- and 4-year-old know, with European forms such as comboio, autocarro, sumo and gelado. The word is
-  picked by date, so consecutive days never repeat and the list comes round every 60 days.
+- **Right:** a phrase of the day under its drawing: a short Spanish sentence ("El tranvía amarillo sube la
+  cuesta.") and, in grey, its Italian ("Il tram giallo sale in salita."), each on up to two lines with the font
+  shrunk until it fits. The 60 phrases (`MORNING_PHRASES`) are everyday scenes a 2- and 4-year-old can follow
+  (animals, breakfast, the tram, brushing teeth); each names the scene to draw. The phrase is picked by date, so
+  consecutive days never repeat and the list comes round every 60 days. Every phrase was checked to fit uncut.
 - **How it runs** (`morning_page.py`, `MorningPage`): a task on the app's event loop
   (`LocalStream(background_tasks=...)`) checks every minute. The first check in the window draws the day's page
   (forecast from Open-Meteo through `WeatherService`; drawing through `EInkDisplay.drawing`, cached in
@@ -193,8 +194,9 @@ From 7:00 to 10:00 local time the resting card is the morning page instead of "�
 - **Privacy:** while privacy is on the page leaves the "Privacy on" card alone; after privacy is turned off the
   next check (within a minute) puts the page back.
 - **Failures:** no `HOME_LOCATION` or a failed first forecast leaves the weather out; a failed half-hourly
-  forecast keeps the page already up; a failed drawing leaves the picture out for the day. Logs carry neither the forecast nor the word.
-- **Cost:** one drawing per new word (60 in all, then cached); the forecast is free.
+  forecast keeps the page already up; a failed drawing leaves the picture out for the day. Logs carry neither
+  the forecast nor the phrase.
+- **Cost:** one drawing per new phrase (60 in all, then cached); the forecast is free.
 - **Off switch:** `DISPLAY_MORNING_PAGE=0`, also in the admin app (Settings → "Morning page"). Needs
   `TRMNL_ENABLED`.
 
@@ -379,7 +381,7 @@ flowchart LR
 |------|-------------------|---------------------------|
 | Screens | `eink_display.py` | `render_home/drawing/photo/word/text/steps/lesson/writing/now_playing() -> bytes` (PNG); `encode_png`; `EInkDisplay.show(png, owner, expires_after_s)/show_home/current/owner/saved/keep_alive/awake/drawing/lesson/edit_photo/picture/start/stop`; `lesson(subject, title) -> [(caption, panel)] * 4` |
 | Richie magazine | `tools/magazine_cover.py`, `eink_display.render_magazine`, `photo_archive.count` | `magazine_cover(headline, lines)`; `render_magazine(photo, headline, lines, issue) -> bytes`; `issue_line(number, day)` |
-| Morning page | `morning_page.py`, `eink_display.render_morning_page` | `MorningPage(display, weather, now, privacy_on).run/check`; `word_for(day) -> MorningWord(subject, spanish, portuguese)`; `render_morning_page(weekday, date_line, word, school_word, sky, temperature, temperatures, conditions, picture) -> bytes` |
+| Morning page | `morning_page.py`, `eink_display.render_morning_page` | `MorningPage(display, weather, now, privacy_on).run/check`; `phrase_for(day) -> MorningPhrase(subject, spanish, italian)`; `render_morning_page(weekday, date_line, phrase, translation, sky, temperature, temperatures, conditions, picture) -> bytes` |
 | Planes out the window | `window_planes.py`, `eink_display.render_window_plane` | `load_window(path) -> Window` (`horizon(bearing)`, `sees(bearing, elevation, distance)`); `parse_aircraft(body, geoid_height_m) -> [Aircraft]`; `look_angles`, `projected`, `seconds_until_seen`; `parse_route(body) -> Route`; `parse_aircraft_type(body)`, `card_text(aircraft, route, window, type_name)`, `plane_subject(text)`; `WindowPlanes(display, window, fetch_aircraft, fetch_route, fetch_type, privacy_on, now, clock).run/check`; `adsb_fetcher(window, api_key) -> FeedAnswer(aircraft, remaining, reset_s)`, `moved(aircraft, seconds)`, `route_fetcher()`, `aircraft_type_fetcher()`; `render_window_plane(picture, airline, aircraft, origin, destination, facts, stamp, footer) -> bytes`; `EInkDisplay.drawing(subject, PLANES_DIR)`, `kept_drawing(subject, folder)` |
 | Now playing | `now_playing.py` | `parse_playback(body, device_id) -> Playback`; `NowPlaying(display, fetch, in_conversation, art_dir).run/check/show_now/refresh_soon`; `spotify_fetcher(credentials, device)` |
 | Device server | `eink_server.py` | Separate process; `DeviceServer(spool, port, refresh_s)`; spool contract `current.json` (incl. `owner`, `expires_at`, `private`) / `device.json` / `server.json`; `current_filename`, `is_awake`, `fingerprint`, `running_pid` |
@@ -473,7 +475,7 @@ TRMNL device API, as served (firmware 1.8.17 checked):
 | `tests/test_hybrid_smoke.py` | (writing) the room listener takes what it acts on before wake detection and passes the rest on |
 | `tests/test_now_playing.py` | A writing screen holds through new songs; track and episode parsing; other devices and empty players ignored; covers only from `i.scdn.co` over https; each new song gets the card once, covers cached; the next look at the song's end; no idle return during a long track; requested screens hold during the conversation, then return at the next song or after 2 minutes; 2 minutes after the music stops; nothing playing leaves screens alone; "what song is this"; a missing cover; `refresh_soon`; the Spotify fetch (token, episodes, 204); the watcher needs the screen, the switch and Spotify |
 | `tests/tools/test_magazine_cover.py` | The cover is shown for 10 minutes like a photo and kept with outcome `magazine`; the next cover is the next issue; no screen, camera, headline or picture each says why and keeps nothing; a busy photo with emoji and curly quotes still fits the TRMNL; the issue line |
-| `tests/test_morning_page.py` | Consecutive days never share a word, every word has both languages; the page fits the TRMNL for every weather picture; 7:00 shows it, 10:00 restores his card once; the temperature now is redrawn every half hour, the drawing fetched once, a failed refresh keeps the page; privacy keeps its card and the page returns after; no weather or no drawing still shows the page; the watcher needs the screen and the switch |
+| `tests/test_morning_page.py` | Consecutive days never share a phrase, every phrase has both languages; the page fits the TRMNL for every weather picture; 7:00 shows it, 10:00 restores his card once; the temperature now is redrawn every half hour, the drawing fetched once, a failed refresh keeps the page; privacy keeps its card and the page returns after; no weather or no drawing still shows the page; the watcher needs the screen and the switch |
 | `tests/test_window_planes.py` | The window file wraps bearings past north and interpolates the rooftops, nothing outside the view; malformed files refused; look angles; feed parsing (GNSS height less the geoid, pressure fallback, ground and position-less dropped, climb rate); in view now, coming within 30 s, flying away; hidden behind rooftops, south, too far; Spanish routes and card words in metres; drawing subjects per type and livery; aircraft records named without repeating the maker or shouting; lower-case city particles; unknown aircraft; an unlisted type named from its record and drawn, a bare code not, a listed one never looked up; the feed asked at the window rounded to ~1 km; 404 routes; the card goes up once per plane and the route is asked once; a minute's tail then the resting card; the current plane keeps the screen, the next one follows; an approaching plane shows early with its height and distance once in view; a much closer plane takes over; one card per pass; other owners never replaced and the feed not asked; the plane returns after a requested screen goes home; privacy; a failed feed; a new drawing made once and the card redrawn with it; the day's count and stamp; requests spread over the rest of the watch by the allowance left; planes moved between answers come into view; nothing asked at night; a 429 waits for Retry-After; the key sent as `x-api-key` and the allowance read from the headers |
 | `tests/tools/test_spotify_control.py` | Pause, next and resume refresh the screen; rejected commands do not |
 | `tests/test_config.py` | `TRMNL_*` parsing and fallbacks |
@@ -503,6 +505,9 @@ through a spoken conversation.
   projected in between.
 - 2026-11-15: Richie magazine (`magazine_cover`): the framed burst photo as a magazine cover with a headline and cover
   lines Gemini writes, an issue number, kept in the gallery, not sent anywhere. Not yet tried by voice.
+
+- 2026-12-02: The morning page's word of the day became a phrase of the day, in Spanish and Italian instead of
+  European Portuguese, as Eduardo asked by voice. The 60 phrases are new scenes, so each makes one new drawing.
 
 - 2026-12-02: Morning page shows the temperature now ("ahora 15°") above today's high and low, redrawn every 30
   minutes. Asked for by voice. Not yet seen on the TRMNL.

@@ -435,8 +435,8 @@ def _draw_sky(draw: ImageDraw.ImageDraw, sky: str, left: int, top: int, size: in
 def render_morning_page(
     weekday: str,
     date_line: str,
-    word: str,
-    school_word: str,
+    phrase: str,
+    translation: str,
     *,
     sky: str | None = None,
     temperature: str = "",
@@ -444,7 +444,7 @@ def render_morning_page(
     conditions: str = "",
     picture: Image.Image | None = None,
 ) -> bytes:
-    """Render the morning page: the day on the left with the weather now and today's, a word of the day on the right."""
+    """Render the morning page: the day and the weather (now and today's) on the left, a phrase of the day on the right."""
     canvas = Image.new("L", (WIDTH, HEIGHT), 255)
     draw = ImageDraw.Draw(canvas)
     column = 360
@@ -467,26 +467,18 @@ def render_morning_page(
             _draw_lines(draw, _wrapped(conditions, font, 150, 2), font, left=212, width=150, top=top, fill=_GREY)
     draw.line((column, 36, column, HEIGHT - 36), fill=_LIGHT_GREY, width=3)
     right, width = column + 30, WIDTH - column - 60
-    word_top = 40
+    top = 40
     if picture is not None:
-        fitted = ImageOps.contain(picture.convert("L"), (width, 250))
-        canvas.paste(fitted, (right + (width - fitted.width) // 2, 24 + (250 - fitted.height) // 2))
-        word_top = 290
-    word_font = _fitted(word, width, 72, 34)
-    top = _draw_lines(
-        draw, _wrapped(word, word_font, width, 1), word_font, left=right, width=width, top=word_top, centered=True
-    )
-    school_font = _fitted(school_word, width, 40, 22, bold=False)
-    _draw_lines(
-        draw,
-        _wrapped(school_word, school_font, width, 1),
-        school_font,
-        left=right,
-        width=width,
-        top=top + 4,
-        fill=_GREY,
-        centered=True,
-    )
+        fitted = ImageOps.contain(picture.convert("L"), (width, 210))
+        canvas.paste(fitted, (right + (width - fitted.width) // 2, 20 + (210 - fitted.height) // 2))
+        top = 246
+    for text, largest, smallest, bold, fill in ((phrase, 44, 28, True, 0), (translation, 30, 20, False, _GREY)):
+        for size in range(largest, smallest - 1, -2):
+            font = _font(size, bold)
+            lines = _wrapped(text, font, width, 2)
+            if not lines[-1].endswith("…"):
+                break
+        top = _draw_lines(draw, lines, font, left=right, width=width, top=top, fill=fill, centered=True) + 6
     return encode_png(canvas)
 
 

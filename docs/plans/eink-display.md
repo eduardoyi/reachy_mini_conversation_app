@@ -223,3 +223,7 @@ port answers setup/display/image like the device expects. Tool: no display, each
 - 2026-12-02: Morning page adds the temperature now ("ahora 15°") above today's high and low, asked for by voice;
   the page is redrawn every 30 minutes with a fresh forecast (the day's drawing is fetched once), and a failed
   refresh keeps the page already up. Tests: `tests/test_morning_page.py`. Pending: see it on the TRMNL.
+- 2026-12-02: Morning page: the word of the day is now a phrase of the day (a short Spanish sentence with its
+  Italian under it, each on up to two lines), asked for by voice. `MORNING_PHRASES`, `phrase_for`; the picture
+  is 210 px tall to leave room. Tests: `tests/test_morning_page.py`. Pending: see a phrase on the TRMNL; the next
+  60 mornings each make one drawing.

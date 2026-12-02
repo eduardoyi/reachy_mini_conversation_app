@@ -880,7 +880,7 @@ class Config:
     TRMNL_REFRESH_SECONDS = _bounded_int("TRMNL_REFRESH_SECONDS", 1, 1, 3600)
     # While Spotify plays on Reachy's speaker, show the song on the e-ink screen (needs Spotify set up).
     DISPLAY_NOW_PLAYING = _env_flag("DISPLAY_NOW_PLAYING", default=True)
-    # From 7:00 to 10:00 the resting card is the morning page: the day, the weather and a word of the day.
+    # From 7:00 to 10:00 the resting card is the morning page: the day, the weather and a phrase of the day.
     DISPLAY_MORNING_PAGE = _env_flag("DISPLAY_MORNING_PAGE", default=True)
     # While a plane is in view of the window, show its portrait; needs the window file (position and rooftop line).
     DISPLAY_WINDOW_PLANES = _env_flag("DISPLAY_WINDOW_PLANES", default=True)

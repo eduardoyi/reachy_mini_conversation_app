@@ -8,7 +8,7 @@ from reachy_mini_conversation_app import main
 from reachy_mini_conversation_app.config import config
 from reachy_mini_conversation_app.weather import Forecast, DayForecast, WeatherError
 from reachy_mini_conversation_app.eink_display import MAX_PNG_BYTES, DrawingError, render_morning_page
-from reachy_mini_conversation_app.morning_page import MORNING_WORDS, MorningPage, word_for
+from reachy_mini_conversation_app.morning_page import MORNING_PHRASES, MorningPage, phrase_for
 
 
 SUNNY = Forecast("Lisboa", 15.0, 0, DayForecast(0, 18.4, 10.6, 0), None)
@@ -34,12 +34,12 @@ def _page(when: datetime, *, privacy: bool = False, weather: object = None, pict
     return page, display, clock, state
 
 
-def test_each_day_has_its_own_word_and_every_word_has_both_languages() -> None:
-    """Consecutive days never share a word; each word names a subject and has Spanish and Portuguese."""
-    days = [date(2026, 11, 1).toordinal() + offset for offset in range(len(MORNING_WORDS))]
-    words = [word_for(date.fromordinal(day)) for day in days]
-    assert len({word.subject for word in words}) == len(MORNING_WORDS)
-    assert all(word.subject and word.spanish and word.portuguese for word in MORNING_WORDS)
+def test_each_day_has_its_own_phrase_and_every_phrase_has_both_languages() -> None:
+    """Consecutive days never share a phrase; each phrase names a subject and has Spanish and Italian."""
+    days = [date(2026, 11, 1).toordinal() + offset for offset in range(len(MORNING_PHRASES))]
+    phrases = [phrase_for(date.fromordinal(day)) for day in days]
+    assert len({phrase.subject for phrase in phrases}) == len(MORNING_PHRASES)
+    assert all(phrase.subject and phrase.spanish and phrase.italian for phrase in MORNING_PHRASES)
 
 
 @pytest.mark.parametrize(
@@ -50,8 +50,8 @@ def test_the_page_fits_the_trmnl_for_every_kind_of_weather(sky: str) -> None:
     png = render_morning_page(
         "miércoles",
         "18 de noviembre",
-        "el tranvía",
-        "o elétrico · em português",
+        "El elefante se ducha con la trompa.",
+        "L'elefante fa la doccia con la proboscide.",
         sky=sky,
         temperature="-3°",
         temperatures="18° / 11°",
@@ -74,7 +74,7 @@ async def test_the_morning_window_shows_the_page_then_his_own_card() -> None:
     await page.check()
     [first, second] = display.set_resting_card.call_args_list
     assert first.args[0] == second.args[0] and first.args[0].startswith(b"\x89PNG")
-    display.drawing.assert_awaited_once_with(word_for(date(2026, 11, 16)).subject)
+    display.drawing.assert_awaited_once_with(phrase_for(date(2026, 11, 16)).subject)
 
     clock.when = datetime(2026, 11, 16, 10, 0)
     await page.check()
