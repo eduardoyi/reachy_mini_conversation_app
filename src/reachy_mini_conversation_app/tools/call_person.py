@@ -44,11 +44,15 @@ class CallPerson(Tool):
                 "instruction": "Say so, or offer those names. Never guess; no call was made.",
             }
         if not await parent_in_front(
-            deps.face_recognition, config.WHATSAPP_CALLERS, CALLER_CHECK_S, CALLER_CHECK_INTERVAL_S
+            deps.face_recognition,
+            config.WHATSAPP_CALLERS,
+            CALLER_CHECK_S,
+            CALLER_CHECK_INTERVAL_S,
+            voice=deps.voice_identity,
         ):
-            logger.info("call_person refused: no allowed caller in front of the camera")
+            logger.info("call_person refused: no allowed caller heard or in front of the camera")
             return {
-                "error": "Only Eduardo or Adriana can start a call, and the camera does not see either of them.",
+                "error": "Only Eduardo or Adriana can start a call, and neither was recognized by voice or camera.",
                 "instruction": (
                     "Say that only Mom or Dad can start a call, and that if it is one of them they should look at "
                     "you and ask again. No call was made."

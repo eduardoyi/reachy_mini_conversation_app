@@ -24,7 +24,7 @@ class ClaudeCode(Tool):
         "The only way to change yourself (how you work, what you say or show: screens and cards, games, stories, "
         "voice, skills, bugs): Claude, a coding assistant, makes the change on the computer you run on. Never "
         "say you changed something about yourself unless this tool reported it deployed. Only Eduardo or "
-        "Adriana may use it (the camera checks; kids "
+        "Adriana may use it (their voice or the camera is checked; kids "
         "cannot). action 'request': they ask for something to add, fix or improve in you; pass their words "
         "verbatim, plus a short note on what was going on if it helps ('that game' -> which game). "
         "'story': they ask for a new story to be made for your story mode (not to hear one you already have); "
@@ -60,12 +60,16 @@ class ClaudeCode(Tool):
         if action == "status":
             return _status(link)
         person = await allowed_person_in_front(
-            deps.face_recognition, config.CLAUDE_CODE_PEOPLE, CALLER_CHECK_S, CALLER_CHECK_INTERVAL_S
+            deps.face_recognition,
+            config.CLAUDE_CODE_PEOPLE,
+            CALLER_CHECK_S,
+            CALLER_CHECK_INTERVAL_S,
+            voice=deps.voice_identity,
         )
         if person is None:
-            logger.info("claude_code refused: no allowed person in front of the camera")
+            logger.info("claude_code refused: no allowed person heard or in front of the camera")
             return {
-                "error": "Only Eduardo or Adriana can change you, and the camera does not see either of them.",
+                "error": "Only Eduardo or Adriana can change you, and neither was recognized by voice or camera.",
                 "instruction": (
                     "Say that only Mom or Dad can ask for changes to you, and that if it is one of them they should "
                     "look at you and ask again. Nothing was sent."

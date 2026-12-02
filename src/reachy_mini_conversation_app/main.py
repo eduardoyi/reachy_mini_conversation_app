@@ -128,6 +128,18 @@ def _build_whatsapp() -> Any:
     return WhatsAppLink(config.WHATSAPP_API_URL or "", config.WHATSAPP_API_AUTH or "")
 
 
+def _build_voice_identity(instance_path: str | Path | None) -> Any:
+    """Return voice recognition for the adults-only checks, or None when it is off or nobody is enrolled."""
+    from reachy_mini_conversation_app.config import config
+    from reachy_mini_conversation_app.voice_identity import VoiceIdentity, voices_path_for
+    from reachy_mini_conversation_app.household_memory import memory_path_for_instance
+
+    if not config.VOICE_RECOGNITION_ENABLED:
+        return None
+    service = VoiceIdentity(voices_path_for(memory_path_for_instance(instance_path).parent))
+    return service if service.enrolled else None
+
+
 def _prepare_photos(link: Any, faces: Any, speech: Any) -> None:
     """Load the face detector, put the photo phrases in the speech cache, then report WhatsApp's status."""
     from reachy_mini_conversation_app.quick_commands import PHOTO_PHRASES
@@ -934,6 +946,8 @@ def run(
             decode_image=decode_image,
         )
 
+    voice_service = _build_voice_identity(instance_path)
+
     def current_person_id() -> str | None:
         """Return who the camera recognizes in front of the robot, if anyone."""
         seen = face_service.person_in_front() if face_service is not None else None
@@ -945,6 +959,7 @@ def run(
         instance_path=instance_path,
         camera_enabled=not args.no_camera,
         face_recognition=face_service,
+        voice_identity=voice_service,
         current_person_id=current_person_id if face_service is not None else None,
     )
     deps.home_hub = _build_home_devices()
@@ -1243,7 +1258,7 @@ def run(
             def speak_claude_news(job: Job) -> None:
                 """Say what Claude reported about a change to Reachy once free; after a question, hear the answer."""
                 answer = (
-                    answer_handler(claude_code, job, face_service, config.CLAUDE_CODE_PEOPLE)
+                    answer_handler(claude_code, job, face_service, config.CLAUDE_CODE_PEOPLE, deps.voice_identity)
                     if job.state == QUESTION
                     else None
                 )
@@ -1322,6 +1337,14 @@ def run(
             if task is not None
         ],
     )
+
+    if voice_service is not None:
+        if hybrid_runtime is not None:
+            voice_service.own_voice_until = stream_manager.playback_until
+            hybrid_runtime.set_voice_tap(voice_service.feed)
+            voice_service.start()
+        else:
+            deps.voice_identity = None  # without the hybrid runtime no microphone frames reach it
 
     if speaker_direction is not None:
         # Reachy's own voice through his speaker is not someone to turn toward.

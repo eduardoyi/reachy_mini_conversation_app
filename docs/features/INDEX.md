@@ -30,6 +30,7 @@ the implementation.
 | Deterministic local intents | [local-intents.md](local-intents.md) | in-progress |
 | Speaker following | [speaker-following.md](speaker-following.md) | in-progress |
 | Face recognition | [face-recognition.md](face-recognition.md) | in-progress |
+| Voice recognition (adults-only checks) | [voice-recognition.md](voice-recognition.md) | in-progress: live 2026-12-02 |
 | Home lights (IKEA, Tuya) | [home-lights.md](home-lights.md) | in-progress |
 | AI usage and cost tracking | [usage-costs.md](usage-costs.md) | in-progress |
 | TV control (Android TV) | [tv-control.md](tv-control.md) | in-progress |

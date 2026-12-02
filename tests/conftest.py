@@ -28,6 +28,8 @@ os.environ["APP_CONTROL_TOKEN_FILE"] = os.path.join(_PRIVATE_STATE, "control-tok
 os.environ["PHOTO_ARCHIVE_DIR"] = os.path.join(_PRIVATE_STATE, "photos")
 os.environ["PERSONALITY_DIR"] = os.path.join(_PRIVATE_STATE, "personality")
 os.environ.pop("QUIET_HOURS", None)
+# The developer's real voiceprints would switch voice recognition on in tests that start the app.
+os.environ["VOICE_RECOGNITION_ENABLED"] = "0"
 
 
 import pytest  # noqa: E402

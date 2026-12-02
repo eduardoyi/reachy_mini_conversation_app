@@ -24,7 +24,8 @@ and recording are out of scope.
   the face, then closes the conversation after Reachy's reply and hands "call x" (in the conversation's
   language) to the call command, which checks again and calls. Before 2026-10-30 Gemini had no way to call
   and said "I can't make calls right now".
-- **Who may ask:** face recognition must see Eduardo or Adriana (`WHATSAPP_CALLERS`) in front of the camera,
+- **Who may ask:** Eduardo or Adriana (`WHATSAPP_CALLERS`), recognized by the voice of the request
+  ([voice-recognition.md](voice-recognition.md)) or else by face recognition in front of the camera,
   looking for up to 8 s (`CALLER_CHECK_S`; one frame just after waking was too unsure on 2026-10-30, and 3 s ended
   just before Eduardo was recognized on 2026-12-02). A parent confidently recognized in the last 30 s also counts
   (`RECENTLY_SEEN_S`, `FaceRecognitionService.person_in_front`). Anyone else, or nobody recognized, hears "Only Mom or

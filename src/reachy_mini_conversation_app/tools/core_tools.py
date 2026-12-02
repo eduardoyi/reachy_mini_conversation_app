@@ -57,6 +57,7 @@ class ToolDependencies:
     # Closes after the reply; goodbye=False when the last line is not a goodbye ("¡Vamos!" before a game).
     end_conversation: Callable[..., dict[str, Any]] | None = None
     face_recognition: Any = None  # FaceRecognitionService from face_identity.py, when enabled
+    voice_identity: Any = None  # VoiceIdentity from voice_identity.py, when someone's voice is enrolled
     home_hub: Any = None  # HomeDevices from home_devices.py, when lights are set up
     tv: Any = None  # AndroidTV from android_tv.py, when a TV is paired
     display: Any = None  # EInkDisplay from eink_display.py, when TRMNL_ENABLED

@@ -1458,7 +1458,7 @@ class QuickCommands:
         if calls is None or stream is None or contact is None:
             return None  # not set up, or not someone he may call: the conversation answers
         if not await self._parent_in_front(config.WHATSAPP_CALLERS):
-            logger.info("Call refused: no allowed caller in front of the camera")
+            logger.info("Call refused: no allowed caller heard or in front of the camera")
             return QuickReply(CALL_PARENTS_ONLY[language], language, "call")
         name = contact.name
 
@@ -1562,10 +1562,16 @@ class QuickCommands:
             movement.hold_still(False)
 
     async def _parent_in_front(self, allowed: frozenset[str]) -> bool:
-        """Return whether face recognition sees one of ``allowed`` within ``CALLER_CHECK_S``."""
+        """Return whether one of ``allowed`` was just heard, or is seen within ``CALLER_CHECK_S``."""
         from reachy_mini_conversation_app.whatsapp_calls import parent_in_front
 
-        return await parent_in_front(self._deps.face_recognition, allowed, CALLER_CHECK_S, CALLER_CHECK_INTERVAL_S)
+        return await parent_in_front(
+            self._deps.face_recognition,
+            allowed,
+            CALLER_CHECK_S,
+            CALLER_CHECK_INTERVAL_S,
+            voice=getattr(self._deps, "voice_identity", None),
+        )
 
     def _contacts(self) -> list[Contact]:
         from reachy_mini_conversation_app.config import config

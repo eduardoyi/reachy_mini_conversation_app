@@ -34,8 +34,8 @@ Out of scope: changing anything other than this repository, and deploying withou
   confirmed second call, for the same change, within two minutes, deploys it. Claude rebases the branch,
   pushes it to main and runs `scripts/deploy_mini.sh`, which restarts Reachy. When he is back, he says how it
   went. If he does not come up, the script puts back what ran before, and Claude reverts the change on main.
-- **Status.** Anyone may ask how the changes are going. Requests, answers and deploys need the camera to see
-  one of `CLAUDE_CODE_PEOPLE` within 8 s, or to have recognized one confidently in the last 30 s (the same check
+- **Status.** Anyone may ask how the changes are going. Requests, answers and deploys need one of `CLAUDE_CODE_PEOPLE`
+  recognized by voice ([voice-recognition.md](voice-recognition.md)), or the camera to see one within 8 s, or to have recognized one confidently in the last 30 s (the same check
   as calls); kids are refused, told "if that's you, look at me and ask again", and nothing is sent.
 - **Off.** Without `CLAUDE_CODE_PROJECT`, the tool is not offered.
 

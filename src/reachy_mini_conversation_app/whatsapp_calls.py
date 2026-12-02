@@ -95,22 +95,33 @@ def call_request(language: str, name: str) -> str:
 RECENTLY_SEEN_S: Final[float] = 30.0
 
 
-async def parent_in_front(service: Any, allowed: frozenset[str], look_s: float, interval_s: float) -> bool:
-    """Return whether face recognition sees one of ``allowed`` (household person ids) within ``look_s``."""
-    return await allowed_person_in_front(service, allowed, look_s, interval_s) is not None
+async def parent_in_front(
+    service: Any, allowed: frozenset[str], look_s: float, interval_s: float, *, voice: Any = None
+) -> bool:
+    """Return whether one of ``allowed`` (household person ids) was just heard or is seen within ``look_s``."""
+    return await allowed_person_in_front(service, allowed, look_s, interval_s, voice=voice) is not None
 
 
 async def allowed_person_in_front(
-    service: Any, allowed: frozenset[str], look_s: float, interval_s: float
+    service: Any, allowed: frozenset[str], look_s: float, interval_s: float, *, voice: Any = None
 ) -> str | None:
-    """Return the first of ``allowed`` (household person ids) face recognition sees within ``look_s``, else None.
+    """Return who of ``allowed`` (household person ids) just spoke or face recognition sees within ``look_s``.
+
+    The voice (``VoiceIdentity``) is checked first, on the last thing said, so a parent across the room passes
+    without coming to the camera; the camera is the fallback.
 
     One frame is not enough: just after waking his head is still rising, and a first look can be unsure
     (2026-10-30: 0.41, below the bar, then 0.51 a few seconds later; 2026-12-02: nothing for the 3 s look,
     then 0.46 and 0.57 just after it). Someone confidently recognized in the last ``RECENTLY_SEEN_S`` also
     counts, so a parent who was in view a moment ago need not be in this exact frame.
     """
-    if service is None or not allowed:
+    if not allowed:
+        return None
+    if voice is not None:
+        heard = await asyncio.to_thread(voice.who_spoke, allowed)
+        if heard is not None:
+            return str(heard.person_id)
+    if service is None:
         return None
     loop = asyncio.get_running_loop()
     deadline = loop.time() + look_s

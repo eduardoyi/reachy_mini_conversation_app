@@ -6262,6 +6262,23 @@ async def test_the_intercom_takes_the_room_and_holds_every_activation() -> None:
 
 
 @pytest.mark.asyncio
+async def test_voice_recognition_hears_the_room_but_not_the_intercom() -> None:
+    """Every microphone frame reaches the voice tap, except while the intercom has the room."""
+    handler = FakeHandler()
+    voice: list[Any] = []
+    runtime = HybridRuntime(lambda: handler)
+    try:
+        runtime.set_voice_tap(voice.append)
+        await runtime.handle_frame((16_000, _SPEECH), capture_sequence=1)
+        assert len(voice) == 1 and voice[0][0] == 16_000
+        assert await runtime.open_intercom(lambda _frame: None) == ""
+        await runtime.handle_frame((16_000, _SPEECH), capture_sequence=2)
+        assert len(voice) == 1
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
 async def test_opening_the_intercom_ends_the_conversation() -> None:
     """A conversation under way closes so the phone can listen (his conversation pauses while connected)."""
     handler = FakeHandler()

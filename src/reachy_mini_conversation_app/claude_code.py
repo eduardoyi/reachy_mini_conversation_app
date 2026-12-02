@@ -438,20 +438,20 @@ def _final_line(text: str) -> dict[str, str]:
 
 
 def answer_handler(
-    link: ClaudeCode, job: Job, faces: Any, people: frozenset[str]
+    link: ClaudeCode, job: Job, faces: Any, people: frozenset[str], voice: Any = None
 ) -> Callable[[str], Awaitable[QuickReply]]:
     """Return what takes the words heard right after Claude's question for ``job`` and passes them on.
 
-    Like a spoken request, only one of ``people`` in front of the camera may answer.
+    Like a spoken request, only one of ``people``, heard or in front of the camera, may answer.
     """
     from reachy_mini_conversation_app.whatsapp_calls import allowed_person_in_front
 
     language = job.language if job.language in _PASSED_ON else "en"
 
     async def answer(text: str) -> QuickReply:
-        person = await allowed_person_in_front(faces, people, CALLER_CHECK_S, CALLER_CHECK_INTERVAL_S)
+        person = await allowed_person_in_front(faces, people, CALLER_CHECK_S, CALLER_CHECK_INTERVAL_S, voice=voice)
         if person is None:
-            logger.info("Claude Code answer refused: no allowed person in front of the camera")
+            logger.info("Claude Code answer refused: no allowed person heard or in front of the camera")
             return QuickReply(_PARENTS_ONLY[language], language, "claude_code")
         passed = await asyncio.to_thread(link.answer, " ".join(text.split()), person, "", job.thread_id)
         said = _PASSED_ON if passed is not None else _NOT_PASSED_ON

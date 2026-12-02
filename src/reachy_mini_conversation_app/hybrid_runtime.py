@@ -716,6 +716,7 @@ class HybridRuntime:
         self._call_tap: Callable[[AudioFrame], None] | None = None
         # While the admin app's intercom is open, every captured frame goes here and nothing activates him.
         self._intercom_tap: Callable[[AudioFrame], None] | None = None
+        self._voice_tap: Callable[[AudioFrame], None] | None = None
         # A request to run locally once the conversation has closed (Gemini handing a call to the call command).
         self._after_close_request: str | None = None
         # Told True when Reachy starts listening to a request (e.g. lower the music) and False when he is done
@@ -2821,6 +2822,10 @@ class HybridRuntime:
         logger.info("Intercom opened")
         return ""
 
+    def set_voice_tap(self, tap: Callable[[AudioFrame], None] | None) -> None:
+        """Hand every microphone frame to ``tap`` too (voice recognition's in-memory last few seconds)."""
+        self._voice_tap = tap
+
     def close_intercom(self, tap: Callable[[AudioFrame], None]) -> None:
         """Close the intercom ``tap`` opened; Reachy listens for his name again."""
         self._assert_owner_loop()
@@ -3611,6 +3616,12 @@ class HybridRuntime:
         if intercom is not None:
             intercom(copied_frame)  # the intercom: the room goes only to the phone, not to wake or the cloud
             return
+        voice_tap = self._voice_tap
+        if voice_tap is not None:
+            try:
+                voice_tap(copied_frame)
+            except (TypeError, ValueError) as error:
+                logger.warning("Voice frame rejected: %s", type(error).__name__)
         local_frame = False
         postactivation_frame = False
         observe_postactivation_locally = False

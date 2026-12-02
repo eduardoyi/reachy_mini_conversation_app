@@ -799,6 +799,7 @@ class Config:
     SPEECH_WOBBLE_ENABLED = _env_flag("SPEECH_WOBBLE_ENABLED", default=True)
     SPEAKER_FOLLOWING_ENABLED = _env_flag("SPEAKER_FOLLOWING_ENABLED", default=True)
     FACE_RECOGNITION_ENABLED = _env_flag("FACE_RECOGNITION_ENABLED", default=False)
+    VOICE_RECOGNITION_ENABLED = _env_flag("VOICE_RECOGNITION_ENABLED", default=True)
     # IKEA DIRIGERA hub for lights and plugs; set by `python -m reachy_mini_conversation_app.dirigera_hub pair`.
     DIRIGERA_HOST = (os.getenv("DIRIGERA_HOST") or "").strip() or None
     DIRIGERA_TOKEN = (os.getenv("DIRIGERA_TOKEN") or "").strip() or None
@@ -1083,6 +1084,7 @@ def refresh_runtime_config_from_env() -> None:
     config.SPEECH_WOBBLE_ENABLED = _env_flag("SPEECH_WOBBLE_ENABLED", default=True)
     config.SPEAKER_FOLLOWING_ENABLED = _env_flag("SPEAKER_FOLLOWING_ENABLED", default=True)
     config.FACE_RECOGNITION_ENABLED = _env_flag("FACE_RECOGNITION_ENABLED", default=False)
+    config.VOICE_RECOGNITION_ENABLED = _env_flag("VOICE_RECOGNITION_ENABLED", default=True)
     config.DIRIGERA_HOST = (os.getenv("DIRIGERA_HOST") or "").strip() or None
     config.DIRIGERA_TOKEN = (os.getenv("DIRIGERA_TOKEN") or "").strip() or None
     config.TUYA_DEVICES_FILE = os.path.expanduser(
