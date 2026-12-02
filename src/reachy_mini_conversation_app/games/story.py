@@ -245,6 +245,12 @@ class StoryGame(Game):
         self._title = self._story.title.get(language, "")
         self._scene(context, self._story.cover)
         self._pending.append("story_intro")
+        limit = context.stories
+        if limit is not None and not context.by_parent and limit.left() == 0:
+            # The kids' last story for this half of the day (games/story_limit.py): said up front, no surprise.
+            last = self._common.lines.get("last_morning" if limit.morning() else "last_afternoon")
+            if last is not None:
+                await self._say(context, last, common=True)
         steps = self._story.steps
         for number, step in enumerate(steps, 1):
             self._next = steps[number] if number < len(steps) else None
@@ -363,9 +369,18 @@ class StoryGame(Game):
         await self._say(context, option.then)
 
     async def _again(self, context: GameContext) -> None:
-        """Ask "¿Otro cuento?": yes tells it again, a story's name tells that one, anything else says goodbye."""
+        """Ask "¿Otro cuento?": yes tells it again, a story's name tells that one, anything else says goodbye.
+
+        Past the kids' limit it is not asked after their last story; after one a parent started it is, and only a
+        parent's answer (voice, then the camera) starts another.
+        """
         ask = self._common.lines.get("again")
         if ask is None:
+            return
+        limit = context.stories
+        over = limit is not None and limit.left() == 0
+        if over and not context.by_parent:
+            await self._goodbye(context)
             return
         context.services.hint_answers(
             [name for key in STORIES if key in GAMES for name in GAMES[key].spoken.get(context.language, ())]
@@ -377,9 +392,23 @@ class StoryGame(Game):
         following = again_answer(heard or "", self._story.key)
         if following == OFFER:
             following = await self._offer(context)
+        if following is not None and over:
+            if not await context.services.parent_spoke(True):
+                logger.info("Another story refused: the kids' stories are told and no parent answered")
+                assert limit is not None
+                enough = self._common.lines.get("enough_morning" if limit.morning() else "enough_afternoon")
+                if enough is not None:
+                    await self._say(context, enough, common=True, after=("story_end",))
+                    return
+                await self._goodbye(context)
+                return
+            context.next_by_parent = True
         if following is not None:
             context.next_game = following
             return
+        await self._goodbye(context)
+
+    async def _goodbye(self, context: GameContext) -> None:
         goodbye = self._common.lines.get("goodbye")
         if goodbye is not None:
             await self._say(context, goodbye, common=True, after=("story_end",))

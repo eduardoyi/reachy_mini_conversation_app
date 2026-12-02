@@ -194,6 +194,7 @@ def _build_games(
     from reachy_mini_conversation_app.games.kids_lines import LINES as KIDS_LINES
     from reachy_mini_conversation_app.games.simon_says import SimonSays
     from reachy_mini_conversation_app.games.number_race import NumberRace
+    from reachy_mini_conversation_app.games.story_limit import StoryLimit
     from reachy_mini_conversation_app.games.gallina_loca import GallinaLoca
     from reachy_mini_conversation_app.tools.play_emotion import queue_intent_move
     from reachy_mini_conversation_app.games.scribble_rush import ScribbleRush, GeminiGuesser, ScribbleSetup
@@ -300,6 +301,17 @@ def _build_games(
 
     lights = GameLights(deps.home_hub) if deps.home_hub is not None else None
 
+    async def parent_spoke(look: bool) -> bool:
+        """Whether Eduardo or Adriana just asked (as for Claude): their voice, then with ``look`` the camera."""
+        from reachy_mini_conversation_app.quick_commands import CALLER_CHECK_S, CALLER_CHECK_INTERVAL_S
+        from reachy_mini_conversation_app.whatsapp_calls import allowed_person_in_front
+
+        faces = deps.face_recognition if look else None
+        person = await allowed_person_in_front(
+            faces, config.CLAUDE_CODE_PEOPLE, CALLER_CHECK_S, CALLER_CHECK_INTERVAL_S, voice=deps.voice_identity
+        )
+        return person is not None
+
     services = GameServices(
         speak=speak,
         ask=ask,
@@ -324,6 +336,7 @@ def _build_games(
         say_audio=say_audio,
         hint_answers=runtime.set_answer_hints,
         screen_asleep_s=display.asleep_s if display is not None else (lambda: 0.0),
+        parent_spoke=parent_spoke,
     )
     game_data = Path(config.GAME_DATA_DIR)
     # The kids' games' recorded lines, sounds and music (games/kids_audio.py); without them, Richie's own voice.
@@ -393,7 +406,7 @@ def _build_games(
         )
         games["detectives"] = lambda: Detectives(detectives)
     games.update(_story_games(game_data))
-    host = GameHost(services, games)
+    host = GameHost(services, games, StoryLimit(game_data / "stories-told.json"))
     runtime.set_cloud_gate(host.addressed)
     runtime.set_announcement_hold(host.holding)
     log.info("Games enabled: %s", ", ".join(games) or "none (no camera, no Big Brain clue bank)")

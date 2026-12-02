@@ -294,7 +294,8 @@ class _Games:
     def status(self) -> dict[str, Any]:
         return {"state": "idle", "game": None, "progress": "", "games": [{"key": "colors", "title": {}}]}
 
-    def start(self, key: str, language: str, kids: bool = False) -> str | None:
+    def start(self, key: str, language: str, kids: bool = False, *, by_parent: bool = False) -> str | None:
+        assert by_parent  # a tap in the app is a parent's: not counted against the kids' stories
         self.actions.append(("start", key, language, *(["kids"] if kids else [])))
         return None if key == "colors" else f"There is no game {key!r}."
 

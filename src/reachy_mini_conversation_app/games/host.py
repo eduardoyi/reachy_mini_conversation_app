@@ -7,6 +7,9 @@ speaker (music is paused), other announcements wait, and every request to Reachy
 asks "¿Seguimos o terminamos?", and anything else asks whether to end the game, then does it. The screen
 before the game comes back when it ends, unless the game named another to play right after (a kids' game's
 "¿Otra vez?" answered "no, ¡el tesoro!"): that one starts at once, in the same language.
+
+Stories the kids start are counted, 3 before noon and 3 after (games/story_limit.py). Past that, only Eduardo or
+Adriana (by voice or face) or the admin app can start one, and theirs are not counted.
 """
 
 import enum
@@ -30,6 +33,7 @@ from reachy_mini_conversation_app.games.catalog import (
     parse_game_request,
 )
 from reachy_mini_conversation_app.quick_commands import QuickReply
+from reachy_mini_conversation_app.games.story_limit import COUNTS_AFTER_S, StoryLimit
 
 
 logger = logging.getLogger(__name__)
@@ -70,6 +74,17 @@ _PAUSED_ASK: Final[dict[str, str]] = {
     "es": "Pausa. ¿Seguimos o terminamos?",
     "en": "Paused. Keep playing, or stop?",
     "it": "Pausa. Continuiamo o finiamo?",
+}
+# A story asked for past the kids' limit, in Richie's own voice: (before noon, after noon).
+_NO_MORE_STORIES: Final[dict[str, tuple[str, str]]] = {
+    "es": (
+        "Ya les conté tres cuentos esta mañana. ¡En la tarde les cuento más!",
+        "Ya les conté tres cuentos esta tarde. ¡Mañana les cuento más!",
+    ),
+    "it": (
+        "Vi ho già raccontato tre storie stamattina. Nel pomeriggio ve ne racconto altre!",
+        "Vi ho già raccontato tre storie oggi pomeriggio. Domani ve ne racconto altre!",
+    ),
 }
 _PAUSED: Final[dict[str, str]] = {"es": "Pausa.", "en": "Paused.", "it": "Pausa."}
 _RESUMED: Final[dict[str, str]] = {"es": "¡Seguimos!", "en": "Let's keep going!", "it": "Andiamo avanti!"}
@@ -142,6 +157,7 @@ def host_phrases() -> frozenset[str]:
     for language in ("es", "en", "it"):
         lines |= {_NOT_NOW[language], _PAUSED_ASK[language], _PAUSED[language], _RESUMED[language]}
         lines |= {_ENDED[language], _ENDED_STORY[language]}
+        lines |= set(_NO_MORE_STORIES.get(language, ()))
         if language in _MENU:
             lines.add(_MENU[language].format(titles=_titles(language)))
         if stories := _titles(language, kind="story"):
@@ -156,10 +172,18 @@ def host_phrases() -> frozenset[str]:
 class GameHost:
     """Runs one game at a time and everything around it."""
 
-    def __init__(self, services: GameServices, games: dict[str, Callable[[], Game]]) -> None:
-        """Build games from ``games`` (key to factory) and drive Reachy through ``services``."""
+    def __init__(
+        self, services: GameServices, games: dict[str, Callable[[], Game]], stories: StoryLimit | None = None
+    ) -> None:
+        """Build games from ``games`` (key to factory) and drive Reachy through ``services``.
+
+        ``stories`` counts the stories the kids start; None leaves stories unlimited.
+        """
         self._services = services
         self._factories = games
+        self._stories = stories
+        self._by_parent = False  # the story asked for (the question open now) was asked by a parent
+        self._stamp: str | None = None  # the playing story's place in the kids' count
         self._state = GameState.IDLE
         self._offered: GameInfo | None = None
         self._language = "es"
@@ -199,6 +223,7 @@ class GameHost:
             "progress": context.progress if context is not None and self.active else "",
             "kids": context.kids if context is not None and self.active else False,
             "join_url": context.join_url if context is not None and self.active else "",
+            "stories": self._stories.status() if self._stories is not None else None,
             "games": [
                 {
                     "key": game.key,
@@ -213,6 +238,41 @@ class GameHost:
         }
 
     # Starting ------------------------------------------------------------------------------------
+
+    async def request(self, request: GameRequest) -> QuickReply:
+        """Answer a spoken request to play: a story past the kids' limit is refused, anything else is offered."""
+        story = request.story or (request.game is not None and request.game.kind == "story")
+        self._by_parent = False
+        if story:
+            asked = await self.story_asked()
+            if asked is None:
+                language = request.language if request.language in _NO_MORE_STORIES else "es"
+                return QuickReply(self.no_more_stories(language), language, "game")
+            self._by_parent = asked
+        return self.offer(request)
+
+    async def story_asked(self) -> bool | None:
+        """Check who just asked for a story: True a parent, False the kids with stories left, None refused.
+
+        None is the kids past their limit; nothing is said. With stories left only the voice is checked (no wait); past the limit the camera looks too.
+        """
+        if self._stories is None:
+            return False
+        if self._stories.left() > 0:
+            return await self._services.parent_spoke(False)
+        if await self._services.parent_spoke(True):
+            logger.info("Story past the kids' limit: a parent asked")
+            return True
+        logger.info("Story refused: the kids' %d stories this %s are told", self._stories.told(), self._half())
+        return None
+
+    def no_more_stories(self, language: str) -> str:
+        """Return "Ya les conté tres cuentos esta mañana…" for this half of the day, in ``language`` (es or it)."""
+        morning = self._stories.morning() if self._stories is not None else True
+        return _NO_MORE_STORIES.get(language, _NO_MORE_STORIES["es"])[0 if morning else 1]
+
+    def _half(self) -> str:
+        return "morning" if self._stories is None or self._stories.morning() else "afternoon"
 
     def offer(self, request: GameRequest) -> QuickReply:
         """Ask whether to play the requested game (or which one); the yes, a pat or a name starts it."""
@@ -250,9 +310,9 @@ class GameHost:
         request = parse_game_request(said)
         named = request.game if request is not None else find_game(said)
         if named is not None and named.key in self._factories:
-            self.start(named.key, language)
+            self._start_asked(named.key, language)
         elif said in YES_WORDS and self._offered is not None:
-            self.start(self._offered.key, language)
+            self._start_asked(self._offered.key, language)
         elif said in NO_WORDS:
             self._set_state(GameState.IDLE)
             return QuickReply(_NOT_NOW[language], language, "game")
@@ -261,11 +321,33 @@ class GameHost:
             self._set_state(GameState.IDLE)
         return QuickReply(None, language, "game")
 
-    def start(self, key: str, language: str, kids: bool = False) -> str | None:
-        """Start game ``key`` now (a yes, Gemini or the admin app); return why it cannot start instead."""
+    def _start_asked(self, key: str, language: str) -> None:
+        """Start ``key`` after a yes (or a pat) to the start question; a story past the limit is refused aloud."""
+        if self.start(key, language, by_parent=self._by_parent) is not None and self._is_story(key):
+            self._set_state(GameState.IDLE)
+            spoken = language if language in _NO_MORE_STORIES else "es"
+            self._spawn(self._services.speak(self.no_more_stories(spoken), spoken), "game-say")
+
+    @staticmethod
+    def _is_story(key: str) -> bool:
+        return key in GAMES and GAMES[key].kind == "story"
+
+    def start(self, key: str, language: str, kids: bool = False, *, by_parent: bool = False) -> str | None:
+        """Start game ``key`` now (a yes, Gemini or the admin app); return why it cannot start instead.
+
+        ``by_parent``: Eduardo or Adriana asked, or the admin app; a story they start is not counted and may go
+        past the kids' limit.
+        """
         factory = self._factories.get(key)
         if factory is None:
             return f"There is no game {key!r}."
+        counted = self._is_story(key) and self._stories is not None and not by_parent
+        if counted and self._stories is not None and self._stories.left() <= 0:
+            logger.info("Story not started: %s; the kids' stories this %s are told", key, self._half())
+            return (
+                f"The children have had their {self._stories.told()} stories this {self._half()}; only Eduardo "
+                "or Adriana can start another (by voice or the app)."
+            )
         if self.active:
             self.end("another game", say=False)
         game = factory()
@@ -273,6 +355,7 @@ class GameHost:
             language = game.info.languages[0]
         services = self._services
         context = GameContext(info=game.info, language=language, services=services, kids=kids)
+        context.stories, context.by_parent = self._stories, by_parent
         services.hint_answers([])  # the last game's words are not this one's
         context.resume = lambda: self.resume(say=True)
         context.active_at = services.clock()
@@ -283,7 +366,11 @@ class GameHost:
         if game.ambience is not None:
             services.room(game.ambience)
         self._task = asyncio.get_running_loop().create_task(self._play(game, context), name=f"game-{key}")
-        logger.info("Game started: %s (%s%s)", key, language, ", kids" if kids else "")
+        if counted and self._stories is not None:
+            self._stamp = self._stories.count(key)
+        who = ", kids" if kids else ""
+        who += ", by a parent" if by_parent and self._is_story(key) else ""
+        logger.info("Game started: %s (%s%s)", key, language, who)
         return None
 
     async def _play(self, game: Game, context: GameContext) -> None:
@@ -299,7 +386,10 @@ class GameHost:
             following = context.next_game
             if following is not None and following in self._factories:
                 logger.info("Game switched: %s to %s", context.info.key, following)
-                self.start(following, context.language, kids=context.kids)
+                problem = self.start(following, context.language, kids=context.kids, by_parent=context.next_by_parent)
+                if problem is not None and self._is_story(following):
+                    spoken = context.language if context.language in _NO_MORE_STORIES else "es"
+                    self._spawn(self._services.speak(self.no_more_stories(spoken), spoken), "game-say")
 
     # While playing -------------------------------------------------------------------------------
 
@@ -438,6 +528,11 @@ class GameHost:
     def _finish(self) -> None:
         """Put back what the game took and go idle."""
         restore, self._restore_screen = self._restore_screen, None
+        stamp, self._stamp = self._stamp, None
+        context = self._context
+        if stamp is not None and self._stories is not None and context is not None:
+            if context.played_s < COUNTS_AFTER_S:
+                self._stories.uncount(stamp)
         self._set_state(GameState.IDLE)
         self._game = None
         self._services.restore_lights()
@@ -512,7 +607,7 @@ class GameHost:
             if self._state is GameState.ASKING:
                 if patted and self._offered is not None:
                     logger.info("Game started by a pat")
-                    self.start(self._offered.key, self._language)
+                    self._start_asked(self._offered.key, self._language)
                 elif now - self._asked_at >= ASK_TIMEOUT_S:
                     logger.info("Game not started: no answer")
                     self._set_state(GameState.IDLE)

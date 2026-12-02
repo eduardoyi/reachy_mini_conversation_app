@@ -14,6 +14,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from reachy_mini_conversation_app.games.catalog import GameInfo
+from reachy_mini_conversation_app.games.story_limit import StoryLimit
 
 
 # How long a game waits for one of its lines to be heard before going on without it.
@@ -43,6 +44,10 @@ class SayAudio(Protocol):
         ``cloud`` False keeps the answer on the local speech model (only whether someone spoke matters).
         """
         ...
+
+
+async def _nobody(look: bool) -> bool:
+    return False
 
 
 JevAsk = Callable[[dict[str, Any], dict[str, dict[str, Any]], dict[str, bytes]], Awaitable[dict[str, dict[str, Any]]]]
@@ -93,6 +98,9 @@ class GameServices:
     # How long the e-ink screen has gone without checking in (0 while it is awake); it naps 5 minutes after a
     # failed check-in, and its back button wakes it.
     screen_asleep_s: Callable[[], float] = lambda: 0.0
+    # Whether Eduardo or Adriana just asked: their voice on the last thing said, then with ``True`` the camera
+    # (up to 8 s), as the adults-only checks do. Stories past the kids' limit need it.
+    parent_spoke: Callable[[bool], Awaitable[bool]] = _nobody
     clock: Callable[[], float] = time.monotonic
 
 
@@ -121,6 +129,11 @@ class GameContext:
     join_url: str = ""
     # The game to start as this one ends ("no, ¡el tesoro!" after "¿Otra vez?"); the game sets it, the host starts it.
     next_game: str | None = None
+    # Stories: the kids' count (None: no limit); whether a parent or the admin app started this one (not counted);
+    # and whether a parent asked for the next game (set with ``next_game``).
+    stories: Optional[StoryLimit] = None
+    by_parent: bool = False
+    next_by_parent: bool = False
 
     async def playing(self) -> None:
         """Return once the game is not paused."""

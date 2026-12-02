@@ -17,7 +17,8 @@ class PlayGame(Tool):
     """Start one of Reachy's games: read its rules first, ask whether they want to play, then start it.
 
     Starting needs the rules first in the same conversation, so the model always asks before a game starts.
-    The game then runs locally (games/host.py) with the conversation closed.
+    The game then runs locally (games/host.py) with the conversation closed. A story's rules also check who asked:
+    past the kids' limit (3 before noon, 3 after) only Eduardo's or Adriana's request gets the rules.
     """
 
     name = "play_game"
@@ -47,6 +48,7 @@ class PlayGame(Tool):
     def __init__(self) -> None:
         """No game's rules read yet."""
         self._rules_read: dict[str, float] = {}
+        self._by_parent: dict[str, bool] = {}  # a story's rules were asked for by a parent
 
     async def __call__(self, deps: ToolDependencies, **kwargs: Any) -> dict[str, Any]:
         """Return a game's rules, or start it once its rules were read."""
@@ -63,6 +65,17 @@ class PlayGame(Tool):
         if host is None:
             return {"error": "Games are not available right now."}
         if action == "rules":
+            story_asked = getattr(host, "story_asked", None)
+            if game.kind == "story" and story_asked is not None:
+                asked = await story_asked()
+                if asked is None:
+                    self._rules_read.pop(key, None)
+                    return {
+                        "error": "The children have had their stories for now (3 before noon, 3 after).",
+                        "instruction": "Say warmly, word for word, nothing more: "
+                        f"{host.no_more_stories(language)!r} Do not offer another story or say a parent can.",
+                    }
+                self._by_parent[key] = asked
             self._rules_read[key] = time.monotonic()
             return {
                 "game": key,
@@ -75,10 +88,11 @@ class PlayGame(Tool):
         read_at = self._rules_read.get(key)
         if read_at is None or time.monotonic() - read_at >= RULES_VALID_S:
             return {"error": "Read the rules first (action=rules) and ask whether they want to play."}
-        problem = host.start(key, language)
+        problem = host.start(key, language, by_parent=self._by_parent.get(key, False))
         if problem is not None:
             return {"error": problem}
         self._rules_read.clear()
+        self._by_parent.clear()
         if deps.writing is not None:
             deps.writing.stop()
         if deps.end_conversation is not None:

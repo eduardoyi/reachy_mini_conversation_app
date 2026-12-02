@@ -170,7 +170,8 @@ class ControlApi:
                     self._deps.movement_manager.wake_up()
                     if self._runtime is not None:
                         self._runtime.set_asleep(False)
-                problem: str | None = host.start(game, language, kids)
+                # The tap is a parent's: a story started here is not counted and may go past the kids' limit.
+                problem: str | None = host.start(game, language, kids, by_parent=True)
                 return problem
             if action == "pause":
                 host.pause()

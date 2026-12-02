@@ -1202,7 +1202,8 @@ class QuickCommands:
                 return written
         game_request = parse_game_request(text) if games is not None else None
         if games is not None and game_request is not None:
-            offered: QuickReply = games.offer(game_request)  # "juguemos a los colores": asks first, a yes starts it
+            # "juguemos a los colores": asks first, a yes starts it; a story past the kids' limit is refused.
+            offered: QuickReply = await games.request(game_request)
             return offered
         maribel_language = maribel_request(text) if getattr(self._deps, "maribel", None) is not None else None
         if maribel_language is not None:

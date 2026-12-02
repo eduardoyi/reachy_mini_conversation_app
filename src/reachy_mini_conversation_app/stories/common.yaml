@@ -8,6 +8,22 @@ goodbye:
   es: "[warm] ¡Gracias por escuchar! [whispers] Chao, chao."
   it: "[warm] Grazie per avere ascoltato! [whispers] Ciao, ciao."
 
+# The kids may start 3 stories before noon and 3 after (games/story_limit.py, 2026-12-02). Said as the third
+# starts, so the end is no surprise; and after it, when a parent started one past the limit and a kid answers
+# "¿Otro cuento?".
+last_morning:
+  es: "[warm] Este es el último cuento de esta mañana. [playful] ¡Así que escuchen bien!"
+  it: "[warm] Questa è l'ultima storia di stamattina. [playful] Quindi ascoltate bene!"
+last_afternoon:
+  es: "[warm] Este es el último cuento de hoy. [playful] ¡Así que escuchen bien!"
+  it: "[warm] Questa è l'ultima storia di oggi. [playful] Quindi ascoltate bene!"
+enough_morning:
+  es: "[warm] Ya les conté tres cuentos esta mañana. [playful] ¡En la tarde les cuento más! [whispers] Chao, chao."
+  it: "[warm] Vi ho già raccontato tre storie stamattina. [playful] Nel pomeriggio ve ne racconto altre! [whispers] Ciao, ciao."
+enough_afternoon:
+  es: "[warm] Ya les conté tres cuentos esta tarde. [playful] ¡Mañana les cuento más! [whispers] Chao, chao."
+  it: "[warm] Vi ho già raccontato tre storie oggi pomeriggio. [playful] Domani ve ne racconto altre! [whispers] Ciao, ciao."
+
 # The screen stopped checking in during a story: it naps 5 minutes after a failed check-in, and its back button
 # wakes it (2026-11-09).
 screen_nap:

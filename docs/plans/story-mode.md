@@ -36,6 +36,18 @@ audio is made once, ahead of time, so telling a story spends almost nothing.
 - **ElevenLabs** for the voices (Eleven v4 with audio tags), the sound effects and the music.
 - **Adapt public-domain folk tales in our own words.** No copying a particular book or film.
 
+## Story limit (Eduardo, 2026-12-02)
+
+- The kids may start 3 stories before noon and 3 after. A request past that is refused warmly, with no offer.
+- Eduardo and Adriana override by voice (or the camera), and so does Play in the admin app. Their stories are not
+  counted.
+- A story stopped in its first 2 minutes is not counted. Italian stories count too. The limit is for the whole
+  room.
+- The kids' third story says up front that it is the last one, and "¿Otro cuento?" is not asked after it. After
+  a parent's story past the limit it is asked, but only a parent's answer starts another.
+- Built in `games/story_limit.py` and the host; behavior and tests in
+  [docs/features/games.md](../features/games.md).
+
 ## How a story goes
 
 1. **Start** in one of three ways:

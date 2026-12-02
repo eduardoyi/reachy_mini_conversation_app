@@ -1100,6 +1100,14 @@ function renderGames(status) {
     note.textContent = blocked;
     note.hidden = !blocked;
   }
+  // The kids may start 3 stories before noon and 3 after; one started here is not counted.
+  const told = game ? game.stories : null;
+  const count = $("#stories-count");
+  count.hidden = !told;
+  if (told) {
+    const half = told.morning ? "this morning" : "this afternoon";
+    count.textContent = `Kids' stories ${half}: ${told.told} of ${told.max}. Stories you start here don't count.`;
+  }
   const games = game ? game.games || [] : [];
   const playing = game && (game.state === "playing" || game.state === "paused") ? game.game : null;
   const { language, storyLanguage } = gamePrefs();

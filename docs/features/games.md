@@ -1,7 +1,7 @@
 # Feature: Games
 
 - Status: `in-progress` (built and tested on the MacBook; not deployed or played on the robot yet)
-- Last updated: 2026-11-15 (game lights: the color lights glow and flash at big moments)
+- Last updated: 2026-12-02 (the kids' story limit: 3 before noon, 3 after)
 - Plan: [games.md](../plans/games.md)
 
 ## Overview
@@ -89,6 +89,26 @@ Italian, and the kids knock, shout, blow, copy moves and pick small things. Each
 `stories/`, and its audio is recorded ahead of time by `scripts/story_build.py`. Plan:
 [story-mode.md](../plans/story-mode.md). Stories are catalog entries with `kind="story"`, and Italian is used only
 for them.
+
+**The kids' story limit** (asked by Eduardo on 2026-12-02, after days of 7–10 stories, mostly chained through
+"¿Otro cuento?"): the kids may start 3 stories before noon and 3 after (`games/story_limit.py`).
+
+- Counted: every story started by voice (quick command or Gemini) or by a yes to "¿Otro cuento?", in either
+  language. One ended within 2 minutes of playing is given back. The count is kept in
+  `game-data/stories-told.json`, so a restart does not reset it.
+- Not counted, and allowed past the limit: a story Eduardo or Adriana asks for (the adults-only check: their voice
+  on the request; past the limit also the camera, up to 8 s, as for calls and Claude), and Play in the admin app.
+- With stories left, only the voice is checked (no wait), to tell whether a parent asked. Past the limit the
+  camera looks too, so a refused kid waits up to 8 s for the answer.
+- The kids' third story starts with the narrator's "Este es el último cuento de esta mañana / de hoy". At its end
+  "¿Otro cuento?" is not asked, just goodbye.
+- After a story a parent started past the limit, "¿Otro cuento?" is asked. Another story starts only when a parent
+  is heard or seen as it is answered. Otherwise the narrator says "Ya les conté tres cuentos esta mañana. ¡En la
+  tarde les cuento más!" (or "…esta tarde. ¡Mañana les cuento más!").
+- A kid asking past the limit hears the same line in Richie's own voice (the quick command's reply, or Gemini told
+  to say it word for word). Nothing is offered, and the start question is not asked.
+- The Stories tab in the admin app shows "Kids' stories this morning: 2 of 3".
+- The kids cannot be told apart by voice, so the limit is for the whole room.
 
 A story's `excited` and `dance` moves are recorded dances (`dance3`, `dance2`). Since 2026-11-20 every recorded dance
 plays at half its swing (`SOFTENED_MOVES` in `dance_emotion_moves.py`): at full size Reachy tipped over during La
@@ -357,7 +377,8 @@ flowchart LR
 | Area | File or interface | Responsibility / contract |
 |------|-------------------|---------------------------|
 | Names and words | `games/catalog.py` | `GAMES`, `parse_game_request(text)`, `find_game`, `words`, the YES / NO / PAUSE / RESUME / QUIT word sets (whole transcripts, normalized); `KIDS_GAMES`, `again_answer(text, playing)` (a game key, `STOP`, `ANOTHER_GAME` or None; cues anywhere, the first of a yes and a no wins) |
-| Host | `games/host.py` | `GameHost(services, factories)`: `offer`, `start(key, language) -> str | None`, `heard`, `addressed`, `pause`, `resume`, `end`, `holding`, `status`; `host_phrases()` for the speech cache |
+| Host | `games/host.py` | `GameHost(services, factories, stories=None)`: `request` (a spoken request: a story past the limit is refused, else `offer`), `offer`, `story_asked() -> True parent / False kids / None refused`, `no_more_stories(language)`, `start(key, language, kids, by_parent=False) -> str | None` (refuses a kids' story past the limit; counts it otherwise), `heard`, `addressed`, `pause`, `resume`, `end`, `holding`, `status`; `host_phrases()` for the speech cache |
+| Story limit | `games/story_limit.py` | `StoryLimit(path, now)`: `left()`, `told()`, `morning()`, `count(key) -> stamp`, `uncount(stamp)`, `status()` (in the host's `status()["stories"]`); `PER_HALF` 3, `NOON` 12, `COUNTS_AFTER_S` 120; `GameServices.parent_spoke(look)` and `GameContext.stories` / `by_parent` / `next_by_parent` |
 | Game lights | `games/lights.py` | `GameLights(home).effect(kind, color)` (`glow` 3 s or three `flash`es, a `LIGHT_COLORS` name), `.mood(name)` (`show`, `cozy`, `tense`, `party`; exposed as `GameServices.room`, with `Game.ambience` set by the host) and `.restore()`; exposed to games as `GameServices.light` / `restore_lights` (no-ops without a home hub); the host restores on pause and at the end |
 | Game interface | `games/base.py` | `GameServices` (wired in `main._build_games`), `GameContext` (`next_game`: set by a game as it ends, the host starts it), `Game` (`phrases`, `play`, `heard`, `paused`) |
 | Finding engine | `games/hunt.py` | `Hunt` (rounds, tune, frame loop, two-of-three, already in view, wrong line), `ask_again(context, audio) -> next game or None` (all three kids' games; asked twice at most, `AGAIN_LISTEN_S` 12 s to start answering), `Check`, `HELD_QUESTION`, thresholds from the 2026-10-31 spike |
@@ -385,6 +406,8 @@ flowchart LR
 ### Do not change without updating this document and its tests
 
 - Nothing starts without a yes: the spoken question, Gemini's rules-before-start, or a tap in the admin app.
+- A story the kids start is counted, and past 3 in this half of the day only a parent (voice or face) or the admin
+  app starts one. A new way to start a story must go through `GameHost.start` with `by_parent` set honestly.
 - During a game every addressed request reaches the host first (quick commands and the cloud gate).
 - A bare "para" / "stop" is not a quit word.
 - Game lines are `game=True` announcements; other announcements wait only while a game plays.
@@ -416,10 +439,22 @@ put back color-first then off, no-color lights back on/off only, a newer effect 
 last, unknown colors, no color lights and failing lights), the lights asserted in the color hunt, gallina loca,
 Big Brain bomb, Detectives whole-game and host pause/end tests, the strip's color read in
 `tests/test_tuya_devices.py`, the screens in `tests/test_eink_display.py`, `tests/test_control_api.py` and
-`tests/admin/test_server.py`. Jev thresholds come from the 2026-10-31 spike on 258 frames from Reachy's camera
+`tests/admin/test_server.py`. The story limit is covered in `tests/games/test_story_limit.py`: mornings and
+afternoons counted apart and kept across restarts, a broken file, the kids' fourth refused while a parent's and
+the app's go ahead uncounted, an early stop given back, a kid's request refused with the line and the camera
+checked, a parent's request offered and started uncounted, voice-only checks under the limit, a refused pat or
+yes said aloud, the third story's "last" line with no "¿Otro cuento?", a kid's yes refused after a parent's story,
+a parent's yes telling another uncounted, and Gemini's refused rules. On 2026-12-02 the touched suites
+(`test_story_limit.py`, `test_story.py`, `test_host.py`, `test_play_game.py`, `test_control_api.py`,
+`test_quick_commands.py`) passed: 396 tests. The 8 new narrator clips were transcribed with whisper-1 and match
+their lines. Jev thresholds come from the 2026-10-31 spike on 258 frames from Reachy's camera
 (see the plan).
 
 ## Changelog
+
+- 2026-12-02: The kids' story limit: 3 stories before noon and 3 after. Eduardo, Adriana (by voice or face) and
+  the admin app start stories past it, uncounted. There is a "last story" line, "¿Otro cuento?" is skipped after
+  the kids' last story, and the app shows the count.
 
 - 2026-11-16: Room moods: the ceiling lights dim for party games and stories, darker for the bomb and the
   Detectives reveal, and pulse for a winner; put back exactly on pause and at the end.

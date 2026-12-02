@@ -1661,7 +1661,7 @@ class _Games:
         self.addressed_texts.append(text)
         return QuickReply("Estamos jugando a los colores. ¿Lo terminamos?", "es", "game") if self.active else None
 
-    def offer(self, request: Any) -> QuickReply:
+    async def request(self, request: Any) -> QuickReply:
         self.offered.append(request)
         return QuickReply("¿Jugamos a los colores?", request.language, "game")
 
