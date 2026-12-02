@@ -28,6 +28,7 @@ from reachy_mini_conversation_app.window_planes import (
     sighting,
     card_text,
     path_ahead,
+    route_fits,
     load_window,
     look_angles,
     parse_route,
@@ -188,6 +189,27 @@ def test_routes_name_the_cities_in_spanish() -> None:
     }
     assert parse_route(body) == Route("TAP Portugal", "Lisboa", "Washington")
     assert parse_route({"response": "unknown callsign"}) is None
+
+
+def test_a_route_that_does_not_pass_here_is_another_flight() -> None:
+    """A reused callsign's route (Barcelona to Larnaca on a Lisbon departure) is caught by its airports' positions."""
+    body = {
+        "response": {
+            "flightroute": {
+                "airline": {"name": "Wizz Air"},
+                "origin": {"municipality": "Barcelona", "latitude": 41.2971, "longitude": 2.07846},
+                "destination": {"municipality": "Larnaca", "latitude": 34.875099, "longitude": 33.624901},
+            }
+        }
+    }
+    wrong = parse_route(body)
+    assert wrong is not None and wrong.ends == ((41.2971, 2.07846), (34.875099, 33.624901))
+    departing = _aircraft(distance_m=4800, altitude_ft=2200, callsign="WZZ5GT")
+    assert not route_fits(wrong, departing)
+    lisbon, funchal, london = (38.7813, -9.1359), (32.6979, -16.7745), (51.47, -0.4543)
+    assert route_fits(Route("TAP Portugal", "Lisboa", "Funchal", (lisbon, funchal)), departing)
+    assert route_fits(Route("easyJet", "Londres", "Funchal", (london, funchal)), departing)  # an overflight
+    assert route_fits(Route("TAP Portugal", "Lisboa", "Funchal"), departing)  # no positions: trusted
 
 
 def test_the_card_words_are_spanish_with_metres() -> None:
@@ -443,6 +465,22 @@ async def test_a_plane_in_view_gets_its_card(tmp_path: Path) -> None:
     assert owner == "plane"
     assert sky.screen() == ("plane", first)  # not redrawn while the same plane is in view
     assert sky.route_calls == ["TAP231P"]
+
+
+@pytest.mark.asyncio
+async def test_a_route_that_does_not_pass_here_is_left_off_the_card(tmp_path: Path) -> None:
+    """A reused callsign's route keeps the airline but not the cities."""
+    sky = _Sky(tmp_path)
+    sky.entries = [_entry(callsign="WZZ5GT")]
+
+    async def stale(callsign: str) -> Route | None:
+        return Route("Wizz Air", "Barcelona", "Larnaca", ((41.2971, 2.07846), (34.875099, 33.624901)))
+
+    sky.watcher._fetch_route = stale
+    await sky.check()
+
+    card = sky.watcher._card
+    assert (card["airline"], card["origin"], card["destination"]) == ("Wizz Air", "", "")
 
 
 @pytest.mark.asyncio

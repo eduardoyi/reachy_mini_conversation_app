@@ -245,6 +245,9 @@ count ("Nº 23 de hoy") and the place. Plan: [window-planes.md](../plans/window-
   edges, after closing gaps in faint outlines) and dithered to four greys on white paper; text is black, with the
   secondary lines in dark grey. Long names shrink to fit the label's column; without a drawing the label starts at the
   left; a missing route just leaves that part out.
+- **Routes checked against the plane** (`route_fits`): adsbdb looks routes up by callsign and airlines reuse
+  callsigns, so a route is dropped (the airline kept) when flying via the plane's position would add more than
+  200 km plus 10% of the direct line between the two airports. Routes without airport positions are trusted.
 - **Far and night planes** (`sighting`): a plane more than 10 km away in a straight line (FAR_M; a 37 m airliner is
   0.2° there) changes the heading to "PASANDO A LO LEJOS" and adds a grey hint under the facts: "un puntito o su
   estela" by day, "solo sus luces, muy lejos" after civil dusk (sun below -6°, `sun_elevation`). A near plane after
@@ -511,6 +514,8 @@ through a spoken conversation.
 
 ## Changelog
 
+- 2026-12-02: routes checked against the plane's position: a Wizz Air A321neo climbing out of Lisbon showed
+  "Barcelona a Larnaca", adsbdb's stale route for its reused callsign WZZ5GT.
 - 2026-12-02: far and night planes: the heading becomes "Pasando a lo lejos" past 10 km, with a hint of what
   there is to see (a dot or a contrail, or only lights after dusk), after a cruising Eurowings at 12 km and 24 km
   could not be found at 18:00.

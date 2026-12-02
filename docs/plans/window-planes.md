@@ -153,3 +153,6 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
 - 2026-12-02: a Eurowings A320 at 11,980 m and 24 km (Tenerife–Hamburg, 18:00, after dusk) was on the card but
   impossible to find. The household wants to keep such planes, so cards past 10 km say "Pasando a lo lejos" and
   give a hint (a dot or a contrail by day, only lights at night).
+- 2026-12-02: a Wizz Air A321neo (9H-WNH, WZZ5GT) departing Lisbon at 20:18 showed "Barcelona a Larnaca": adsbdb
+  keeps one route per callsign and Wizz Air reuses its codes. Routes whose airports are far off the plane's
+  position (detour over 200 km + 10%) are now left off the card.

@@ -57,6 +57,8 @@ PATH_STEP_S = 2.0
 SHOWN_AGAIN_AFTER_S = 15 * 60.0
 MAX_DISTANCE_M = 30_000.0
 CLEARANCE_DEG = 0.5  # the rooftop line is accurate to about a degree
+ROUTE_DETOUR_M = 200_000.0  # how much longer than the direct line a flight via the plane's position may be,
+ROUTE_DETOUR_SHARE = 0.1  # plus this share of the direct line: airways and holds bend routes
 FAR_M = 10_000.0  # beyond this (in a straight line) a plane is a dot or a contrail: 37 m at 10 km is 0.2°
 DARK_SUN_DEG = -6.0  # civil dusk: after it only a plane's lights show
 NEAR_HEADING = "Desde la ventana"
@@ -473,6 +475,8 @@ class Route:
     airline: str
     origin: str
     destination: str
+    # (latitude, longitude) of the origin and destination airports, when adsbdb gives them
+    ends: tuple[tuple[float, float], tuple[float, float]] | None = None
 
 
 def parse_route(body: Any) -> Route | None:
@@ -490,12 +494,42 @@ def parse_route(body: Any) -> Route | None:
         )
         return CITY_NAMES.get(name, name)
 
+    def place(end: Any) -> tuple[float, float] | None:
+        if not isinstance(end, dict):
+            return None
+        latitude, longitude = _number(end.get("latitude")), _number(end.get("longitude"))
+        return None if latitude is None or longitude is None else (latitude, longitude)
+
     airline = flight.get("airline")
+    start, end = place(flight.get("origin")), place(flight.get("destination"))
     return Route(
         airline=str(airline.get("name") or "") if isinstance(airline, dict) else "",
         origin=city(flight.get("origin")),
         destination=city(flight.get("destination")),
+        ends=(start, end) if start is not None and end is not None else None,
     )
+
+
+def _ground_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    lat1, lon1, lat2, lon2 = map(math.radians, (*a, *b))
+    half = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(half)))
+
+
+def route_fits(route: Route, aircraft: Aircraft) -> bool:
+    """Return whether ``aircraft`` is roughly on its way from the route's origin to its destination.
+
+    Adsbdb looks routes up by callsign, and airlines reuse callsigns (Wizz Air's WZZ5GT, listed as Barcelona to
+    Larnaca, took off from Lisbon on 2026-12-02): a plane far off the line between the two airports is on another
+    flight. Without the airports' positions the route is trusted.
+    """
+    if route.ends is None:
+        return True
+    start, end = route.ends
+    here = (aircraft.latitude, aircraft.longitude)
+    direct = _ground_m(start, end)
+    detour = _ground_m(start, here) + _ground_m(here, end) - direct
+    return detour <= ROUTE_DETOUR_M + ROUTE_DETOUR_SHARE * direct
 
 
 def parse_aircraft_type(body: Any) -> str | None:
@@ -760,6 +794,9 @@ class WindowPlanes:
 
     async def _show(self, eta: float, aircraft: Aircraft) -> None:
         route = await self._route(aircraft.callsign)
+        if route is not None and not route_fits(route, aircraft):
+            logger.info("The callsign's route does not pass here; left off the card")
+            route = replace(route, origin="", destination="")  # the airline is still the callsign's
         type_name = TYPE_NAMES.get(aircraft.type_code) or await self._type_name(aircraft.hex)
         entering = moved(aircraft, eta)
         text = card_text(entering, route, self._window, type_name)  # once in view
