@@ -21,8 +21,10 @@ class ClaudeCode(Tool):
 
     name = "claude_code"
     description = (
-        "Changes to yourself (your behaviour, games, voice, skills, screens, bugs): Claude, a coding assistant, "
-        "makes them on the computer you run on. Only Eduardo or Adriana may use it (the camera checks; kids "
+        "The only way to change yourself (how you work, what you say or show: screens and cards, games, stories, "
+        "voice, skills, bugs): Claude, a coding assistant, makes the change on the computer you run on. Never "
+        "say you changed something about yourself unless this tool reported it deployed. Only Eduardo or "
+        "Adriana may use it (the camera checks; kids "
         "cannot). action 'request': they ask for something to add, fix or improve in you; pass their words "
         "verbatim, plus a short note on what was going on if it helps ('that game' -> which game). "
         "'answer': they answer a question Claude asked. 'status': how the changes are going. "
