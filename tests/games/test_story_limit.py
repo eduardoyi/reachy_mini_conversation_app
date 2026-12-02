@@ -123,7 +123,7 @@ async def test_a_story_stopped_in_its_first_minutes_does_not_count(
 
 @pytest.mark.asyncio
 async def test_a_kid_asking_past_the_limit_hears_no_more_and_nothing_is_offered(tmp_path: Path) -> None:
-    """ "Cuéntanos un cuento" past three: the camera looks too, then "en la tarde les cuento más"."""
+    """Asking "cuéntanos un cuento" past three: the camera looks too, then "en la tarde les cuento más"."""
     reachy, clock = FakeReachy(), _Clock()
     looks = _parents(reachy)
     host = _story_host(reachy, _limit(tmp_path, clock, told=PER_HALF), tmp_path)
@@ -197,7 +197,7 @@ def _limited_story(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
 async def test_the_kids_third_story_says_it_is_the_last_and_asks_for_no_other(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ "¡El último de esta mañana!" up front; at the end no "¿Otro cuento?", just goodbye."""
+    """Up front, "¡el último de esta mañana!"; at the end no "¿Otro cuento?", just goodbye."""
     reachy, clock = FakeReachy(real_clock=True, recorded=True), _Clock()
     limit = _limit(tmp_path, clock, told=PER_HALF - 1)
     host = GameHost(reachy.services, {"test_story": _limited_story(tmp_path, monkeypatch)}, limit)
@@ -214,7 +214,7 @@ async def test_the_kids_third_story_says_it_is_the_last_and_asks_for_no_other(
 async def test_after_a_parents_story_past_the_limit_a_kids_yes_is_not_enough(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ "¿Otro cuento?" is asked; the kids say yes, no parent is heard or seen: "¡En la tarde más!"."""
+    """Reachy asks "¿otro cuento?"; the kids say yes, no parent is heard or seen: "¡En la tarde más!"."""
     reachy, clock = FakeReachy(real_clock=True, recorded=True), _Clock()
     looks = _parents(reachy)
     limit = _limit(tmp_path, clock, told=PER_HALF)
