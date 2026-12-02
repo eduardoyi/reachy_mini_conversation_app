@@ -251,6 +251,7 @@ CITY_NAMES = {
     "Lisbon": "Lisboa",
     "Porto": "Oporto",
     "London": "Londres",
+    "Paris": "París",
     "Seville": "Sevilla",
     "Munich": "Múnich",
     "Frankfurt am Main": "Fráncfort",
