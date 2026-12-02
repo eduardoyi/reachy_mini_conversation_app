@@ -139,3 +139,14 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
   it on the screen; the next story saved it on start and restored it as a "requested" screen, which planes leave
   alone for 30 minutes (a plane card would have come back the same way). Games now restore only someone's screen
   or the music card; anything else gives the resting card (`EInkDisplay.saved`, tested).
+- 2026-12-02: "where to look". The household asked for a hint of where to look; a sentence had been rejected, so the
+  card gained a window strip: the skyline seen from the window with the plane's path over it, dotted, with an arrow,
+  and no mark for where the plane is now (the card is drawn once). Mockups from the recording showed that a straight
+  line from the first sighting gets the start and direction right but not the far end, since departures turn after
+  takeoff (TAP231P banked left while the line went on right), so only the first 60 s are drawn. High planes (a TUI
+  737 at 23–46°) stretch the strip's scale (at least 0–14°), flattening the skyline. After the household compared
+  three layouts, the drawing went to the left with the label beside it: no border, short airline names ("TAP"), the
+  route as "Lisboa" over "a Barcelona", and "610 m · 3,6 km". A white streak on the Ryanair 737 MAX came from the
+  cut-out leaking through a fuselage edge with no outline; growing the subject by 4 px (was 2) fixed the Azul A330,
+  and a stricter white threshold broke 78 of the 102 drawings, so the two drawings that still leaked (Vueling A321,
+  Ryanair 737 MAX) and one with a dark mark (Air France A318) were deleted from the mini to be redrawn.

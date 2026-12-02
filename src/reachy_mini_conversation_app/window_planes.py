@@ -24,6 +24,7 @@ from datetime import time as dt_time
 from dataclasses import replace, dataclass
 
 import httpx
+from PIL import Image
 
 from reachy_mini_conversation_app.privacy import PRIVACY
 from reachy_mini_conversation_app.eink_display import PLANES_DIR, EInkDisplay, render_window_plane
@@ -49,6 +50,8 @@ FEED_RESERVE = 10  # requests kept back for restarts
 LEAD_S = 30.0
 LEAD_STEP_S = 5.0
 TAIL_S = 60.0
+PATH_S = 60.0  # the card draws this much of the path ahead: further on, planes often turn
+PATH_STEP_S = 2.0
 # A plane dipping behind a building and coming out again, or one that gave the screen to a closer plane, gets no
 # second card: in a 30-minute replay that went back and forth six times between two planes (2026-12-01).
 SHOWN_AGAIN_AFTER_S = 15 * 60.0
@@ -205,6 +208,44 @@ TYPE_NAMES = {
 }
 # adsbdb's names where they are not what the airline calls itself.
 AIRLINE_NAMES = {"TAP": "TAP Air Portugal"}
+# The name people use, for the card; drawings keep the full name. Others show as given.
+SHORT_AIRLINE_NAMES = {
+    "TAP Air Portugal": "TAP",
+    "TAP Portugal": "TAP",
+    "Aegean Airlines": "Aegean",
+    "Aerolineas Estelar": "Estelar",
+    "Avianca Aerovias Nacionales de Colombia S.A.": "Avianca",
+    "Azul Brazilian Airlines": "Azul",
+    "Condor Flugdienst": "Condor",
+    "Delta Air Lines": "Delta",
+    "easyJet Europe": "easyJet",
+    "easyJet Switzerland": "easyJet",
+    "easyJet UK": "easyJet",
+    "Edelweiss Air": "Edelweiss",
+    "El Al Israel Airlines": "El Al",
+    "Etihad Airways": "Etihad",
+    "Iberia Airlines": "Iberia",
+    "Jet2.com": "Jet2",
+    "KLM Royal Dutch Airlines": "KLM",
+    "LAN Airlines": "LATAM",
+    "Lufthansa City Airlines": "Lufthansa",
+    "Lufthansa CityLine": "Lufthansa",
+    "NetJets Europe": "NetJets",
+    "Norwegian Air Sweden AOC": "Norwegian",
+    "Pegasus Airlines": "Pegasus",
+    "SATA International": "Azores Airlines",
+    "Swiss International Air Lines": "Swiss",
+    "TAAG Angola Airlines": "TAAG",
+    "TACV Cabo Verde Airlines": "Cabo Verde Airlines",
+    "TAM Brazilian Airlines": "LATAM",
+    "Transavia France": "Transavia",
+    "Transavia Holland": "Transavia",
+    "Turkish Airlines": "Turkish",
+    "United Airlines": "United",
+    "Vueling Airlines": "Vueling",
+    "Wizz Air Malta": "Wizz Air",
+    "Wizz Air UK": "Wizz Air",
+}
 # adsbdb gives English city names; these are the ones Spanish says differently.
 CITY_NAMES = {
     "Lisbon": "Lisboa",
@@ -473,18 +514,42 @@ def _thousands(value: int) -> str:
 
 
 def card_text(aircraft: Aircraft, route: Route | None, window: Window, type_name: str | None = None) -> dict[str, str]:
-    """Return the card's words for ``aircraft`` as it is now: airline, type, route, height and distance."""
+    """Return the card's words for ``aircraft`` as it is now: airline (full name), type, route, height, distance."""
     airline = AIRLINE_NAMES.get(aircraft.callsign[:3]) if aircraft.callsign[:3].isalpha() else None
     _, _, distance = look_angles(window, aircraft.latitude, aircraft.longitude, aircraft.altitude_m)
     height = max(0, round(aircraft.altitude_m / 10) * 10)
-    away = f"a {round(distance / 100) * 100} m" if distance < 1000 else f"a {round(distance / 1000)} km"
+    away = f"{distance / 1000:.1f}".replace(".", ",") if distance < 9950 else str(round(distance / 1000))
     return {
         "airline": airline or (route.airline if route is not None else ""),
         "aircraft": type_name or TYPE_NAMES.get(aircraft.type_code, aircraft.type_code),
         "origin": route.origin if route is not None else "",
         "destination": route.destination if route is not None else "",
-        "facts": f"{_thousands(height)} m de altura  ·  {away}",
+        "facts": f"{_thousands(height)} m  ·  {away} km",
     }
+
+
+def short_airline(name: str) -> str:
+    """Return the name people use for an airline ("TAP" for "TAP Portugal"), or ``name`` itself."""
+    return SHORT_AIRLINE_NAMES.get(name, name)
+
+
+def path_ahead(window: Window, aircraft: Aircraft) -> list[tuple[float, float]]:
+    """Return where ``aircraft`` will cross the view over the next PATH_S, as (bearing, elevation) pairs.
+
+    Bearings follow the rooftop line's (past 360 across north). The path stops where the plane would leave the view
+    or drop behind the rooftops; it is a straight line at the current speed, track and climb.
+    """
+    first = window.rooftops[0][0]
+    path: list[tuple[float, float]] = []
+    for step in range(int(PATH_S / PATH_STEP_S) + 1):
+        bearing, elevation, _ = look_angles(window, *projected(aircraft, step * PATH_STEP_S))
+        horizon = window.horizon(bearing)
+        if horizon is None or elevation < horizon:
+            if path:
+                break
+            continue  # not in view yet (the card can go up a little early)
+        path.append((bearing + 360 if bearing < first else bearing, elevation))
+    return path
 
 
 def plane_subject(text: dict[str, str]) -> str:
@@ -520,6 +585,7 @@ class WindowPlanes:
         self._clock = clock
         self._shown: str | None = None  # the hex code of the plane on the screen
         self._card: dict[str, str] = {}
+        self._path: list[tuple[float, float]] = []
         self._subject: str | None = None
         self._has_picture = False
         self._left_at: float | None = None
@@ -608,7 +674,7 @@ class WindowPlanes:
                 picture = self._display.kept_drawing(self._subject, PLANES_DIR)
                 if picture is not None:  # its drawing has just been made
                     self._has_picture = True
-                    self._display.show(render_window_plane(picture, **self._card), owner="plane")
+                    self._display.show(self._render(picture), owner="plane")
             return POLL_S
         if coming:
             await self._show(*coming[0])
@@ -646,12 +712,14 @@ class WindowPlanes:
     async def _show(self, eta: float, aircraft: Aircraft) -> None:
         route = await self._route(aircraft.callsign)
         type_name = TYPE_NAMES.get(aircraft.type_code) or await self._type_name(aircraft.hex)
-        text = card_text(moved(aircraft, eta), route, self._window, type_name)  # once in view
+        entering = moved(aircraft, eta)
+        text = card_text(entering, route, self._window, type_name)  # once in view
         self._seen_today.add(aircraft.hex)
         moment = self._now()
         footer = [aircraft.registration, f"Nº {len(self._seen_today)} de hoy", self._window.place]
         self._card = {
             **text,
+            "airline": short_airline(text["airline"]),
             "stamp": f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}  ·  {moment:%H:%M}",
             "footer": "  ·  ".join(part for part in footer if part),
         }
@@ -662,11 +730,15 @@ class WindowPlanes:
             if picture is None:
                 self._draw(self._subject)
         self._has_picture = picture is not None
-        self._display.show(render_window_plane(picture, **self._card), owner="plane")
+        self._path = path_ahead(self._window, entering)
+        self._display.show(self._render(picture), owner="plane")
         self._shown, self._left_at = aircraft.hex, None
         self._shown_at[aircraft.hex] = self._clock()
         logger.info("Plane card shown (%s)", "with its drawing" if picture is not None else "no drawing")
         logger.debug("Plane card: %s %s", aircraft.callsign, aircraft.type_code)
+
+    def _render(self, picture: Image.Image | None) -> bytes:
+        return render_window_plane(picture, **self._card, skyline=self._window.rooftops, path=self._path)
 
     async def _route(self, callsign: str) -> Route | None:
         if not callsign:

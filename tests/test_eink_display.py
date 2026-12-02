@@ -834,25 +834,47 @@ def _side_view() -> Image.Image:
 
 
 def test_a_window_plane_card_is_a_print_on_black() -> None:
-    """The plane is cut out of its white background onto black, its dark tail lifted to show, the words below."""
+    """The plane is cut out onto black, its dark tail lifted, the label beside it, the window strip below."""
     png = render_window_plane(
         _side_view(),
-        airline="TAP Air Portugal",
+        airline="TAP",
         aircraft="Airbus A321neo",
         origin="Lisboa",
         destination="Washington",
-        facts="590 m de altura  ·  a 4 km",
+        facts="590 m  ·  4,4 km",
         stamp="1 dic 2026  ·  11:11",
         footer="CS-TXI  ·  Nº 23 de hoy  ·  Parque das Nações, Lisboa",
+        skyline=((300.0, 5.0), (360.0, 3.0), (390.0, 5.0)),
+        path=((320.0, 6.0), (330.0, 7.0), (340.0, 8.0)),
     )
 
     assert len(png) <= MAX_PNG_BYTES
     screen = _decoded(png).convert("L")
     assert screen.getpixel((5, 100)) == 0  # the drawing's white background became the card's black
-    plane = screen.crop((40, 70, 760, 270))
+    plane = screen.crop((30, 64, 510, 264))
     assert max(value for _, value in plane.getcolors() or []) == 255  # the fuselage stays white
-    tail = screen.crop((60, 90, 110, 150)).getcolors() or []
+    tail = screen.crop((32, 140, 60, 170)).getcolors() or []
     assert sum(count for count, value in tail if value > 0) > sum(count for count, value in tail if value == 0) / 4
+    label = screen.crop((540, 80, 760, 280)).getcolors() or []
+    assert any(value == 255 for _, value in label)  # the words sit to the right of the plane
+    assert screen.getpixel((400, 420)) == 85  # the rooftops, grey along the bottom of the strip
+    path = screen.crop((200, 300, 520, 410)).getcolors() or []
+    assert any(value == 255 for _, value in path)  # the dotted path over them
+
+
+def test_a_high_path_squashes_the_skyline_to_fit() -> None:
+    """A plane far above the rooftops keeps its whole path in the strip; the skyline gets flatter instead."""
+    skyline = ((300.0, 5.0), (360.0, 5.0), (390.0, 5.0))
+    low = _decoded(render_window_plane(None, airline="TAP", skyline=skyline)).convert("L")
+    high = _decoded(
+        render_window_plane(None, airline="TAP", skyline=skyline, path=((320.0, 40.0), (340.0, 45.0)))
+    ).convert("L")
+
+    def roof_top(screen: Image.Image) -> int:
+        return next(y for y in range(300, 425) if screen.getpixel((400, y)) != 0)
+
+    assert roof_top(high) > roof_top(low)  # flatter rooftops
+    assert any(value == 255 for _, value in high.crop((40, 296, 760, 330)).getcolors() or [])  # the path near the top
 
 
 def test_a_window_plane_card_without_a_drawing_or_route_still_reads() -> None:

@@ -26,12 +26,14 @@ from reachy_mini_conversation_app.window_planes import (
     FeedAnswer,
     WindowPlanes,
     card_text,
+    path_ahead,
     load_window,
     look_angles,
     parse_route,
     adsb_fetcher,
     plane_subject,
     route_fetcher,
+    short_airline,
     parse_aircraft,
     seconds_until_seen,
     parse_aircraft_type,
@@ -195,11 +197,36 @@ def test_the_card_words_are_spanish_with_metres() -> None:
         "aircraft": "Airbus A321neo",
         "origin": "Lisboa",
         "destination": "Funchal",
-        "facts": "590 m de altura  ·  a 4 km",
+        "facts": "590 m  ·  4,4 km",
     }
     high = card_text(_aircraft(altitude_ft=38_000, distance_m=800, callsign="", type_code="ZZZZ"), None, WINDOW)
-    assert high["facts"] == "11.580 m de altura  ·  a 800 m"
+    assert high["facts"] == "11.580 m  ·  0,8 km"
+    far = card_text(_aircraft(altitude_ft=38_000, distance_m=23_600), None, WINDOW)
+    assert far["facts"].endswith("  ·  24 km")
     assert (high["airline"], high["aircraft"]) == ("", "ZZZZ")
+
+
+def test_the_card_uses_the_short_airline_name_people_use() -> None:
+    """The card says TAP and easyJet; an airline not on the list keeps its own name."""
+    assert short_airline("TAP Air Portugal") == short_airline("TAP Portugal") == "TAP"
+    assert short_airline("easyJet Europe") == "easyJet"
+    assert short_airline("Air France") == "Air France"
+    assert short_airline("") == ""
+
+
+def test_the_path_ahead_runs_across_the_view_and_stops_where_the_plane_leaves() -> None:
+    """A plane crossing left to right gives rising bearings (past 360 across north), ending at the view's edge."""
+    crossing = _aircraft(bearing=345, distance_m=4000, altitude_ft=2000, track=90, speed_kt=250)
+
+    path = path_ahead(WINDOW, crossing)
+
+    bearings = [bearing for bearing, _ in path]
+    assert len(path) > 5 and bearings == sorted(bearings)
+    assert bearings[0] == pytest.approx(345, abs=0.5) and bearings[-1] > 360
+    assert all(300 <= bearing <= 390 for bearing in bearings)
+    leaving = path_ahead(WINDOW, _aircraft(bearing=385, distance_m=4000, altitude_ft=2000, track=90, speed_kt=250))
+    assert leaving and max(bearing for bearing, _ in leaving) <= 390
+    assert path_ahead(WINDOW, _aircraft(bearing=180, distance_m=4000, track=180, speed_kt=250)) == []
 
 
 def test_the_drawing_names_the_type_and_livery() -> None:
@@ -483,6 +510,7 @@ async def test_an_approaching_plane_gets_its_card_before_it_clears_the_rooftops(
     assert sky.screen()[0] == "plane"
     now = card_text(_aircraft(bearing=285, track=20, speed_kt=250, geom_rate=3000), None, WINDOW)["facts"]
     assert sky.watcher._card["facts"] != now
+    assert sky.watcher._path and sky.watcher._path[0][0] >= 300  # the path starts where it comes into view
 
 
 @pytest.mark.asyncio

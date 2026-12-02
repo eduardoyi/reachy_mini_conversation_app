@@ -24,7 +24,7 @@ import functools
 import threading
 import subprocess
 import unicodedata
-from typing import Any, Literal, Callable
+from typing import Any, Literal, Callable, Sequence
 from pathlib import Path
 from dataclasses import dataclass
 
@@ -102,6 +102,7 @@ GAME_PICTURES_DIR = "game-pictures"
 # an exact TAP A321neo (doors, sharklets, livery) in 15 s and 343 image tokens, as good as high quality at 8x the
 # tokens; without "no registration marks" the model invents one (2026-12-01).
 PLANES_DIR = "planes"
+WINDOW_STRIP_MIN_DEG = 14.0  # the strip shows at least this much sky; higher paths squash the skyline to fit
 PLANE_PROMPT = (
     "Exact side-view profile illustration (orthographic elevation, no perspective) of {plane}, nose pointing right, "
     "landing gear retracted, flying. Aviation-poster technical illustration: accurate proportions, door layout, "
@@ -539,13 +540,13 @@ def _serif(size: int) -> ImageFont.FreeTypeFont:
 def _cut_out(picture: Image.Image) -> tuple[Image.Image, Image.Image]:
     """Return ``picture`` cropped to its subject and a mask of the subject: the white touching the edges is left out."""
     gray = picture.convert("L")
-    # The subject is grown by 2 px before the fill and shrunk back after, so the fill cannot leak into a white
-    # fuselage through gaps in its faint outline.
-    regions = gray.point(lambda value: 255 if value > 246 else 0).filter(ImageFilter.MinFilter(5))
+    # The subject is grown by 4 px before the fill and shrunk back after, so the fill cannot leak into a white
+    # fuselage through gaps in its faint outline (2 px let it into 2 of 102 drawings, 2026-12-02).
+    regions = gray.point(lambda value: 255 if value > 246 else 0).filter(ImageFilter.MinFilter(9))
     for corner in ((0, 0), (gray.width - 1, 0), (0, gray.height - 1), (gray.width - 1, gray.height - 1)):
         if regions.getpixel(corner) == 255:
             ImageDraw.floodfill(regions, corner, 128)
-    mask = regions.point(lambda value: 0 if value == 128 else 255).filter(ImageFilter.MinFilter(5))
+    mask = regions.point(lambda value: 0 if value == 128 else 255).filter(ImageFilter.MinFilter(9))
     box = mask.getbbox() or (0, 0, gray.width, gray.height)
     return gray.crop(box), mask.crop(box)
 
@@ -560,60 +561,128 @@ def render_window_plane(
     facts: str = "",
     stamp: str = "",
     footer: str = "",
+    skyline: Sequence[tuple[float, float]] = (),
+    path: Sequence[tuple[float, float]] = (),
 ) -> bytes:
-    """Render a plane seen from the window: its side view on black, the airline, type and route, like a print."""
+    """Render a plane seen from the window, like a print with its label, over the window's skyline and its path.
+
+    ``skyline`` is the rooftop line as (bearing, elevation) pairs from left to right, bearings increasing past 360;
+    ``path`` is where the plane will cross the view, in the same bearings, drawn dotted with an arrow at its end.
+    """
     canvas = Image.new("L", (WIDTH, HEIGHT), 0)
     draw = ImageDraw.Draw(canvas)
-    left, right = 40, WIDTH - 40
-    _spaced(draw, left, 34, "DESDE LA VENTANA", _serif(15), 4, _LIGHT_GREY)
+    _spaced(draw, 40, 30, "DESDE LA VENTANA", _serif(14), 4, _LIGHT_GREY)
     if stamp:
         stamp = _latin(stamp).upper()
-        _spaced(draw, right - _spaced_width(stamp, _serif(15), 3), 34, stamp, _serif(15), 3, _LIGHT_GREY)
-    top = 300
+        _spaced(draw, WIDTH - 40 - _spaced_width(stamp, _serif(14), 3), 30, stamp, _serif(14), 3, _LIGHT_GREY)
+    left = 40
     if picture is not None:
-        plane, mask = _cut_out(picture)
-        scale = min(720 / plane.width, 200 / plane.height)
-        size = (round(plane.width * scale), round(plane.height * scale))
-        plane, mask = plane.resize(size, Image.Resampling.LANCZOS), mask.resize(size, Image.Resampling.LANCZOS)
-        palette = Image.new("P", (1, 1))
-        palette.putpalette([level for level in (0, 85, 170, 255) for _ in range(3)])
-        # Lifted so dark livery colours (TAP's red tail) stay visible on black; white stays white.
-        plane = plane.point(lambda value: 60 + value * 195 // 255)
-        dots = plane.convert("RGB").quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG).convert("L")
-        canvas.paste(dots, ((WIDTH - size[0]) // 2, 70 + (200 - size[1]) // 2), mask.point(lambda v: 255 * (v > 110)))
-        left = (WIDTH - size[0]) // 2
-    else:
-        top = 150
-    title = _latin(airline or aircraft)
-    title_font = _serif(34)
-    while title_font.size > 24 and title_font.getlength(title) > right - left:
-        title_font = _serif(title_font.size - 2)
-    draw.text((left, top), title, font=title_font, fill=255)
-    if airline and aircraft:
-        kind = f"·  {_latin(aircraft)}"
-        x = left + title_font.getlength(title) + 14
-        if x + _serif(22).getlength(kind) <= right:
-            draw.text((x, top + title_font.size - 24), kind, font=_serif(22), fill=_LIGHT_GREY)
-        else:
-            top += 8
-            draw.text((left, top + title_font.size + 4), _latin(aircraft), font=_serif(22), fill=_LIGHT_GREY)
-            top += 30
-    top += 50
-    if origin and destination:
-        font = _serif(26)
-        draw.text((left, top), _latin(origin), font=font, fill=255)
-        x = left + font.getlength(_latin(origin)) + 16
-        middle = top + 17
-        draw.line([(x, middle), (x + 34, middle)], fill=255, width=2)
-        draw.polygon([(x + 37, middle), (x + 27, middle - 6), (x + 27, middle + 6)], fill=255)
-        draw.text((x + 52, top), _latin(destination), font=font, fill=255)
-        top += 40
-    if facts:
-        draw.text((left, top), _latin(facts), font=_serif(18), fill=_LIGHT_GREY)
+        _plane_print(canvas, picture, (30, 64, 510, 264))
+        left = 540
+    _plane_label(draw, left, 88, WIDTH - 40 - left, airline, aircraft, origin, destination, facts)
+    if len(skyline) >= 2:
+        _window_strip(draw, (40, 300, WIDTH - 40, 424), skyline, path)
     draw.line([(40, HEIGHT - 44), (WIDTH - 40, HEIGHT - 44)], fill=_GREY, width=1)
     if footer:
         _spaced(draw, 40, HEIGHT - 26, _latin(footer).upper(), _serif(13), 3, _LIGHT_GREY)
     return encode_png(canvas)
+
+
+def _plane_print(canvas: Image.Image, picture: Image.Image, box: tuple[int, int, int, int]) -> None:
+    """Paste the plane cut out of its white background, shaded with dots in four greys, centred in ``box``."""
+    plane, mask = _cut_out(picture)
+    width, height = box[2] - box[0], box[3] - box[1]
+    scale = min(width / plane.width, height / plane.height)
+    size = (round(plane.width * scale), round(plane.height * scale))
+    plane, mask = plane.resize(size, Image.Resampling.LANCZOS), mask.resize(size, Image.Resampling.LANCZOS)
+    palette = Image.new("P", (1, 1))
+    palette.putpalette([level for level in (0, 85, 170, 255) for _ in range(3)])
+    # Lifted so dark livery colours (TAP's red tail) stay visible on black; white stays white.
+    plane = plane.point(lambda value: 60 + value * 195 // 255)
+    dots = plane.convert("RGB").quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG).convert("L")
+    position = (box[0] + (width - size[0]) // 2, box[1] + (height - size[1]) // 2)
+    canvas.paste(dots, position, mask.point(lambda v: 255 * (v > 110)))
+
+
+def _plane_label(
+    draw: ImageDraw.ImageDraw,
+    x: int,
+    y: int,
+    width: int,
+    airline: str,
+    aircraft: str,
+    origin: str,
+    destination: str,
+    facts: str,
+) -> None:
+    """Draw the airline, the type, "origin / a destination" and the facts, each shrunk to fit ``width``."""
+
+    def fitted(text: str, size: int, smallest: int) -> ImageFont.FreeTypeFont:
+        font = _serif(size)
+        while font.size > smallest and font.getlength(text) > width:
+            font = _serif(font.size - 1)
+        return font
+
+    title = _latin(airline or aircraft)
+    font = fitted(title, 30, 18)
+    draw.text((x, y), title, font=font, fill=255)
+    y += 40
+    if airline and aircraft:
+        kind = _latin(aircraft)
+        draw.text((x, y), kind, font=fitted(kind, 17, 13), fill=_LIGHT_GREY)
+        y += 28
+    y += 14
+    if origin and destination:
+        origin, destination = _latin(origin), _latin(destination)
+        font = fitted(max(origin, f"a {destination}", key=_serif(20).getlength), 20, 14)
+        draw.text((x, y), origin, font=font, fill=255)
+        y += 28
+        draw.text((x, y), "a", font=font, fill=_LIGHT_GREY)
+        draw.text((x + font.getlength("a "), y), destination, font=font, fill=255)
+        y += 40
+    if facts:
+        draw.text((x, y), _latin(facts), font=fitted(_latin(facts), 15, 12), fill=_LIGHT_GREY)
+
+
+def _window_strip(
+    draw: ImageDraw.ImageDraw,
+    box: tuple[int, int, int, int],
+    skyline: Sequence[tuple[float, float]],
+    path: Sequence[tuple[float, float]],
+) -> None:
+    """Draw the window's skyline across ``box`` and the plane's path over it, scaled so the path always fits."""
+    left, top, right, bottom = box
+    first, span = skyline[0][0], skyline[-1][0] - skyline[0][0]
+    highest = max((elevation for _, elevation in path), default=0.0)
+    ceiling = max(WINDOW_STRIP_MIN_DEG, highest * 1.1)
+
+    def point(bearing: float, elevation: float) -> tuple[float, float]:
+        x = left + (bearing - first) / span * (right - left)
+        return x, bottom - min(max(elevation, 0.0), ceiling) / ceiling * (bottom - top)
+
+    roofs = [point(*pair) for pair in skyline]
+    draw.polygon([(left, bottom), *roofs, (right, bottom)], fill=_GREY)
+    draw.line(roofs, fill=_LIGHT_GREY, width=1)
+    dots: list[tuple[float, float]] = []
+    line = [point(*pair) for pair in path]
+    for (x1, y1), (x2, y2) in zip(line, line[1:]):
+        steps = max(1, int(math.hypot(x2 - x1, y2 - y1) / 2))
+        dots += [(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps) for i in range(steps)]
+    for index, (x, y) in enumerate(dots):
+        if index % 5 < 3:  # dashes of three dots
+            draw.ellipse((x - 1.5, y - 1.5, x + 1.5, y + 1.5), fill=255)
+    if len(dots) >= 5:
+        (xa, ya), (xb, yb) = dots[-5], dots[-1]
+        angle = math.atan2(yb - ya, xb - xa)
+        ahead, side = (math.cos(angle), math.sin(angle)), (-math.sin(angle), math.cos(angle))
+        draw.polygon(
+            [
+                (xb + 7 * ahead[0], yb + 7 * ahead[1]),
+                (xb - 6 * ahead[0] + 6 * side[0], yb - 6 * ahead[1] + 6 * side[1]),
+                (xb - 6 * ahead[0] - 6 * side[0], yb - 6 * ahead[1] - 6 * side[1]),
+            ],
+            fill=255,
+        )
 
 
 def render_steps(steps: list[tuple[str, Image.Image | None]], title: str = "") -> bytes:
