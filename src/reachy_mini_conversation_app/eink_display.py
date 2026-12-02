@@ -569,12 +569,12 @@ def render_window_plane(
     ``skyline`` is the rooftop line as (bearing, elevation) pairs from left to right, bearings increasing past 360;
     ``path`` is where the plane will cross the view, in the same bearings, drawn dotted with an arrow at its end.
     """
-    canvas = Image.new("L", (WIDTH, HEIGHT), 0)
+    canvas = Image.new("L", (WIDTH, HEIGHT), 255)
     draw = ImageDraw.Draw(canvas)
-    _spaced(draw, 40, 30, "DESDE LA VENTANA", _serif(14), 4, _LIGHT_GREY)
+    _spaced(draw, 40, 30, "DESDE LA VENTANA", _serif(14), 4, _GREY)
     if stamp:
         stamp = _latin(stamp).upper()
-        _spaced(draw, WIDTH - 40 - _spaced_width(stamp, _serif(14), 3), 30, stamp, _serif(14), 3, _LIGHT_GREY)
+        _spaced(draw, WIDTH - 40 - _spaced_width(stamp, _serif(14), 3), 30, stamp, _serif(14), 3, _GREY)
     left = 40
     if picture is not None:
         _plane_print(canvas, picture, (30, 64, 510, 264))
@@ -582,9 +582,9 @@ def render_window_plane(
     _plane_label(draw, left, 88, WIDTH - 40 - left, airline, aircraft, origin, destination, facts)
     if len(skyline) >= 2:
         _window_strip(draw, (40, 300, WIDTH - 40, 424), skyline, path)
-    draw.line([(40, HEIGHT - 44), (WIDTH - 40, HEIGHT - 44)], fill=_GREY, width=1)
+    draw.line([(40, HEIGHT - 44), (WIDTH - 40, HEIGHT - 44)], fill=_LIGHT_GREY, width=1)
     if footer:
-        _spaced(draw, 40, HEIGHT - 26, _latin(footer).upper(), _serif(13), 3, _LIGHT_GREY)
+        _spaced(draw, 40, HEIGHT - 26, _latin(footer).upper(), _serif(13), 3, _GREY)
     return encode_png(canvas)
 
 
@@ -597,8 +597,6 @@ def _plane_print(canvas: Image.Image, picture: Image.Image, box: tuple[int, int,
     plane, mask = plane.resize(size, Image.Resampling.LANCZOS), mask.resize(size, Image.Resampling.LANCZOS)
     palette = Image.new("P", (1, 1))
     palette.putpalette([level for level in (0, 85, 170, 255) for _ in range(3)])
-    # Lifted so dark livery colours (TAP's red tail) stay visible on black; white stays white.
-    plane = plane.point(lambda value: 60 + value * 195 // 255)
     dots = plane.convert("RGB").quantize(palette=palette, dither=Image.Dither.FLOYDSTEINBERG).convert("L")
     position = (box[0] + (width - size[0]) // 2, box[1] + (height - size[1]) // 2)
     canvas.paste(dots, position, mask.point(lambda v: 255 * (v > 110)))
@@ -625,23 +623,23 @@ def _plane_label(
 
     title = _latin(airline or aircraft)
     font = fitted(title, 30, 18)
-    draw.text((x, y), title, font=font, fill=255)
+    draw.text((x, y), title, font=font, fill=0)
     y += 40
     if airline and aircraft:
         kind = _latin(aircraft)
-        draw.text((x, y), kind, font=fitted(kind, 17, 13), fill=_LIGHT_GREY)
+        draw.text((x, y), kind, font=fitted(kind, 17, 13), fill=_GREY)
         y += 28
     y += 14
     if origin and destination:
         origin, destination = _latin(origin), _latin(destination)
         font = fitted(max(origin, f"a {destination}", key=_serif(20).getlength), 20, 14)
-        draw.text((x, y), origin, font=font, fill=255)
+        draw.text((x, y), origin, font=font, fill=0)
         y += 28
-        draw.text((x, y), "a", font=font, fill=_LIGHT_GREY)
-        draw.text((x + font.getlength("a "), y), destination, font=font, fill=255)
+        draw.text((x, y), "a", font=font, fill=_GREY)
+        draw.text((x + font.getlength("a "), y), destination, font=font, fill=0)
         y += 40
     if facts:
-        draw.text((x, y), _latin(facts), font=fitted(_latin(facts), 15, 12), fill=_LIGHT_GREY)
+        draw.text((x, y), _latin(facts), font=fitted(_latin(facts), 15, 12), fill=_GREY)
 
 
 def _window_strip(
@@ -661,8 +659,8 @@ def _window_strip(
         return x, bottom - min(max(elevation, 0.0), ceiling) / ceiling * (bottom - top)
 
     roofs = [point(*pair) for pair in skyline]
-    draw.polygon([(left, bottom), *roofs, (right, bottom)], fill=_GREY)
-    draw.line(roofs, fill=_LIGHT_GREY, width=1)
+    draw.polygon([(left, bottom), *roofs, (right, bottom)], fill=_LIGHT_GREY)
+    draw.line(roofs, fill=_GREY, width=1)
     dots: list[tuple[float, float]] = []
     line = [point(*pair) for pair in path]
     for (x1, y1), (x2, y2) in zip(line, line[1:]):
@@ -670,7 +668,7 @@ def _window_strip(
         dots += [(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps) for i in range(steps)]
     for index, (x, y) in enumerate(dots):
         if index % 5 < 3:  # dashes of three dots
-            draw.ellipse((x - 1.5, y - 1.5, x + 1.5, y + 1.5), fill=255)
+            draw.ellipse((x - 1.5, y - 1.5, x + 1.5, y + 1.5), fill=0)
     if len(dots) >= 5:
         (xa, ya), (xb, yb) = dots[-5], dots[-1]
         angle = math.atan2(yb - ya, xb - xa)
@@ -681,7 +679,7 @@ def _window_strip(
                 (xb - 6 * ahead[0] + 6 * side[0], yb - 6 * ahead[1] + 6 * side[1]),
                 (xb - 6 * ahead[0] - 6 * side[0], yb - 6 * ahead[1] - 6 * side[1]),
             ],
-            fill=255,
+            fill=0,
         )
 
 
