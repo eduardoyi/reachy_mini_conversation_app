@@ -220,3 +220,6 @@ port answers setup/display/image like the device expects. Tool: no display, each
   Next: send it to the family WhatsApp group the way `take_photo` sends photos, once the household has tried it.
 - 2026-11-15: deployed to the Mac mini (`129cf55`, restarted 12:50 while asleep): the log shows the morning page and
   `magazine_cover` loaded, the games enabled, no errors. Not yet seen live.
+- 2026-12-02: Morning page adds the temperature now ("ahora 15°") above today's high and low, asked for by voice;
+  the page is redrawn every 30 minutes with a fresh forecast (the day's drawing is fetched once), and a failed
+  refresh keeps the page already up. Tests: `tests/test_morning_page.py`. Pending: see it on the TRMNL.

@@ -53,6 +53,7 @@ def test_the_page_fits_the_trmnl_for_every_kind_of_weather(sky: str) -> None:
         "el tranvía",
         "o elétrico · em português",
         sky=sky,
+        temperature="-3°",
         temperatures="18° / 11°",
         conditions="Parcialmente nublado",
         picture=Image.new("L", (1024, 1024), 128),
@@ -61,15 +62,15 @@ def test_the_page_fits_the_trmnl_for_every_kind_of_weather(sky: str) -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_morning_window_shows_the_page_once_a_day_then_his_own_card() -> None:
-    """From 7:00 the page is the resting card, drawn once for the day; at 10:00 his own card returns."""
+async def test_the_morning_window_shows_the_page_then_his_own_card() -> None:
+    """From 7:00 the page is the resting card, redrawn only every half hour; at 10:00 his own card returns."""
     page, display, clock, _ = _page(datetime(2026, 11, 16, 6, 59))
     await page.check()
     display.set_resting_card.assert_not_called()
 
     clock.when = datetime(2026, 11, 16, 7, 0)
     await page.check()
-    clock.when = datetime(2026, 11, 16, 9, 30)
+    clock.when = datetime(2026, 11, 16, 7, 29)
     await page.check()
     [first, second] = display.set_resting_card.call_args_list
     assert first.args[0] == second.args[0] and first.args[0].startswith(b"\x89PNG")
@@ -79,6 +80,26 @@ async def test_the_morning_window_shows_the_page_once_a_day_then_his_own_card() 
     await page.check()
     await page.check()
     assert display.set_resting_card.call_args_list[2:] == [((None,),)]
+
+
+@pytest.mark.asyncio
+async def test_the_temperature_now_is_refreshed_every_half_hour_and_kept_when_the_forecast_fails() -> None:
+    """Each half hour the page is redrawn with the temperature now; the drawing is fetched once a day."""
+    weather = MagicMock()
+    weather.forecast = AsyncMock(return_value=SUNNY)
+    page, display, clock, _ = _page(datetime(2026, 11, 16, 7, 0), weather=weather)
+    await page.check()
+    weather.forecast = AsyncMock(return_value=Forecast("Lisboa", 17.0, 0, SUNNY.today, None))
+    clock.when = datetime(2026, 11, 16, 7, 30)
+    await page.check()
+    [first, second] = display.set_resting_card.call_args_list
+    assert first.args[0] != second.args[0]
+    display.drawing.assert_awaited_once()
+
+    weather.forecast = AsyncMock(side_effect=WeatherError("down"))
+    clock.when = datetime(2026, 11, 16, 8, 0)
+    await page.check()
+    assert display.set_resting_card.call_args.args[0] == second.args[0]
 
 
 @pytest.mark.asyncio

@@ -439,11 +439,12 @@ def render_morning_page(
     school_word: str,
     *,
     sky: str | None = None,
+    temperature: str = "",
     temperatures: str = "",
     conditions: str = "",
     picture: Image.Image | None = None,
 ) -> bytes:
-    """Render the morning page: the day on the left with the weather, a word of the day on the right."""
+    """Render the morning page: the day on the left with the weather now and today's, a word of the day on the right."""
     canvas = Image.new("L", (WIDTH, HEIGHT), 255)
     draw = ImageDraw.Draw(canvas)
     column = 360
@@ -453,10 +454,17 @@ def render_morning_page(
     draw.text((34, top), date_line, font=_fitted(date_line, column - 40, 34, 20, bold=False), fill=_GREY)
     if sky is not None:
         _draw_sky(draw, sky, 30, 230, 170)
-        draw.text((210, 262), temperatures, font=_fitted(temperatures, 150, 52, 26), fill=0)
+        top = 236
+        if temperature:
+            draw.text((224, top), "ahora", font=_font(22), fill=_GREY)
+            draw.text((222, top + 26), temperature, font=_fitted(temperature, 130, 64, 30), fill=0)
+            top += 106
+        range_size = 30 if temperature else 52
+        draw.text((210, top), temperatures, font=_fitted(temperatures, 150, range_size, 20), fill=0)
         if conditions:
-            font = _fitted(conditions, 150, 28, 16, bold=False)
-            _draw_lines(draw, _wrapped(conditions, font, 150, 2), font, left=212, width=150, top=330, fill=_GREY)
+            font = _fitted(conditions, 150, 24 if temperature else 28, 16, bold=False)
+            top += int(range_size * 1.3)
+            _draw_lines(draw, _wrapped(conditions, font, 150, 2), font, left=212, width=150, top=top, fill=_GREY)
     draw.line((column, 36, column, HEIGHT - 36), fill=_LIGHT_GREY, width=3)
     right, width = column + 30, WIDTH - column - 60
     word_top = 40

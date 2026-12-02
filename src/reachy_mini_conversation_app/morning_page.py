@@ -1,5 +1,8 @@
 """The morning page: from 7:00 to 10:00 the e-ink resting card shows the day, the weather and a word of the day.
 
+The weather is the temperature now with today's high, low and conditions; the page is redrawn every half hour so
+the temperature now stays current.
+
 The word is in Spanish (spoken at home) with its European Portuguese name (spoken at school) under it, picked by
 date so each day has its own. Its drawing is made once and kept with the other drawings. The page replaces
 Reachy's own resting card only in that window and only while privacy is off; any screen someone asks for still
@@ -9,8 +12,10 @@ shows over it and idles back to it. Logs carry no forecast or words, only failur
 import asyncio
 import logging
 from typing import Callable
-from datetime import date, time, datetime
+from datetime import date, time, datetime, timedelta
 from dataclasses import dataclass
+
+from PIL import Image
 
 from reachy_mini_conversation_app.privacy import PRIVACY
 from reachy_mini_conversation_app.weather import WeatherError, WeatherService, condition, condition_key
@@ -22,6 +27,7 @@ logger = logging.getLogger(__name__)
 MORNING_START = time(7, 0)
 MORNING_END = time(10, 0)
 CHECK_S = 60.0
+WEATHER_REFRESH = timedelta(minutes=30)  # Open-Meteo updates the temperature now every 15 minutes
 
 WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 MONTHS = (
@@ -135,7 +141,8 @@ class MorningPage:
         self._weather = weather
         self._now = now
         self._privacy_on = privacy_on
-        self._page: tuple[date, bytes] | None = None
+        self._page: tuple[datetime, bytes] | None = None
+        self._picture: tuple[date, Image.Image | None] | None = None
         self._showing = False
 
     async def run(self) -> None:
@@ -159,38 +166,44 @@ class MorningPage:
                 if not self._privacy_on():  # privacy keeps its own card
                     self._display.set_resting_card(None)
             return
-        if self._page is None or self._page[0] != now.date():
-            self._page = (now.date(), await self._render(now.date()))
+        if self._page is None or self._page[0].date() != now.date() or now - self._page[0] >= WEATHER_REFRESH:
+            self._page = (now, await self._render(now.date()))
         # Every minute, so the page comes back after privacy is switched off; unchanged, it is not redrawn.
         self._display.set_resting_card(self._page[1])
         self._showing = True
 
     async def _render(self, day: date) -> bytes:
-        """Draw ``day``'s page, leaving out the weather or the picture when either is unavailable."""
+        """Draw ``day``'s page; a failed forecast keeps today's earlier page, else leaves the weather out."""
         word = word_for(day)
-        sky, temperatures, conditions = None, "", ""
+        sky, temperature, temperatures, conditions = None, "", "", ""
         if self._weather is not None:
             try:
                 forecast = await self._weather.forecast()
             except WeatherError as error:
                 logger.warning("Morning page has no weather: %s", error)
+                if self._page is not None and self._page[0].date() == day:
+                    return self._page[1]
             else:
                 today = forecast.today
                 sky = condition_key(today.code)
+                temperature = f"{round(forecast.temperature)}°"
                 temperatures = f"{round(today.high)}° / {round(today.low)}°"
                 conditions = condition(today.code, "es").capitalize()
-        try:
-            picture = await self._display.drawing(word.subject)
-        except DrawingError as error:
-            logger.warning("Morning page has no picture: %s", error)
-            picture = None
+        if self._picture is None or self._picture[0] != day:
+            try:
+                picture: Image.Image | None = await self._display.drawing(word.subject)
+            except DrawingError as error:
+                logger.warning("Morning page has no picture: %s", error)
+                picture = None
+            self._picture = (day, picture)
         return render_morning_page(
             WEEKDAYS[day.weekday()],
             f"{day.day} de {MONTHS[day.month - 1]}",
             word.spanish,
             f"{word.portuguese} · em português",
             sky=sky,
+            temperature=temperature,
             temperatures=temperatures,
             conditions=conditions,
-            picture=picture,
+            picture=self._picture[1],
         )
