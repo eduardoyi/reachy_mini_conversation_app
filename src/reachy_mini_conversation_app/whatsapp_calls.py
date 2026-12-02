@@ -92,13 +92,20 @@ def call_request(language: str, name: str) -> str:
 
 
 async def parent_in_front(service: Any, allowed: frozenset[str], look_s: float, interval_s: float) -> bool:
-    """Return whether face recognition sees one of ``allowed`` (household person ids) within ``look_s``.
+    """Return whether face recognition sees one of ``allowed`` (household person ids) within ``look_s``."""
+    return await allowed_person_in_front(service, allowed, look_s, interval_s) is not None
+
+
+async def allowed_person_in_front(
+    service: Any, allowed: frozenset[str], look_s: float, interval_s: float
+) -> str | None:
+    """Return the first of ``allowed`` (household person ids) face recognition sees within ``look_s``, else None.
 
     One frame is not enough: just after waking his head is still rising, and a first look can be unsure
     (2026-10-30: 0.41, below the bar, then 0.51 a few seconds later).
     """
     if service is None or not allowed:
-        return False
+        return None
     loop = asyncio.get_running_loop()
     deadline = loop.time() + look_s
     while True:
@@ -106,10 +113,11 @@ async def parent_in_front(service: Any, allowed: frozenset[str], look_s: float, 
             matches = await asyncio.to_thread(service.identify_now)
         except RuntimeError:
             matches = []
-        if any(match is not None and match.person_id in allowed for match in matches):
-            return True
+        for match in matches:
+            if match is not None and match.person_id in allowed:
+                return str(match.person_id)
         if loop.time() >= deadline:
-            return False
+            return None
         await asyncio.sleep(interval_s)
 
 

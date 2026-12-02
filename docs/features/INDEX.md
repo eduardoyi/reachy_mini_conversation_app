@@ -43,6 +43,7 @@ the implementation.
 | WhatsApp calls through Reachy | [whatsapp-calls.md](whatsapp-calls.md) | in-progress; outgoing calls checked live; incoming calls built (stage 3), live check pending |
 | Skill tools (progressive tool disclosure) | [skill-tools.md](skill-tools.md) | in-progress |
 | Maribel hand-off (Grok Bot) | [maribel-handoff.md](maribel-handoff.md) | in-progress |
+| Changes to Reachy by voice (Claude in T3 Code) | [claude-code.md](claude-code.md) | in-progress: built and tested with a fake T3 2026-12-02; T3 commands checked on the mini |
 
 Do not describe planned architecture as shipped behavior. The living
 implementation plan in [`../plans/reachy-hybrid-household-companion.md`](../plans/reachy-hybrid-household-companion.md)

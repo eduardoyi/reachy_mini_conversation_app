@@ -850,6 +850,12 @@ class Config:
         os.getenv("WHATSAPP_CALLS_APPROVED_FILE") or "~/.config/reachy-whatsapp/calls.json"
     )
     WHATSAPP_CALLERS = _csv_set(os.getenv("WHATSAPP_CALLERS") or "eduardo,adriana")
+    # Changes to Reachy himself by voice (claude_code.py): Claude in T3 Code works in this work copy of the
+    # repository (never the live one), for these household people (face ids). Off without the project.
+    CLAUDE_CODE_PROJECT = (os.getenv("CLAUDE_CODE_PROJECT") or "").strip() or None
+    CLAUDE_CODE_PEOPLE = _csv_set(os.getenv("CLAUDE_CODE_PEOPLE") or "eduardo,adriana")
+    CLAUDE_CODE_MODEL = (os.getenv("CLAUDE_CODE_MODEL") or "").strip() or "claude-opus-5-5"
+    T3_BIN = os.path.expanduser(os.getenv("T3_BIN") or "~/.local/bin/t3")
     # The language Reachy announces incoming calls in ("Te llama Eduardo").
     WHATSAPP_CALLS_LANGUAGE = (os.getenv("WHATSAPP_CALLS_LANGUAGE") or "es").strip().lower()
     # The phone admin app (admin/): the app's loopback control API it drives, and the token both share.
@@ -1112,6 +1118,10 @@ def refresh_runtime_config_from_env() -> None:
         os.getenv("WHATSAPP_CALLS_APPROVED_FILE") or "~/.config/reachy-whatsapp/calls.json"
     )
     config.WHATSAPP_CALLERS = _csv_set(os.getenv("WHATSAPP_CALLERS") or "eduardo,adriana")
+    config.CLAUDE_CODE_PROJECT = (os.getenv("CLAUDE_CODE_PROJECT") or "").strip() or None
+    config.CLAUDE_CODE_PEOPLE = _csv_set(os.getenv("CLAUDE_CODE_PEOPLE") or "eduardo,adriana")
+    config.CLAUDE_CODE_MODEL = (os.getenv("CLAUDE_CODE_MODEL") or "").strip() or "claude-opus-5-5"
+    config.T3_BIN = os.path.expanduser(os.getenv("T3_BIN") or "~/.local/bin/t3")
     config.WHATSAPP_CALLS_LANGUAGE = (os.getenv("WHATSAPP_CALLS_LANGUAGE") or "es").strip().lower()
     config.APP_CONTROL_PORT = _bounded_int("APP_CONTROL_PORT", 7861, 1024, 65535)
     config.APP_CONTROL_TOKEN_FILE = os.path.expanduser(

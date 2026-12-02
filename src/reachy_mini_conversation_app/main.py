@@ -78,6 +78,20 @@ def _build_tv() -> Any:
     return AndroidTV(config.ANDROID_TV_HOST, Path(config.ANDROID_TV_CERT_DIR))
 
 
+def _build_claude_code(instance_path: str | Path | None) -> Any:
+    """Return the link to Claude in T3 Code, following its threads, or None when CLAUDE_CODE_PROJECT is unset."""
+    from reachy_mini_conversation_app.config import config
+    from reachy_mini_conversation_app.claude_code import ClaudeCode
+    from reachy_mini_conversation_app.household_memory import memory_path_for_instance
+
+    if not config.CLAUDE_CODE_PROJECT:
+        return None
+    jobs_file = memory_path_for_instance(instance_path).parent / "claude-code-jobs.json"
+    link = ClaudeCode(config.CLAUDE_CODE_PROJECT, config.CLAUDE_CODE_MODEL, jobs_file, t3=config.T3_BIN)
+    link.start()
+    return link
+
+
 def _build_maribel() -> Any:
     """Return the link to Maribel with its callback server running, or None when she is not configured."""
     from reachy_mini_conversation_app.config import config
@@ -940,6 +954,7 @@ def run(
     morning_page = _build_morning_page(deps.display)
     window_planes = _build_window_planes(deps.display)
     deps.maribel = _build_maribel()
+    deps.claude_code = _build_claude_code(instance_path)
     deps.whatsapp = _build_whatsapp()
 
     def build_handler(startup_voice: Optional[str] = None) -> ConversationHandler:
@@ -1220,6 +1235,13 @@ def run(
                 runtime_for_tools.request_announcement(reply.speak, guess_language(reply.speak), answer=answer)
 
             deps.maribel.on_late_reply = speak_late_reply
+        if deps.claude_code is not None:
+
+            def speak_claude_news(text: str, language: str) -> None:
+                """Say what Claude reported about a change to Reachy (ready, a question, deployed), once free."""
+                runtime_for_tools.request_announcement(text, language)
+
+            deps.claude_code.on_announce = speak_claude_news
 
         def go_to_standby() -> dict[str, Any]:
             """Sleep pose, then close the conversation after the good night; the wake word still works."""

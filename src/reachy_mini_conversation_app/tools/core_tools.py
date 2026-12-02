@@ -64,6 +64,7 @@ class ToolDependencies:
     # Recognized person in front of the camera (household person ID), when face recognition is enabled.
     current_person_id: Callable[[], str | None] | None = None
     maribel: Any = None  # MaribelLink from maribel.py, when Maribel (Grok Bot) is configured
+    claude_code: Any = None  # ClaudeCode from claude_code.py, when CLAUDE_CODE_PROJECT is set
     whatsapp: Any = None  # WhatsAppLink from whatsapp.py, when photos go to a WhatsApp group
     # Hybrid runtime only: beep, then record a voice message until the speaker stops (rate, mono int16) or None.
     # Records a voice message; the argument counts touches on his head, which end it.
@@ -132,7 +133,9 @@ class Tool(abc.ABC):
 
 
 ALL_TOOLS: Dict[str, Tool] = {}
-_TOOLS_SIGNATURE: tuple[str, str, str | None, bool, str | None, bool, bool, bool, bool, bool, bool, bool] | None = None
+_TOOLS_SIGNATURE: (
+    tuple[str, str, str | None, bool, str | None, bool, bool, bool, bool, bool, bool, bool, bool] | None
+) = None
 _TOOLS_INSTANCE_PATH: str | Path | None = None
 _LOADED_TOOL_CLASS_CACHE: Dict[tuple[str, str], List[type[Tool]]] = {}
 _REMOTE_TOOL_RETRY_DELAY_S = 0.25
@@ -325,7 +328,7 @@ def _build_tool_registry(
 
 def _tool_registry_signature(
     instance_path: str | Path | None,
-) -> tuple[str, str, str | None, bool, str | None, bool, bool, bool, bool, bool, bool, bool]:
+) -> tuple[str, str, str | None, bool, str | None, bool, bool, bool, bool, bool, bool, bool, bool]:
     """Return the runtime inputs that determine the active tool registry."""
     return (
         config.REACHY_MINI_CUSTOM_PROFILE or "default",
@@ -340,6 +343,7 @@ def _tool_registry_signature(
         config.TRMNL_ENABLED,
         maribel_configured(),
         whatsapp_photos_configured(),
+        bool(config.CLAUDE_CODE_PROJECT),
     )
 
 
@@ -372,6 +376,8 @@ DISPLAY_TOOLS = ("show_on_display", "magazine_cover")
 
 # Enabled automatically once Maribel's webhook and Reachy's callback are configured, unless customized.
 MARIBEL_TOOLS = ("ask_maribel",)
+# Enabled automatically with CLAUDE_CODE_PROJECT (changes to Reachy himself), unless customized.
+CLAUDE_CODE_TOOLS = ("claude_code",)
 WHATSAPP_TOOLS = ("take_photo",)
 CALL_TOOLS = ("call_person",)
 # Hands a voice message to the quick command that records it: needs the hybrid runtime and WhatsApp.
@@ -458,6 +464,11 @@ def _read_profile_tool_names(instance_path: str | Path | None) -> list[str]:
         tool_names = [name for name in tool_names if name not in MARIBEL_TOOLS]
     elif read_profile_tool_override(profile, instance_path) is None:
         tool_names.extend(name for name in MARIBEL_TOOLS if name not in tool_names)
+
+    if not config.CLAUDE_CODE_PROJECT:
+        tool_names = [name for name in tool_names if name not in CLAUDE_CODE_TOOLS]
+    elif read_profile_tool_override(profile, instance_path) is None:
+        tool_names.extend(name for name in CLAUDE_CODE_TOOLS if name not in tool_names)
 
     if not whatsapp_photos_configured():
         tool_names = [name for name in tool_names if name not in WHATSAPP_TOOLS]
