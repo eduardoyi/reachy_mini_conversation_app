@@ -15,15 +15,22 @@ Logs keep thread ids and states; never the request or Claude's words.
 import re
 import json
 import time
+import asyncio
 import logging
 import threading
 import subprocess
-from typing import Any, Final, Callable
+from typing import Any, Final, Callable, Awaitable
 from pathlib import Path
 from datetime import datetime
 from dataclasses import asdict, dataclass
 
-from reachy_mini_conversation_app.quick_commands import normalize, guess_language
+from reachy_mini_conversation_app.quick_commands import (
+    CALLER_CHECK_S,
+    CALLER_CHECK_INTERVAL_S,
+    QuickReply,
+    normalize,
+    guess_language,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -60,6 +67,24 @@ _DONE_SILENTLY = {
     "es": "Claude ha terminado con mi cambio; los detalles están en T3 en el móvil.",
     "it": "Claude ha finito la mia modifica; i dettagli sono in T3 sul telefono.",
     "pt": "O Claude acabou a minha alteração; os detalhes estão no T3 no telemóvel.",
+}
+_PASSED_ON = {
+    "en": "I'll pass that on to Claude.",
+    "es": "Se lo paso a Claude.",
+    "it": "Lo passo a Claude.",
+    "pt": "Passo isso ao Claude.",
+}
+_NOT_PASSED_ON = {
+    "en": "I couldn't pass that on to Claude.",
+    "es": "No he podido pasárselo a Claude.",
+    "it": "Non sono riuscito a passarlo a Claude.",
+    "pt": "Não consegui passar isso ao Claude.",
+}
+_PARENTS_ONLY = {
+    "en": "Only Mom or Dad can answer Claude.",
+    "es": "Solo mamá o papá pueden contestar a Claude.",
+    "it": "Solo mamma o papà possono rispondere a Claude.",
+    "pt": "Só a mãe ou o pai podem responder ao Claude.",
 }
 _FAILED = {
     "en": "Claude couldn't finish my change; the details are in T3 on your phone.",
@@ -116,7 +141,8 @@ class Job:
 class ClaudeCode:
     """Start Claude threads in T3 for spoken requests and follow them; thread-safe."""
 
-    on_announce: Callable[[str, str], None] | None = None
+    # Told each job whose news Reachy should say (``job.speak``, in ``job.language``), once.
+    on_announce: Callable[[Job], None] | None = None
 
     def __init__(
         self,
@@ -183,9 +209,12 @@ class ClaudeCode:
         logger.info("Claude Code request started thread=%s", thread_id)
         return job
 
-    def answer(self, text: str, person: str, which: str = "") -> Job | None:
-        """Pass ``text`` to the job waiting on a question; None when none is."""
-        job = self.find(QUESTION, which)
+    def answer(self, text: str, person: str, which: str = "", thread_id: str = "") -> Job | None:
+        """Pass ``text`` to the job waiting on a question (``thread_id``'s, else by ``which``); None when none is."""
+        if thread_id:
+            job = next((job for job in self.jobs() if job.thread_id == thread_id and job.state == QUESTION), None)
+        else:
+            job = self.find(QUESTION, which)
         if job is None:
             return None
         if not self._send(job, f'{person.title()} answered by voice, through Reachy:\n"""{text}"""'):
@@ -304,7 +333,7 @@ class ClaudeCode:
                 with self._lock:
                     job.announced = True
                     self._save()
-                announce(job.speak, job.language)
+                announce(job)
 
     def _forget_old(self) -> None:
         now = self._clock()
@@ -391,3 +420,26 @@ def _final_line(text: str) -> dict[str, str]:
     if not isinstance(data, dict):
         return {}
     return {key: str(data[key]).strip() for key in ("status", "speak") if data.get(key)}
+
+
+def answer_handler(
+    link: ClaudeCode, job: Job, faces: Any, people: frozenset[str]
+) -> Callable[[str], Awaitable[QuickReply]]:
+    """Return what takes the words heard right after Claude's question for ``job`` and passes them on.
+
+    Like a spoken request, only one of ``people`` in front of the camera may answer.
+    """
+    from reachy_mini_conversation_app.whatsapp_calls import allowed_person_in_front
+
+    language = job.language if job.language in _PASSED_ON else "en"
+
+    async def answer(text: str) -> QuickReply:
+        person = await allowed_person_in_front(faces, people, CALLER_CHECK_S, CALLER_CHECK_INTERVAL_S)
+        if person is None:
+            logger.info("Claude Code answer refused: no allowed person in front of the camera")
+            return QuickReply(_PARENTS_ONLY[language], language, "claude_code")
+        passed = await asyncio.to_thread(link.answer, " ".join(text.split()), person, "", job.thread_id)
+        said = _PASSED_ON if passed is not None else _NOT_PASSED_ON
+        return QuickReply(said[language], language, "claude_code", whole_request=True)
+
+    return answer

@@ -20,6 +20,10 @@ Out of scope: changing anything other than this repository, and deploying withou
 - **Ready, question, failed.** Once Reachy is free, he says Claude's own one or two sentences: what will change,
   Claude's question, or why it failed. He answers a question by voice ("dile que cinco rondas"). If Claude
   waits in T3 instead (a question box, a permission), Reachy says to look at the phone.
+- **Answering Claude.** After Claude's question, Reachy listens for a few seconds without his name, as after
+  Maribel's questions. The answer goes to the thread that asked, if the camera sees one of
+  `CLAUDE_CODE_PEOPLE`, and he says "Se lo paso a Claude". Later, "Richie, dile a Claude que..." does the same
+  through the conversation.
 - **Deploy.** "Richie, put the goodnight change live": Reachy names the change and asks for a yes. Only a
   confirmed second call, for the same change, within two minutes, deploys it. Claude rebases the branch,
   pushes it to main and runs `scripts/deploy_mini.sh`, which restarts Reachy. When he is back, he says how it
@@ -57,6 +61,7 @@ flowchart LR
 | Area | File or interface | Responsibility / contract |
 |------|-------------------|---------------------------|
 | Link | `src/reachy_mini_conversation_app/claude_code.py` | Starts and follows T3 threads; job states `working`, `needs_phone`, `question`, `ready`, `done`, `deployed`, `failed` |
+| Answer | `claude_code.answer_handler` | The awaited-answer handler `main.py` passes to `request_announcement` after a question; checks the face, sends to that job's thread |
 | Tool | `src/reachy_mini_conversation_app/tools/claude_code.py` | `claude_code(action, text, context, which, confirmed, language)`; face check; two-step deploy |
 | Face check | `whatsapp_calls.allowed_person_in_front` | Shared with WhatsApp calls; returns the allowed person id seen |
 | Deploy | `scripts/deploy_mini.sh` | Pull main into `~/Coding/johnny`, sync on a lockfile change, restart, wait for the startup line, roll back on failure (exit 1) |
@@ -77,7 +82,7 @@ flowchart LR
 
 | File | Scenarios |
 |------|-----------|
-| `tests/test_claude_code.py` | Thread start command and message; one announcement per result; answer and deploy without misreading the previous run; failed deploy; T3 waiting on the phone; missing final line and broken runs; jobs survive a restart; T3 down; choosing a change by its words; tool: only parents, the confirmed deploy hits the change that was named, status without the camera, not set up |
+| `tests/test_claude_code.py` | Thread start command and message; one announcement per result; answer and deploy without misreading the previous run; failed deploy; T3 waiting on the phone; missing final line and broken runs; jobs survive a restart; T3 down; choosing a change by its words; answers heard after a question go to the thread that asked, kids refused, an answered question not passed on again; tool: only parents, the confirmed deploy hits the change that was named, status without the camera, not set up |
 
 ```bash
 pytest tests/test_claude_code.py -v

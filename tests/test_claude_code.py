@@ -18,6 +18,7 @@ from reachy_mini_conversation_app.claude_code import (
     QUESTION,
     NEEDS_PHONE,
     ClaudeCode,
+    answer_handler,
 )
 from reachy_mini_conversation_app.tools.core_tools import ToolDependencies
 from reachy_mini_conversation_app.tools.claude_code import ClaudeCode as ClaudeCodeTool
@@ -77,7 +78,7 @@ def t3() -> FakeT3:
 def _link(t3: FakeT3, tmp_path: Path) -> tuple[ClaudeCode, list[tuple[str, str]]]:
     said: list[tuple[str, str]] = []
     link = ClaudeCode("~/Coding/johnny-dev", "claude-opus-5-5", tmp_path / "jobs.json", t3="/bin/t3", run=t3)
-    link.on_announce = lambda text, language: said.append((text, language))
+    link.on_announce = lambda job: said.append((job.speak, job.language))
     return link, said
 
 
@@ -329,3 +330,57 @@ async def test_without_the_link_the_tool_says_it_is_not_set_up(tmp_path: Path, _
     """CLAUDE_CODE_PROJECT unset: an error."""
     deps = ToolDependencies(reachy_mini=MagicMock(), movement_manager=MagicMock())
     assert "not set up" in (await ClaudeCodeTool()(deps, action="status"))["error"]
+
+
+# Answers heard right after Claude's question
+
+
+def _asking(t3: FakeT3, tmp_path: Path) -> tuple[ClaudeCode, Any]:
+    link, _ = _link(t3, tmp_path)
+    job = link.request("haz el juego más corto", "", "eduardo")
+    assert job is not None
+    t3.finish(job.thread_id, "question", "¿Cuántas rondas?")
+    link.poll()
+    return link, link.jobs()[0]
+
+
+@pytest.mark.asyncio
+async def test_an_answer_heard_after_the_question_goes_to_that_thread(
+    t3: FakeT3, tmp_path: Path, _parents: None
+) -> None:
+    """Adriana answers without the name: her words reach the thread that asked, and Reachy says so."""
+    link, job = _asking(t3, tmp_path)
+    other = link.request("add a dance", "", "eduardo", "en")
+    assert other is not None
+    t3.finish(other.thread_id, "question", "Which dance?")
+    link.poll()  # a later question must not take this answer
+
+    reply = await answer_handler(link, job, _Faces("adriana"), config.CLAUDE_CODE_PEOPLE)("cinco rondas")
+
+    assert reply.text == "Se lo paso a Claude." and reply.language == "es"
+    assert t3.calls[-1][3] == job.thread_id and "cinco rondas" in (t3.inputs[-1] or "")
+    assert "Adriana answered" in (t3.inputs[-1] or "")
+
+
+@pytest.mark.asyncio
+async def test_a_kid_cannot_answer_claude(t3: FakeT3, tmp_path: Path, _parents: None) -> None:
+    """Only kids in view: refused, and nothing is sent."""
+    link, job = _asking(t3, tmp_path)
+    calls = len(t3.calls)
+
+    reply = await answer_handler(link, job, _Faces("enzo"), config.CLAUDE_CODE_PEOPLE)("cien rondas")
+
+    assert reply.text == "Solo mamá o papá pueden contestar a Claude." and len(t3.calls) == calls
+
+
+@pytest.mark.asyncio
+async def test_an_answer_to_a_question_already_answered_is_not_passed_on(
+    t3: FakeT3, tmp_path: Path, _parents: None
+) -> None:
+    """The question was answered meanwhile (by voice or on the phone): Reachy says he could not pass it on."""
+    link, job = _asking(t3, tmp_path)
+    link.answer("cinco", "eduardo")
+
+    reply = await answer_handler(link, job, _Faces("eduardo"), config.CLAUDE_CODE_PEOPLE)("seis")
+
+    assert reply.text == "No he podido pasárselo a Claude."

@@ -1236,12 +1236,20 @@ def run(
 
             deps.maribel.on_late_reply = speak_late_reply
         if deps.claude_code is not None:
+            from reachy_mini_conversation_app.claude_code import QUESTION, Job, answer_handler
 
-            def speak_claude_news(text: str, language: str) -> None:
-                """Say what Claude reported about a change to Reachy (ready, a question, deployed), once free."""
-                runtime_for_tools.request_announcement(text, language)
+            claude_code = deps.claude_code
 
-            deps.claude_code.on_announce = speak_claude_news
+            def speak_claude_news(job: Job) -> None:
+                """Say what Claude reported about a change to Reachy once free; after a question, hear the answer."""
+                answer = (
+                    answer_handler(claude_code, job, face_service, config.CLAUDE_CODE_PEOPLE)
+                    if job.state == QUESTION
+                    else None
+                )
+                runtime_for_tools.request_announcement(job.speak, job.language, answer=answer)
+
+            claude_code.on_announce = speak_claude_news
 
         def go_to_standby() -> dict[str, Any]:
             """Sleep pose, then close the conversation after the good night; the wake word still works."""
