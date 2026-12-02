@@ -22,8 +22,8 @@ from reachy_mini_conversation_app.tools import core_tools
 from reachy_mini_conversation_app.config import (
     config,
     set_custom_profile,
-    is_gemini_38_live_model,
     resolve_gemini_thinking_level,
+    has_gemini_live_session_features,
     is_gemini_extended_thinking_model,
 )
 from reachy_mini_conversation_app.prompts import (
@@ -221,12 +221,12 @@ class GeminiLiveHandler(ConversationHandler):
         self._voice_override = self._normalize_voice(startup_voice, source="persisted startup voice")
         self._model = config.GEMINI_LIVE_MODEL
         self._extended_thinking = is_gemini_extended_thinking_model(self._model)
-        # Both Gemini 3.8 Live models use v1alpha, take camera images inside function responses and
+        # Gemini 3.8 Live and later use v1alpha, take camera images inside function responses and
         # support compression and resumption.
-        self._live_38 = is_gemini_38_live_model(self._model)
+        self._live_38_or_later = has_gemini_live_session_features(self._model)
         # Sliding-window compression lifts the Live session-length limits, including the
         # shorter limit after an image; resumption carries the session across connections.
-        self._context_compression = self._live_38
+        self._context_compression = self._live_38_or_later
         self._resumption_handle: str | None = None
         # Live video needs compression: without it Gemini ends audio+video sessions after two minutes.
         self._video_enabled = config.GEMINI_LIVE_VIDEO_ENABLED and self._context_compression
@@ -563,7 +563,7 @@ class GeminiLiveHandler(ConversationHandler):
 
     def _start_session_deadline(self, session: AsyncSession, generation: int) -> None:
         """Install the conservative session-age deadline after readiness."""
-        if not self._live_38:
+        if not self._live_38_or_later:
             return
         self._session_ready_at = time.perf_counter()
         self._session_deadline_at = self._session_ready_at + _SESSION_AUDIO_LIMIT_S
@@ -917,8 +917,8 @@ class GeminiLiveHandler(ConversationHandler):
                 }
                 if self._extended_thinking:
                     declaration["behavior"] = types.Behavior.NON_BLOCKING
-                elif self._live_38:
-                    # Plain 3.8 Live defaults to NON_BLOCKING; blocking keeps the synchronous tool contract
+                elif self._live_38_or_later:
+                    # Plain 3.8 and 4 Live default to NON_BLOCKING; blocking keeps the synchronous tool contract
                     # this handler uses for models without interaction status.
                     declaration["behavior"] = types.Behavior.BLOCKING
                 declarations.append(declaration)
@@ -1214,7 +1214,7 @@ class GeminiLiveHandler(ConversationHandler):
         api_key = (config.GEMINI_API_KEY or "").strip()
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is required when REALTIME_PROVIDER=gemini")
-        if self._live_38:
+        if self._live_38_or_later:
             self.client = genai.Client(
                 api_key=api_key,
                 http_options=types.HttpOptions(api_version="v1alpha"),
@@ -1420,7 +1420,7 @@ class GeminiLiveHandler(ConversationHandler):
                 self._connection_observer_connected = True
                 self._emit_connection_state(True)
                 session_ready = True
-                if self._live_38:
+                if self._live_38_or_later:
                     self._start_session_deadline(session, generation)
                 self._append_latency_sample(
                     self._connection_ready_samples,
@@ -2129,13 +2129,13 @@ class GeminiLiveHandler(ConversationHandler):
         model_result: dict[str, Any],
         image_bytes: bytes | None,
     ) -> types.FunctionResponse:
-        """Build one function response, attaching the camera image for Gemini 3.8 Live."""
+        """Build one function response, attaching the camera image for Gemini 3.8 Live and later."""
         response = types.FunctionResponse(
             id=completed_tool.id,
             name=completed_tool.tool_name,
             response={"output": model_result},
         )
-        if image_bytes is not None and self._live_38:
+        if image_bytes is not None and self._live_38_or_later:
             # google-genai 2.19 does not base64-encode bytes in tool responses (json.dumps fails),
             # so the image is attached already encoded.
             blob = types.FunctionResponseBlob.model_construct(
@@ -2165,7 +2165,7 @@ class GeminiLiveHandler(ConversationHandler):
                 for completed_tool in completed_tools:
                     model_result, image_bytes = self._prepare_tool_result(completed_tool)
                     if image_bytes is not None:
-                        if self._live_38:
+                        if self._live_38_or_later:
                             # A late first frame is dropped instead of shortening (and ending) the session.
                             camera_window_closed = self._camera_window_closed()
                             if not camera_window_closed:
@@ -2177,8 +2177,8 @@ class GeminiLiveHandler(ConversationHandler):
                                 model_result = dict(model_result)
                                 model_result["image_attached"] = False
                                 image_bytes = None
-                        if image_bytes is None or self._live_38:
-                            # Gemini 3.8 Live gets the image inside its function response (ordered with the
+                        if image_bytes is None or self._live_38_or_later:
+                            # Gemini 3.8 Live and later get the image inside the function response (ordered with the
                             # result); a realtime frame sent just before the response is often not yet seen.
                             prepared.append((completed_tool, model_result, image_bytes))
                             continue
@@ -2219,7 +2219,7 @@ class GeminiLiveHandler(ConversationHandler):
                     for completed_tool, model_result, image_bytes in prepared
                 ]
                 await session.send_tool_response(function_responses=function_responses)
-                if self._live_38:
+                if self._live_38_or_later:
                     for completed_tool, _, image_bytes in prepared:
                         if image_bytes is None:
                             continue

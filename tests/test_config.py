@@ -182,12 +182,14 @@ def test_gemini_model_check_accepts_sdk_models_prefix() -> None:
     assert config.is_gemini_extended_thinking_model(f"models/{config.GEMINI_EXTENDED_THINKING_MODEL}")
 
 
-def test_gemini_38_live_model_check_covers_both_38_models() -> None:
-    """Plain 3.8 Live and Extended Thinking share session features; the legacy model does not."""
-    assert config.is_gemini_38_live_model(config.GEMINI_38_LIVE_MODEL)
-    assert config.is_gemini_38_live_model(f"models/{config.GEMINI_EXTENDED_THINKING_MODEL}")
-    assert not config.is_gemini_38_live_model(config.DEFAULT_GEMINI_LIVE_MODEL)
+def test_gemini_session_features_cover_38_and_4_live() -> None:
+    """Both 3.8 Live models and 4 Live share session features; the legacy model does not."""
+    assert config.has_gemini_live_session_features(config.GEMINI_38_LIVE_MODEL)
+    assert config.has_gemini_live_session_features(config.GEMINI_4_LIVE_MODEL)
+    assert config.has_gemini_live_session_features(f"models/{config.GEMINI_EXTENDED_THINKING_MODEL}")
+    assert not config.has_gemini_live_session_features(config.DEFAULT_GEMINI_LIVE_MODEL)
     assert not config.is_gemini_extended_thinking_model(config.GEMINI_38_LIVE_MODEL)
+    assert not config.is_gemini_extended_thinking_model(config.GEMINI_4_LIVE_MODEL)
 
 
 def test_gemini_thinking_level_is_rejected_for_plain_38_live(monkeypatch) -> None:

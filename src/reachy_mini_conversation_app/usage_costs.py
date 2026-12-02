@@ -25,10 +25,19 @@ logger = logging.getLogger(__name__)
 USAGE_FILENAME: Final[str] = "usage.jsonl"
 
 # USD per 1M tokens. Gemini 3.8 Live: third-party reports of Google's paid tier (no official rate card
-# found, 2026-10-18); thinking is billed like output audio. gpt-5.6-luna: standard tier after the
-# 2026-07-30 price cut. Override with USAGE_PRICES_FILE ({"model-prefix": {"rate": price, ...}}).
+# found, 2026-10-18); thinking is billed like output audio. Gemini 4 Live: same prices, per Google's model
+# page (2026-12-02). gpt-5.6-luna: standard tier after the 2026-07-30 price cut. Override with USAGE_PRICES_FILE ({"model-prefix": {"rate": price, ...}}).
 DEFAULT_PRICES: Final[dict[str, dict[str, float]]] = {
     "gemini-3.8-live": {
+        "input_text": 0.75,
+        "input_audio": 3.00,
+        "input_image": 1.00,
+        "input_video": 1.00,
+        "output_text": 4.50,
+        "output_audio": 12.00,
+        "thinking": 12.00,
+    },
+    "gemini-4-live": {
         "input_text": 0.75,
         "input_audio": 3.00,
         "input_image": 1.00,

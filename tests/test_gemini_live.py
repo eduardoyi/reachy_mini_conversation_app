@@ -353,11 +353,12 @@ def test_extended_thinking_session_config_enables_resumption_and_compression(gem
     assert resumed_config.session_resumption.handle == "resume-handle"
 
 
-def test_plain_38_live_session_config_has_blocking_tools_and_capped_compression(
-    gemini_config, deps, monkeypatch
+@pytest.mark.parametrize("model", ["gemini-3.8-live", "gemini-4-live"])
+def test_plain_live_session_config_has_blocking_tools_and_capped_compression(
+    gemini_config, deps, monkeypatch, model
 ) -> None:
-    """Plain Gemini 3.8 Live gets compression and resumption, synchronous tools and no thinking level."""
-    monkeypatch.setattr(config, "GEMINI_LIVE_MODEL", "gemini-3.8-live")
+    """Plain Gemini 3.8 Live and 4 Live get compression and resumption, synchronous tools and no thinking level."""
+    monkeypatch.setattr(config, "GEMINI_LIVE_MODEL", model)
     monkeypatch.setattr(config, "GEMINI_THINKING_LEVEL", None)
     monkeypatch.setattr(config, "GEMINI_CONTEXT_TRIGGER_TOKENS", 32_000, raising=False)
     handler = build_handler(deps)

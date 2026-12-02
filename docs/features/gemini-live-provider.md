@@ -163,6 +163,22 @@ across seven 5k-token turns. Instructions and tool declarations (about 8k tokens
 not trimmed. A single realtime text input of about 26k tokens was rejected
 (`1007 invalid argument`) with a 16k trigger.
 
+## Gemini 4 Live
+
+`GEMINI_LIVE_MODEL=gemini-4-live` (released 2026-12-02) is handled exactly like plain
+3.8 Live: the same session features, blocking tools and no thinking level, which
+leaves it in Google's default `MINIMAL` thinking mode. Google documents the migration
+from 3.8 Live as a model-string change with the same `turnComplete` lifecycle and
+function calling, and the same token prices. Its optional `LOW`/`MEDIUM`/`HIGH`
+thinking modes would need `NON_BLOCKING` tools and interaction status like Extended
+Thinking; they are not wired up, so `GEMINI_THINKING_LEVEL` is rejected for it.
+
+A probe on 2026-12-02 (v1alpha, `Puck`, 32k compression trigger, resumption,
+`MEDIA_RESOLUTION_MEDIUM`, a blocking tool) connected in 0.7 s, called the tool 0.4 s
+after a Spanish request, spoke 0.9 s after it, and after reconnecting with the
+resumption handle recalled the earlier request. A red test image inside a camera
+function response was described correctly 2 of 2 times.
+
 ## User-facing behavior
 
 ### Default Hugging Face behavior
@@ -284,7 +300,7 @@ appears on slow turns.
 The `camera` tool is on-demand. By default a camera frame is sent to Gemini only
 as the result of an explicit camera-tool call, not merely because a camera exists.
 
-Optional live video (`GEMINI_LIVE_VIDEO_ENABLED=1`, Gemini 3.8 Live models only, since it
+Optional live video (`GEMINI_LIVE_VIDEO_ENABLED=1`, Gemini 3.8 Live and later only, since it
 relies on context compression to avoid Gemini's two-minute audio+video session
 limit) streams the camera at one frame every 1.5 s while the user is engaged:
 from the first user voice activity or transcript until 30 seconds after the last
@@ -714,6 +730,7 @@ explicit native-audio skip, lock consistency, JavaScript syntax checks, and
 | 2026-10-25 | Live video frames every 1.5 s instead of 1 s: the camera was about 29% of a day's Gemini Live cost ($0.98 of $3.38 over 141 turns), and frames stay in context and are re-read each turn, so this cuts that by about a third. Freshly asked-for looks still use the camera tool. |
 | 2026-10-13 | A hybrid session on the Reachy Mini Lite ended with `interaction_deadline` (APIError, provider_failed) about two minutes into a lively exchange: Spotify music played near the robot, the user barged in repeatedly, and the model never reported IDLE, so the cap started by the first request kept running across many later user turns. A new user turn now restarts the cap. Regression test: `test_extended_thinking_new_user_turn_restarts_the_interaction_deadline`. |
 | 2026-10-19 | Added `gemini-3.8-live` (blocking tools, no thinking level) with the 3.8 session features, and capped context at `GEMINI_CONTEXT_TRIGGER_TOKENS` (default 32k) after the usage ledger showed re-billed context was 44% of conversation cost. Live probes confirmed both models accept the cap, trim at it, and resume; the plain model answered a blocking tool call and read an image from a function response. Regression tests: `test_plain_38_live_session_config_has_blocking_tools_and_capped_compression`, `test_plain_38_live_client_uses_v1alpha`, `test_plain_38_live_is_not_quiet_right_after_speech_or_reply_audio`, `test_gemini_38_camera_image_is_attached_to_the_function_response`, `test_gemini_context_trigger_tokens_default_and_override`. Not yet tried in a real conversation on the robot. |
+| 2026-12-02 | Added `gemini-4-live`, treated like plain `gemini-3.8-live` (see *Gemini 4 Live*); live probes passed for tools, resumption and images in function responses. Not yet tried in a real conversation on the robot. Tests: `test_gemini_session_features_cover_38_and_4_live`, `test_plain_live_session_config_has_blocking_tools_and_capped_compression[gemini-4-live]`, `test_gemini_usage_splits_by_modality_and_prices_each_kind`. |
 | 2026-10-21 | First real conversation on `gemini-3.8-live` (asked to greet Enzo and Mara, children talking): Reachy spoke about 16 audio tokens per turn against 40-110 on Extended Thinking, called `idle_do_nothing` six times, and the addressee check closed the session after 56 s. Idle moves are chosen locally and Gemini never gets an idle turn, so `idle_do_nothing` is no longer declared to Gemini (`_LOCAL_ONLY_TOOLS`). Turns that end without speech are logged as `Gemini turn ended without speech tools=…` (names only; the idle reason stays out of logs by design). A replay with synthesized Spanish speech did not reproduce the silence on either model. Regression tests: `test_session_does_not_offer_the_local_only_idle_tool`, `test_turn_without_speech_is_logged_with_its_tools`. |
 | 2026-10-14 | A hybrid conversation on the Reachy Mini Lite ended after exactly nine minutes with `provider_failed` (APIError): the handler's own nine-minute connection limit closed the session as final, and hybrid mode has no resume step, so Reachy went quiet mid-conversation. With compression the handler now rotates the connection itself (at a quiet moment after eight minutes, at nine minutes, or on GoAway) and resumes from the handle without re-sending context. Every fenced close now logs `Gemini Live session closed reason=…`. Regression tests: `test_go_away_with_compression_resumes_on_a_new_connection`, `test_aging_connection_rotates_at_a_quiet_moment`, `test_aging_connection_waits_for_the_turn_then_rotates_at_the_limit`, `test_aging_connection_without_a_handle_ends_at_the_limit`. |
 

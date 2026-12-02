@@ -51,6 +51,7 @@ on plain `gemini-3.8-live` with the same setup.
 - **Gemini 3.8 Live:** text in 0.75, audio in 3.00, image/video in 1.00, text out
   4.50, audio out and thinking 12.00. These come from third-party reports of
   Google's paid tier; no official rate card was found on 2026-10-18.
+- **Gemini 4 Live:** the same prices, from Google's model page (2026-12-02).
 - **gpt-5.6-luna:** in 0.20, cached in 0.02, out and reasoning 1.20 (standard tier
   after the 2026-07-30 price cut).
 - **gemini-3.1-flash-lite-image** (e-ink drawings): output image 30.00 ($0.0336 per drawing).

@@ -33,6 +33,7 @@ def test_gemini_usage_splits_by_modality_and_prices_each_kind() -> None:
     cost = estimate_cost("gemini-3.8-live-extended-thinking", tokens)
     expected = (2756 * 0.75 + 274 * 3.00 + 63 * 12.00 + 30 * 12.00) / 1_000_000
     assert cost == pytest.approx(expected)
+    assert estimate_cost("gemini-4-live", tokens) == pytest.approx(expected)
     assert estimate_cost("some-new-model", tokens) is None
 
 

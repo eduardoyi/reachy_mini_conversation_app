@@ -83,6 +83,8 @@ GEMINI_EXTENDED_THINKING_MODEL = "gemini-3.8-live-extended-thinking"
 # Gemini 3.8 Live without Extended Thinking: same session features (compression, resumption, live video),
 # no thinking level and no interaction status.
 GEMINI_38_LIVE_MODEL = "gemini-3.8-live"
+# Gemini 4 Live (2026-12-02) in its default minimal-thinking mode works like plain 3.8 Live.
+GEMINI_4_LIVE_MODEL = "gemini-4-live"
 GEMINI_CONTEXT_TRIGGER_TOKENS_ENV = "GEMINI_CONTEXT_TRIGGER_TOKENS"
 # Google bills the whole context on every turn and by default trims it only at 80% of the 131k window
 # (about 105k), so a long conversation got dearer each turn. From this size the oldest turns are dropped
@@ -292,12 +294,16 @@ def is_gemini_extended_thinking_model(model: str | None = None) -> bool:
     return configured_model.strip().removeprefix("models/") == GEMINI_EXTENDED_THINKING_MODEL
 
 
-def is_gemini_38_live_model(model: str | None = None) -> bool:
-    """Return whether a model ID is a Gemini 3.8 Live model, with or without Extended Thinking."""
+def has_gemini_live_session_features(model: str | None = None) -> bool:
+    """Return whether a model ID gets compression, resumption, live video and v1alpha (Gemini 3.8 Live and later)."""
     configured_model = model
     if configured_model is None:
         configured_model = (os.getenv(GEMINI_LIVE_MODEL_ENV) or "").strip() or DEFAULT_GEMINI_LIVE_MODEL
-    return configured_model.strip().removeprefix("models/") in (GEMINI_38_LIVE_MODEL, GEMINI_EXTENDED_THINKING_MODEL)
+    return configured_model.strip().removeprefix("models/") in (
+        GEMINI_38_LIVE_MODEL,
+        GEMINI_EXTENDED_THINKING_MODEL,
+        GEMINI_4_LIVE_MODEL,
+    )
 
 
 def resolve_gemini_context_trigger_tokens() -> int:
