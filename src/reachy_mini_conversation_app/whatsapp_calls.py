@@ -12,7 +12,7 @@ import time
 import asyncio
 import logging
 import threading
-from typing import Any, Callable, AsyncIterator
+from typing import Any, Final, Callable, AsyncIterator
 from pathlib import Path
 from dataclasses import dataclass
 
@@ -91,6 +91,10 @@ def call_request(language: str, name: str) -> str:
     return "Reachy, " + _CALL_REQUEST.get(language, _CALL_REQUEST["en"]).format(name=name)
 
 
+# A parent confidently recognized this recently may start a call or ask Claude without looking again.
+RECENTLY_SEEN_S: Final[float] = 30.0
+
+
 async def parent_in_front(service: Any, allowed: frozenset[str], look_s: float, interval_s: float) -> bool:
     """Return whether face recognition sees one of ``allowed`` (household person ids) within ``look_s``."""
     return await allowed_person_in_front(service, allowed, look_s, interval_s) is not None
@@ -102,13 +106,18 @@ async def allowed_person_in_front(
     """Return the first of ``allowed`` (household person ids) face recognition sees within ``look_s``, else None.
 
     One frame is not enough: just after waking his head is still rising, and a first look can be unsure
-    (2026-10-30: 0.41, below the bar, then 0.51 a few seconds later).
+    (2026-10-30: 0.41, below the bar, then 0.51 a few seconds later; 2026-12-02: nothing for the 3 s look,
+    then 0.46 and 0.57 just after it). Someone confidently recognized in the last ``RECENTLY_SEEN_S`` also
+    counts, so a parent who was in view a moment ago need not be in this exact frame.
     """
     if service is None or not allowed:
         return None
     loop = asyncio.get_running_loop()
     deadline = loop.time() + look_s
     while True:
+        recent = _recently_seen(service, allowed)
+        if recent is not None:
+            return recent
         try:
             matches = await asyncio.to_thread(service.identify_now)
         except RuntimeError:
@@ -117,8 +126,18 @@ async def allowed_person_in_front(
             if match is not None and match.person_id in allowed:
                 return str(match.person_id)
         if loop.time() >= deadline:
-            return None
+            return _recently_seen(service, allowed)
         await asyncio.sleep(interval_s)
+
+
+def _recently_seen(service: Any, allowed: frozenset[str]) -> str | None:
+    """Return who of ``allowed`` face recognition confidently saw in front within ``RECENTLY_SEEN_S``, else None."""
+    person_in_front = getattr(service, "person_in_front", None)
+    if not callable(person_in_front):
+        return None
+    seen = person_in_front(RECENTLY_SEEN_S)
+    person_id = getattr(getattr(seen, "match", None), "person_id", None)
+    return person_id if isinstance(person_id, str) and person_id in allowed else None
 
 
 def ringback(index: int) -> NDArray[np.int16]:

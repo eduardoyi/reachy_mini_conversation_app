@@ -985,13 +985,14 @@ CALL_ANSWER_FAILED: Final[dict[str, str]] = {
     "pt": "Não consegui atender a chamada.",
 }
 CALL_PARENTS_ONLY: Final[dict[str, str]] = {
-    "en": "Only Mom or Dad can start a call.",
-    "es": "Solo mamá o papá pueden hacer una llamada.",
-    "it": "Solo mamma o papà possono fare una chiamata.",
-    "pt": "Só a mãe ou o pai podem fazer uma chamada.",
+    "en": "Only Mom or Dad can start a call. If that's you, look at me and ask again.",
+    "es": "Solo mamá o papá pueden hacer una llamada. Si eres tú, mírame y pídemelo otra vez.",
+    "it": "Solo mamma o papà possono fare una chiamata. Se sei tu, guardami e chiedimelo di nuovo.",
+    "pt": "Só a mãe ou o pai podem fazer uma chamada. Se és tu, olha para mim e pede outra vez.",
 }
-# How long to look for a parent before refusing a call, and how often.
-CALLER_CHECK_S: Final[float] = 3.0
+# How long to look for a parent before refusing a call, and how often. 3 s was too short on 2026-12-02:
+# the head was still turning toward Eduardo, who was recognized a second after the refusal.
+CALLER_CHECK_S: Final[float] = 8.0
 CALLER_CHECK_INTERVAL_S: Final[float] = 0.3
 # Ringing (up to 60 s at the service) plus the longest call (60 min) and some margin.
 CALL_STEP_TIMEOUT_S: Final[float] = 60.0 + 3600.0 + 30.0

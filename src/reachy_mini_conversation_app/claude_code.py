@@ -84,10 +84,10 @@ _NOT_PASSED_ON = {
     "pt": "Não consegui passar isso ao Claude.",
 }
 _PARENTS_ONLY = {
-    "en": "Only Mom or Dad can answer Claude.",
-    "es": "Solo mamá o papá pueden contestar a Claude.",
-    "it": "Solo mamma o papà possono rispondere a Claude.",
-    "pt": "Só a mãe ou o pai podem responder ao Claude.",
+    "en": "Only Mom or Dad can answer Claude. If that's you, look at me and say it again.",
+    "es": "Solo mamá o papá pueden contestar a Claude. Si eres tú, mírame y dímelo otra vez.",
+    "it": "Solo mamma o papà possono rispondere a Claude. Se sei tu, guardami e ridimmelo.",
+    "pt": "Só a mãe ou o pai podem responder ao Claude. Se és tu, olha para mim e diz outra vez.",
 }
 _FAILED = {
     "en": "Claude couldn't finish my change; the details are in T3 on your phone.",

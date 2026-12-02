@@ -25,7 +25,10 @@ and recording are out of scope.
   language) to the call command, which checks again and calls. Before 2026-10-30 Gemini had no way to call
   and said "I can't make calls right now".
 - **Who may ask:** face recognition must see Eduardo or Adriana (`WHATSAPP_CALLERS`) in front of the camera,
-  looking for up to 3 s (`CALLER_CHECK_S`; one frame just after waking was too unsure on 2026-10-30). Anyone else, or nobody recognized, hears "Only Mom or Dad can start a call." and nothing
+  looking for up to 8 s (`CALLER_CHECK_S`; one frame just after waking was too unsure on 2026-10-30, and 3 s ended
+  just before Eduardo was recognized on 2026-12-02). A parent confidently recognized in the last 30 s also counts
+  (`RECENTLY_SEEN_S`, `FaceRecognitionService.person_in_front`). Anyone else, or nobody recognized, hears "Only Mom or
+  Dad can start a call. If that's you, look at me and ask again." and nothing
   is dialed.
 - **The call:** "Calling Eduardo!", then it rings for up to 60 s, and Reachy plays a ringback tone meanwhile
   (`ringback`: 425 Hz, 1 s on, 4 s off, as in Portugal) so the room hears it ringing and hears it stop when

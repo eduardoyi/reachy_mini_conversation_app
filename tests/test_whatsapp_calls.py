@@ -470,3 +470,39 @@ async def test_linked_while_the_event_socket_is_connected() -> None:
         server.close()
         await server.wait_closed()
     await asyncio.wait_for(_until(lambda: not calls.linked), 3)
+
+
+class _Looks:
+    """Face recognition that sees nobody now but may have confidently recognized someone a moment ago."""
+
+    def __init__(self, recent: str | None, now: tuple[str, ...] = ()) -> None:
+        self.recent, self.now, self.asked_ages = recent, now, []
+
+    def identify_now(self) -> list[Any]:
+        return [SimpleNamespace(person_id=person_id) for person_id in self.now]
+
+    def person_in_front(self, max_age_s: float = 10.0) -> Any:
+        self.asked_ages.append(max_age_s)
+        return None if self.recent is None else SimpleNamespace(match=SimpleNamespace(person_id=self.recent))
+
+
+@pytest.mark.asyncio
+async def test_a_parent_recognized_a_moment_ago_passes_without_looking_again() -> None:
+    """Eduardo was confidently recognized seconds ago and has looked away: he may still ask (2026-12-02)."""
+    looks = _Looks("eduardo")
+    person = await whatsapp_calls.allowed_person_in_front(looks, frozenset({"eduardo", "adriana"}), 0.05, 0.01)
+    assert person == "eduardo" and looks.asked_ages[0] == whatsapp_calls.RECENTLY_SEEN_S
+
+
+@pytest.mark.asyncio
+async def test_a_kid_recognized_a_moment_ago_does_not_pass() -> None:
+    """Only the allowed people count, recent or not."""
+    looks = _Looks("enzo", now=("mara",))
+    assert await whatsapp_calls.allowed_person_in_front(looks, frozenset({"eduardo"}), 0.05, 0.01) is None
+
+
+@pytest.mark.asyncio
+async def test_a_face_service_without_memory_of_who_was_there_still_looks() -> None:
+    """A service with only identify_now (older fakes) is looked at as before."""
+    looks = SimpleNamespace(identify_now=lambda: [SimpleNamespace(person_id="adriana")])
+    assert await whatsapp_calls.allowed_person_in_front(looks, frozenset({"adriana"}), 0.05, 0.01) == "adriana"

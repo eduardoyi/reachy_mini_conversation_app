@@ -49,7 +49,10 @@ class CallPerson(Tool):
             logger.info("call_person refused: no allowed caller in front of the camera")
             return {
                 "error": "Only Eduardo or Adriana can start a call, and the camera does not see either of them.",
-                "instruction": "Say that only Mom or Dad can start a call. No call was made.",
+                "instruction": (
+                    "Say that only Mom or Dad can start a call, and that if it is one of them they should look at "
+                    "you and ask again. No call was made."
+                ),
             }
         language = str(kwargs.get("language") or "en")
         if not request(call_request(language, contact.name)):

@@ -66,7 +66,10 @@ class ClaudeCode(Tool):
             logger.info("claude_code refused: no allowed person in front of the camera")
             return {
                 "error": "Only Eduardo or Adriana can change you, and the camera does not see either of them.",
-                "instruction": "Say that only Mom or Dad can ask for changes to you. Nothing was sent.",
+                "instruction": (
+                    "Say that only Mom or Dad can ask for changes to you, and that if it is one of them they should "
+                    "look at you and ask again. Nothing was sent."
+                ),
             }
         text = " ".join(str(kwargs.get("text") or "").split())
         which = str(kwargs.get("which") or "")

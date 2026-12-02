@@ -1446,7 +1446,7 @@ async def test_a_parent_calls_an_approved_person_through_reachy(
 
 @pytest.fixture
 def quick_caller_check(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Look for a parent for a tenth of a second, not three."""
+    """Look for a parent for a tenth of a second, not eight."""
     monkeypatch.setattr(quick_commands, "CALLER_CHECK_S", 0.1)
     monkeypatch.setattr(quick_commands, "CALLER_CHECK_INTERVAL_S", 0.02)
 
@@ -1471,7 +1471,11 @@ async def test_only_a_parent_can_start_a_call(
     for faces in (("enzo",), ()):
         runner, streamed, opened = _call_runner(monkeypatch, *faces, link=_Link(True, "ended"))
         reply = await runner.handle("call Eduardo")
-        assert reply is not None and reply.text == "Only Mom or Dad can start a call." and reply.after is None
+        assert (
+            reply is not None
+            and reply.text.startswith("Only Mom or Dad can start a call. If that's you, look at me")
+            and reply.after is None
+        )
         assert opened == [] and streamed == []
 
 

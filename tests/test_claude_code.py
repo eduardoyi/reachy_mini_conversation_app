@@ -404,7 +404,10 @@ async def test_a_kid_cannot_answer_claude(t3: FakeT3, tmp_path: Path, _parents: 
 
     reply = await answer_handler(link, job, _Faces("enzo"), config.CLAUDE_CODE_PEOPLE)("cien rondas")
 
-    assert reply.text == "Solo mamá o papá pueden contestar a Claude." and len(t3.calls) == calls
+    assert (
+        reply.text.startswith("Solo mamá o papá pueden contestar a Claude. Si eres tú, mírame")
+        and len(t3.calls) == calls
+    )
 
 
 @pytest.mark.asyncio
