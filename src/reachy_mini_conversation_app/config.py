@@ -822,6 +822,8 @@ class Config:
     # A recorded gesture matching what Reachy says, picked by a small local model (docs/features/speech-gestures.md).
     GESTURES_ENABLED = _env_flag("GESTURES_ENABLED", default=True)
     GESTURES_LEVEL = _env_gestures_level()
+    # Also react to what people say, before answering (needs GESTURES_ENABLED).
+    GESTURES_REACT_ENABLED = _env_flag("GESTURES_REACT_ENABLED", default=True)
     SPEAKER_FOLLOWING_ENABLED = _env_flag("SPEAKER_FOLLOWING_ENABLED", default=True)
     FACE_RECOGNITION_ENABLED = _env_flag("FACE_RECOGNITION_ENABLED", default=False)
     VOICE_RECOGNITION_ENABLED = _env_flag("VOICE_RECOGNITION_ENABLED", default=True)
@@ -1109,6 +1111,7 @@ def refresh_runtime_config_from_env() -> None:
     config.SPEECH_WOBBLE_ENABLED = _env_flag("SPEECH_WOBBLE_ENABLED", default=True)
     config.GESTURES_ENABLED = _env_flag("GESTURES_ENABLED", default=True)
     config.GESTURES_LEVEL = _env_gestures_level()
+    config.GESTURES_REACT_ENABLED = _env_flag("GESTURES_REACT_ENABLED", default=True)
     config.SPEAKER_FOLLOWING_ENABLED = _env_flag("SPEAKER_FOLLOWING_ENABLED", default=True)
     config.FACE_RECOGNITION_ENABLED = _env_flag("FACE_RECOGNITION_ENABLED", default=False)
     config.VOICE_RECOGNITION_ENABLED = _env_flag("VOICE_RECOGNITION_ENABLED", default=True)

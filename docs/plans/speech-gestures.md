@@ -45,7 +45,25 @@ non-game conversations would get at least one gesture; Gemini called `play_emoti
 4. [x] Gemini hooks: audio, transcript, reply end, turn end, tool calls, interruptions, shutdown; paused during games.
 5. [x] Config, `.env.example`, README, feature doc, tests.
 6. [ ] Full suite (done: 3667 passed, 4 skipped), deploy, watch the live log ("Gesture … starts in", "Gesture skipped").
-7. [ ] Reactions to what people say: find why they misfire, fix, measure on the records, then decide.
+7. [x] Reactions to what people say: why they misfired (below), fixed with two rules and an answer-first guard.
+8. [ ] Deploy reactions (ask Eduardo: it restarts Reachy), then check "Reaction …" log lines against the records.
+
+## Why reactions misfired (2026-12-02)
+
+The first read ("a third of reactions negative") overstated it. Read with what was said before and after, 27 of the
+39 `when_sure` reactions fit: greetings, "Gracias", "risas", "Qué linda", calming for "me está gritando", fear while a
+kid tells a dragon story. The 12 that did not:
+
+- Mishearings (7): Gemini's input transcript in a language nobody spoke (Korean twice, "Bitch", "emergência",
+  "preocupação", "merci", "Bye, Dr. Phil."). Mostly single words or a foreign script.
+- Literal readings (2): "Bueno, yo el lunes ya no trabajo" → downcast (good news), "¿Qué? No es nada valgo…" → loving.
+- Not said to Reachy (1): "Aimar, ese pie el pie no" → fear.
+- Odd but harmless (2): loving for "Bye.", grateful for "de nada."
+
+Two rules, skip a foreign script and require 3 words for a negative reaction, take it to 35 reactions with 8 judged
+wrong, only 2 of them noticeable (the "lunes" and "Aimar" ones). Timing could not be measured offline (the records
+keep when a turn's first piece arrived, not its last), so a reaction plays only before Reachy's answer starts; the
+"Reaction …" log lines will show how often it gets in.
 
 ## Acceptance criteria
 
@@ -68,4 +86,6 @@ tests, and a real-model smoke run on the mini. Live check by log after deploy.
 ## Progress log
 
 - 2026-12-02: Offline check above. Eduardo approved: build, keep negative gestures, deploy and enable, then look
-  into reactions. Built and tested; real model 0.42 s load, ~3 ms a sentence, Italian works too.
+  into reactions. Built and tested; real model 0.42 s load, ~3 ms a sentence, Italian works too. Full suite 3667
+  passed, 4 skipped. Deployed 23:48 (`a3d00ff`); app back up with no errors.
+- 2026-12-02: Reactions analysed (above) and built behind `GESTURES_REACT_ENABLED` (default on); not deployed yet.

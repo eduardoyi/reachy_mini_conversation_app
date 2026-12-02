@@ -1687,6 +1687,10 @@ class GeminiLiveHandler(ConversationHandler):
                 self._spoken_turns.user_piece(server_content.input_transcription.text)
                 if record is not None:
                     record.heard(server_content.input_transcription.text or "")
+                self._gestures.heard(
+                    server_content.input_transcription.text or "",
+                    finished=bool(server_content.input_transcription.finished),
+                )
             if server_content.output_transcription is not None:
                 self._spoken_turns.assistant_piece(server_content.output_transcription.text)
                 if record is not None:

@@ -3454,6 +3454,17 @@ async def test_reachys_speech_feeds_speech_gestures(gemini_config, deps) -> None
 
     await handler._handle_server_message(
         types.LiveServerMessage(
+            server_content=types.LiveServerContent(
+                input_transcription=types.Transcription(text="Gracias.", finished=True)
+            )
+        ),
+        session,
+        1,
+    )
+    gestures.heard.assert_called_once_with("Gracias.", finished=True)
+
+    await handler._handle_server_message(
+        types.LiveServerMessage(
             tool_call=types.LiveServerToolCall(function_calls=[types.FunctionCall(id="c1", name="dance", args={})])
         ),
         session,

@@ -29,7 +29,7 @@ the implementation.
 | Conversation record | [conversation-record.md](conversation-record.md) | in-progress: built 2026-11-05, recording on the Mac mini |
 | Deterministic local intents | [local-intents.md](local-intents.md) | in-progress |
 | Speaker following | [speaker-following.md](speaker-following.md) | in-progress |
-| Speech gestures | [speech-gestures.md](speech-gestures.md) | in-progress: built 2026-12-02 for what Reachy says; reacting to what people say not on yet |
+| Speech gestures | [speech-gestures.md](speech-gestures.md) | in-progress: gestures on what Reachy says live 2026-12-02; reactions to what people say built, not deployed |
 | Face recognition | [face-recognition.md](face-recognition.md) | in-progress |
 | Voice recognition (adults-only checks) | [voice-recognition.md](voice-recognition.md) | in-progress: live 2026-12-02 |
 | Home lights (IKEA, Tuya) | [home-lights.md](home-lights.md) | in-progress |

@@ -44,6 +44,7 @@ class _Library:
 def enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     """Switch gestures on; the test environment has them off."""
     monkeypatch.setattr(config, "GESTURES_ENABLED", True)
+    monkeypatch.setattr(config, "GESTURES_REACT_ENABLED", True)
 
 
 def _speech(library: _Library, clock: _Clock, **kwargs: Any) -> tuple[SpeechGestures, MagicMock]:
@@ -215,3 +216,82 @@ def test_thresholds_cover_every_level() -> None:
     from reachy_mini_conversation_app.config import GESTURES_LEVELS
 
     assert set(gestures_module.LEVEL_THRESHOLDS) == set(GESTURES_LEVELS)
+
+
+class _ReactLibrary:
+    """Reacts to every turn with the gesture it is told."""
+
+    def __init__(self, gesture: str) -> None:
+        self.gesture = gesture
+        self.turns: list[str] = []
+
+    def match(self, text: str, kind: str) -> _Move:
+        assert kind == "react"
+        self.turns.append(text)
+        return _Move(self.gesture)
+
+
+@pytest.mark.asyncio
+async def test_reachy_reacts_once_the_persons_turn_is_in() -> None:
+    """The finished transcript gets a reaction, played at once, and only one per turn."""
+    library, clock = _ReactLibrary("laughing2"), _Clock()
+    speech, manager = _speech(library, clock)  # type: ignore[arg-type]
+    speech.heard("¿Te gusta ")
+    assert library.turns == []
+    speech.heard("mi cabello?", finished=True)
+    assert library.turns == ["¿Te gusta mi cabello?"]
+    await asyncio.sleep(0.01)
+    assert manager.play_gesture.call_args.args[0].emotion_name == "laughing2"
+
+    speech.heard(" más", finished=True)
+    assert library.turns == ["¿Te gusta mi cabello?"]
+    speech.turn_complete()
+    clock.now += 10
+    speech.heard("Gracias.", finished=True)
+    assert library.turns[-1] == "Gracias."
+
+
+@pytest.mark.asyncio
+async def test_a_reaction_comes_before_the_answer_or_not_at_all() -> None:
+    """With no finished transcript, the answer's first audio triggers it; once he is talking, nothing."""
+    library, clock = _ReactLibrary("welcoming2"), _Clock()
+    speech, _ = _speech(library, clock)  # type: ignore[arg-type]
+    speech.heard("Hola")
+    speech.audio(24000, 24000)
+    assert library.turns == ["Hola"]
+
+    late, _ = _speech(library, clock)  # type: ignore[arg-type]
+    late.audio(24000, 24000)  # already answering
+    late.heard("Hola otra vez", finished=True)
+    assert library.turns == ["Hola"]
+
+
+@pytest.mark.asyncio
+async def test_mishearings_get_no_reaction() -> None:
+    """A foreign script, or a negative reaction to fewer than three words, is skipped."""
+    clock = _Clock()
+    korean = _ReactLibrary("irritated1")
+    speech, manager = _speech(korean, clock)  # type: ignore[arg-type]
+    speech.heard("귀찮지. 불 끄는 거 싫지.", finished=True)
+    assert korean.turns == []
+
+    speech.cancel()
+    speech.heard("emergência", finished=True)
+    assert korean.turns == ["emergência"]
+    await asyncio.sleep(0.01)
+    manager.play_gesture.assert_not_called()
+
+    speech.cancel()
+    speech.heard("No puedo. No puedo.", finished=True)
+    await asyncio.sleep(0.01)
+    manager.play_gesture.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_reactions_can_be_switched_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GESTURES_REACT_ENABLED=0 keeps gestures on what Reachy says only."""
+    monkeypatch.setattr(config, "GESTURES_REACT_ENABLED", False)
+    library, clock = _ReactLibrary("welcoming2"), _Clock()
+    speech, _ = _speech(library, clock)  # type: ignore[arg-type]
+    speech.heard("Hola", finished=True)
+    assert library.turns == []

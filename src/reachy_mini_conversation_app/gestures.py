@@ -63,6 +63,15 @@ MOVING_TOOLS: Final[frozenset[str]] = frozenset(
     }
 )
 
+# Reactions to what people say: a negative one needs at least this many words. Over 15 days of records, single
+# words Gemini misheard ("emergência", "Bitch") were the reactions most often wrong.
+NEGATIVE_GESTURES: Final[frozenset[str]] = frozenset(
+    {"downcast1", "fear1", "disgusted1", "irritated1", "rage1", "resigned1"}
+)
+_NEGATIVE_REACTION_MIN_WORDS: Final[int] = 3
+# Korean, Japanese, Chinese, Cyrillic, Arabic: nobody at home speaks them, so such a transcript is a mishearing.
+_FOREIGN_SCRIPT = re.compile(r"[\u0400-\u04ff\u0600-\u06ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]")
+
 GestureKind = Literal["say", "react"]
 
 
@@ -212,7 +221,7 @@ class SpeechGestures:
     """Turn what Reachy says into gestures timed to its audio, for a provider that streams text and audio.
 
     Call everything from the event loop. ``audio`` for every chunk of Reachy's voice as it arrives, ``said`` for
-    every piece of its transcript, ``reply_finished`` when the reply's audio is all in, ``turn_complete`` at the
+    every piece of its transcript, ``heard`` for every piece of what the person said, ``reply_finished`` when the reply's audio is all in, ``turn_complete`` at the
     end of the turn, ``tool_call`` for each tool Gemini calls and ``cancel`` when Reachy is interrupted.
     ``paused`` returns True while something else owns Reachy (a game or story).
     """
@@ -238,9 +247,21 @@ class SpeechGestures:
         self._gesture_ends_at = 0.0
         self._moving_tool = False  # a tool moving the head was called this turn
         self._timers: list[asyncio.TimerHandle] = []
+        self._heard = ""  # what the person has said this turn, until Reachy reacts to it
+        self._reacted = False
+
+    def heard(self, piece: str, *, finished: bool = False) -> None:
+        """Take the next piece of what the person says; once their turn is in, Reachy may react to it."""
+        if self._reacted:
+            return
+        self._heard += piece
+        if finished:
+            self._react()
 
     def audio(self, samples: int, sample_rate: int) -> None:
         """Count a chunk of Reachy's voice: it plays after the audio already queued."""
+        if self._heard.strip() and not self._reacted:
+            self._react()  # the answer starts before the person's transcript said it was finished
         if sample_rate > 0:
             self._audio_ends_at = max(self._clock(), self._audio_ends_at) + samples / sample_rate
 
@@ -278,6 +299,8 @@ class SpeechGestures:
         """End the turn; the next may gesture again. Loads the model once this reply has played, the first time."""
         self.reply_finished()
         self._moving_tool = False
+        self._heard = ""
+        self._reacted = False
         if config.GESTURES_ENABLED and self._library() is None:
             delay = max(0.0, self._audio_ends_at - self._clock()) + _LOAD_MARGIN_S
             asyncio.get_running_loop().call_later(delay, self._load)
@@ -295,6 +318,8 @@ class SpeechGestures:
         """
         self._text = ""
         self._audio_ends_at = 0.0
+        self._heard = ""
+        self._reacted = False
         self._drop_pending()
 
     def _drop_pending(self) -> None:
@@ -336,6 +361,32 @@ class SpeechGestures:
         loop = asyncio.get_running_loop()
         self._timers = [timer for timer in self._timers if not timer.cancelled() and timer.when() > loop.time()]
         self._timers.append(loop.call_later(delay, self._play, move))
+
+    def _react(self) -> None:
+        """React to what the person said, before Reachy answers; never on top of his answer."""
+        text, self._heard, self._reacted = self._heard.strip(), "", True
+        if not text or not config.GESTURES_ENABLED or not config.GESTURES_REACT_ENABLED or self._paused():
+            return
+        library = self._library()
+        if library is None or _FOREIGN_SCRIPT.search(text):
+            return
+        now = self._clock()
+        if now < self._audio_ends_at or now < self._gesture_ends_at:
+            return  # he is already answering, or still moving
+        try:
+            move = library.match(text, "react")
+        except Exception as error:
+            logger.warning("Gesture matching failed: %s", type(error).__name__)
+            return
+        if move is None:
+            return
+        words = len(text.split())
+        if move.emotion_name in NEGATIVE_GESTURES and words < _NEGATIVE_REACTION_MIN_WORDS:
+            logger.info("Reaction %s (p=%.2f) skipped: %d words", move.emotion_name, move.probability, words)
+            return
+        self._gesture_ends_at = now + move.duration
+        logger.info("Reaction %s (p=%.2f) to a %d-word turn", move.emotion_name, move.probability, words)
+        self._timers.append(asyncio.get_running_loop().call_later(0.0, self._play, move))
 
     def _play(self, move: GestureMove) -> None:
         if self._paused() or self._moving_tool:

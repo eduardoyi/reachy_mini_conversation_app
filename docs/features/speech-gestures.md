@@ -16,8 +16,8 @@ a multilingual MiniLM that Pollen and Hugging Face fine-tuned to choose one of t
 or none. It runs locally on the CPU in about 3 ms a sentence. The code is ported from the upstream conversation app
 (pollen-robotics/reachy_mini_conversation_app#614, `622a3a6`) and fitted to Gemini Live.
 
-Out of scope for now: reacting to what people say (the model has a second output for that; see the plan), the
-upstream settings-page controls, and upstream's "every sentence" level that fills plain sentences with calm moves.
+Reachy also reacts to what people say, right when their turn is in and before he answers (the model's second output,
+`GESTURES_REACT_ENABLED`). Out of scope: the upstream settings-page controls, and upstream's "every sentence" level that fills plain sentences with calm moves.
 
 ## User-facing behavior
 
@@ -26,6 +26,11 @@ upstream settings-page controls, and upstream's "every sentence" level that fill
 - One gesture at a time: a sentence that starts while the last gesture still plays gets none. Gestures last at most
   3 s; a longer recording slows to a stop over its last half second.
 - Negative gestures (downcast, irritated, fear…) are kept on purpose (Eduardo, 2026-12-02).
+- Reactions: when Gemini's transcript of the person's turn is finished (or, failing that, when the answer's first
+  audio arrives), the turn gets one reaction gesture, played at once. None once Reachy has started answering or a
+  gesture still plays, none for a transcript in a script nobody at home speaks (Korean, Cyrillic…: a mishearing), and
+  no negative reaction (`NEGATIVE_GESTURES`) to fewer than 3 words. A reaction can take the place of the answer's
+  first-sentence gesture (one gesture at a time).
 - A gesture never waits behind or interrupts another move: if a dance, an emotion Gemini asked for, a speaker turn,
   a photo aim, holding still for head touches, following the phone, listening or sleep owns the head, the gesture
   is dropped.
@@ -72,7 +77,7 @@ anchor like any emotion.
 | Gemini hooks | `src/reachy_mini_conversation_app/gemini_live.py` | `audio` per voice chunk, `said` per output transcription piece, `reply_finished` on `generation_complete`, `turn_complete`, `tool_call` per function call, `cancel` in `_clear_playback_for_interrupt`, `stop_background_work` and shutdown; `_game_running` pauses |
 | Movement | `src/reachy_mini_conversation_app/moves.py` | `play_gesture` / `cancel_gesture` commands; ignored while asleep |
 | Shared emotions | `src/reachy_mini_conversation_app/dance_emotion_moves.py` | `emotions_library()`: one `RecordedMoves` for play_emotion, the thinking cue and gestures |
-| Config | `config.py`, `.env.example`, README | `GESTURES_ENABLED` (default `1`), `GESTURES_LEVEL` (`when_necessary` 0.8, `when_sure` 0.4, `when_unsure` 0.05) |
+| Config | `config.py`, `.env.example`, README | `GESTURES_ENABLED` (default `1`), `GESTURES_REACT_ENABLED` (default `1`), `GESTURES_LEVEL` (`when_necessary` 0.8, `when_sure` 0.4, `when_unsure` 0.05) |
 
 Dependencies: `onnxruntime` (already required by `reachy-mini`) and `sentencepiece` (installed through the
 `wake-benchmark` group, which the Mac mini deploy syncs). `sentencepiece` was not added to the main dependencies
@@ -90,8 +95,8 @@ it, the model does not load and gestures stay off with a "Gestures unavailable" 
 ### Do not change without updating this document and its tests
 
 - Gestures never delay or interrupt other moves, and a playing gesture is never cut mid-motion.
-- Sentences and transcripts are never logged: the log line has the move, its probability, the sentence length and
-  the lead time only.
+- Sentences and transcripts are never logged: the log lines have the move, its probability, the sentence length (or
+  the turn's word count) and the lead time only.
 - The model revision and tokenizer revision stay pinned.
 
 ## Constraints, privacy, and failure modes
@@ -106,7 +111,7 @@ it, the model does not load and gestures stay off with a "Gestures unavailable" 
 
 | Test | What it covers |
 |------|----------------|
-| `tests/test_gestures.py` | sentence cutting and placement, one at a time, end of reply, movement-manager hand-off, interruption, moving tools, off/paused/unloaded (and loading after the reply), late text, 3 s cap and slowdown, thresholds per level |
+| `tests/test_gestures.py` | reactions (once per turn, before the answer only, foreign script and short negative turns skipped, switch), sentence cutting and placement, one at a time, end of reply, movement-manager hand-off, interruption, moving tools, off/paused/unloaded (and loading after the reply), late text, 3 s cap and slowdown, thresholds per level |
 | `tests/test_moves.py` (`-k gesture`) | only on a free head (breathing allowed; other moves, listening, holding still, photo, phone look block), cancel drops only a queued gesture, ignored asleep |
 | `tests/test_gemini_live.py` (`-k gesture`) | Gemini messages reach the timing (audio, transcript, tool call, reply end, turn end, interruption); paused during games |
 | `tests/tools/test_play_emotion.py` | play_emotion and the thinking cue on the shared emotions library |
