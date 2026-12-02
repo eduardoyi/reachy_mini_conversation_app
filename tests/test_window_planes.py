@@ -8,7 +8,7 @@ import asyncio
 from types import SimpleNamespace
 from typing import Any
 from pathlib import Path
-from datetime import datetime
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -25,6 +25,7 @@ from reachy_mini_conversation_app.window_planes import (
     Aircraft,
     FeedAnswer,
     WindowPlanes,
+    sighting,
     card_text,
     path_ahead,
     load_window,
@@ -34,6 +35,7 @@ from reachy_mini_conversation_app.window_planes import (
     plane_subject,
     route_fetcher,
     short_airline,
+    sun_elevation,
     parse_aircraft,
     seconds_until_seen,
     parse_aircraft_type,
@@ -227,6 +229,27 @@ def test_the_path_ahead_runs_across_the_view_and_stops_where_the_plane_leaves() 
     leaving = path_ahead(WINDOW, _aircraft(bearing=385, distance_m=4000, altitude_ft=2000, track=90, speed_kt=250))
     assert leaving and max(bearing for bearing, _ in leaving) <= 390
     assert path_ahead(WINDOW, _aircraft(bearing=180, distance_m=4000, track=180, speed_kt=250)) == []
+
+
+def test_the_sun_sets_over_lisbon_at_a_quarter_past_five_in_december() -> None:
+    """Sunset on 2 December is about 17:15 there, civil dusk (-6°) about 17:44; noon is ~29° up."""
+    assert sun_elevation(38.78, -9.1, datetime(2026, 12, 2, 12, 30, tzinfo=UTC)) == pytest.approx(29.4, abs=0.5)
+    assert sun_elevation(38.78, -9.1, datetime(2026, 12, 2, 17, 15, tzinfo=UTC)) == pytest.approx(-0.6, abs=0.5)
+    assert -6 < sun_elevation(38.78, -9.1, datetime(2026, 12, 2, 17, 40, tzinfo=UTC)) < -4.5
+    assert sun_elevation(38.78, -9.1, datetime(2026, 12, 2, 18, 0, tzinfo=UTC)) < -8
+
+
+def test_a_far_or_night_plane_says_what_there_is_to_see() -> None:
+    """Beyond 10 km a plane is a dot or a contrail, after dusk only its lights; a near one by day needs no hint."""
+    noon, night = datetime(2026, 12, 2, 12, 0, tzinfo=UTC), datetime(2026, 12, 2, 18, 0, tzinfo=UTC)
+    near = _aircraft(distance_m=4000, altitude_ft=2000)
+    cruising = _aircraft(distance_m=24_000, altitude_ft=38_000)
+    assert sighting(WINDOW, near, noon) == ("Desde la ventana", "")
+    assert sighting(WINDOW, near, night) == ("Desde la ventana", "de noche: busca sus luces")
+    assert sighting(WINDOW, cruising, noon) == ("Pasando a lo lejos", "un puntito o su estela")
+    assert sighting(WINDOW, cruising, night) == ("Pasando a lo lejos", "solo sus luces, muy lejos")
+    overhead = _aircraft(distance_m=2000, altitude_ft=38_000)  # close on the map, 11 km up
+    assert sighting(WINDOW, overhead, noon)[0] == "Pasando a lo lejos"
 
 
 def test_the_drawing_names_the_type_and_livery() -> None:

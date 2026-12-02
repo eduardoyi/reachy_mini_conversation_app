@@ -19,7 +19,7 @@ import asyncio
 import logging
 from typing import Any, Callable, Awaitable
 from pathlib import Path
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from datetime import time as dt_time
 from dataclasses import replace, dataclass
 
@@ -57,6 +57,10 @@ PATH_STEP_S = 2.0
 SHOWN_AGAIN_AFTER_S = 15 * 60.0
 MAX_DISTANCE_M = 30_000.0
 CLEARANCE_DEG = 0.5  # the rooftop line is accurate to about a degree
+FAR_M = 10_000.0  # beyond this (in a straight line) a plane is a dot or a contrail: 37 m at 10 km is 0.2°
+DARK_SUN_DEG = -6.0  # civil dusk: after it only a plane's lights show
+NEAR_HEADING = "Desde la ventana"
+FAR_HEADING = "Pasando a lo lejos"
 EARTH_RADIUS_M = 6_371_000.0
 # Light bends over the horizon: the usual surveying radius for refraction (k = 0.13).
 SIGHT_RADIUS_M = EARTH_RADIUS_M / (1 - 0.13)
@@ -529,6 +533,50 @@ def card_text(aircraft: Aircraft, route: Route | None, window: Window, type_name
     }
 
 
+def sun_elevation(latitude: float, longitude: float, moment: datetime) -> float:
+    """Return the sun's elevation in degrees at a place and moment (to about half a degree; ``moment`` aware)."""
+    hours = moment.astimezone(UTC)
+    day = hours.timetuple().tm_yday
+    year = 2 * math.pi / 365 * (day - 1 + (hours.hour + hours.minute / 60 - 12) / 24)
+    declination = (
+        0.006918
+        - 0.399912 * math.cos(year)
+        + 0.070257 * math.sin(year)
+        - 0.006758 * math.cos(2 * year)
+        + 0.000907 * math.sin(2 * year)
+        - 0.002697 * math.cos(3 * year)
+        + 0.00148 * math.sin(3 * year)
+    )
+    equation = 229.18 * (
+        0.000075
+        + 0.001868 * math.cos(year)
+        - 0.032077 * math.sin(year)
+        - 0.014615 * math.cos(2 * year)
+        - 0.040849 * math.sin(2 * year)
+    )
+    solar_minutes = hours.hour * 60 + hours.minute + hours.second / 60 + equation + 4 * longitude
+    hour_angle = math.radians(solar_minutes / 4 - 180)
+    lat = math.radians(latitude)
+    sine = math.sin(lat) * math.sin(declination) + math.cos(lat) * math.cos(declination) * math.cos(hour_angle)
+    return math.degrees(math.asin(max(-1.0, min(1.0, sine))))
+
+
+def sighting(window: Window, aircraft: Aircraft, moment: datetime) -> tuple[str, str]:
+    """Return the card's heading and a hint of what there is to see: a far plane is a dot, at night only lights."""
+    _, _, distance = look_angles(window, aircraft.latitude, aircraft.longitude, aircraft.altitude_m)
+    far = math.hypot(distance, aircraft.altitude_m - window.eye_altitude_m) > FAR_M
+    dark = sun_elevation(window.latitude, window.longitude, moment) < DARK_SUN_DEG
+    if far and dark:
+        note = "solo sus luces, muy lejos"
+    elif dark:
+        note = "de noche: busca sus luces"
+    elif far:
+        note = "un puntito o su estela"
+    else:
+        note = ""
+    return (FAR_HEADING if far else NEAR_HEADING), note
+
+
 def short_airline(name: str) -> str:
     """Return the name people use for an airline ("TAP" for "TAP Portugal"), or ``name`` itself."""
     return SHORT_AIRLINE_NAMES.get(name, name)
@@ -717,10 +765,13 @@ class WindowPlanes:
         text = card_text(entering, route, self._window, type_name)  # once in view
         self._seen_today.add(aircraft.hex)
         moment = self._now()
+        heading, note = sighting(self._window, entering, moment.astimezone())
         footer = [aircraft.registration, f"Nº {len(self._seen_today)} de hoy", self._window.place]
         self._card = {
             **text,
             "airline": short_airline(text["airline"]),
+            "heading": heading,
+            "note": note,
             "stamp": f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}  ·  {moment:%H:%M}",
             "footer": "  ·  ".join(part for part in footer if part),
         }

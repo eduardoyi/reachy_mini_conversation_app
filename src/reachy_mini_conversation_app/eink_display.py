@@ -563,15 +563,18 @@ def render_window_plane(
     footer: str = "",
     skyline: Sequence[tuple[float, float]] = (),
     path: Sequence[tuple[float, float]] = (),
+    heading: str = "Desde la ventana",
+    note: str = "",
 ) -> bytes:
     """Render a plane seen from the window, like a print with its label, over the window's skyline and its path.
 
     ``skyline`` is the rooftop line as (bearing, elevation) pairs from left to right, bearings increasing past 360;
     ``path`` is where the plane will cross the view, in the same bearings, drawn dotted with an arrow at its end.
+    ``note`` is a hint under the facts of what there is to see ("un puntito o su estela").
     """
     canvas = Image.new("L", (WIDTH, HEIGHT), 255)
     draw = ImageDraw.Draw(canvas)
-    _spaced(draw, 40, 30, "DESDE LA VENTANA", _serif(14), 4, _GREY)
+    _spaced(draw, 40, 30, _latin(heading).upper(), _serif(14), 4, _GREY)
     if stamp:
         stamp = _latin(stamp).upper()
         _spaced(draw, WIDTH - 40 - _spaced_width(stamp, _serif(14), 3), 30, stamp, _serif(14), 3, _GREY)
@@ -579,7 +582,7 @@ def render_window_plane(
     if picture is not None:
         _plane_print(canvas, picture, (30, 64, 510, 264))
         left = 540
-    _plane_label(draw, left, 88, WIDTH - 40 - left, airline, aircraft, origin, destination, facts)
+    _plane_label(draw, left, 88, WIDTH - 40 - left, airline, aircraft, origin, destination, facts, note)
     if len(skyline) >= 2:
         _window_strip(draw, (40, 300, WIDTH - 40, 424), skyline, path)
     draw.line([(40, HEIGHT - 44), (WIDTH - 40, HEIGHT - 44)], fill=_LIGHT_GREY, width=1)
@@ -612,8 +615,9 @@ def _plane_label(
     origin: str,
     destination: str,
     facts: str,
+    note: str = "",
 ) -> None:
-    """Draw the airline, the type, "origin / a destination" and the facts, each shrunk to fit ``width``."""
+    """Draw the airline, the type, "origin / a destination", the facts and the note, each shrunk to fit ``width``."""
 
     def fitted(text: str, size: int, smallest: int) -> ImageFont.FreeTypeFont:
         font = _serif(size)
@@ -640,6 +644,9 @@ def _plane_label(
         y += 40
     if facts:
         draw.text((x, y), _latin(facts), font=fitted(_latin(facts), 15, 12), fill=_GREY)
+        y += 24
+    if note:
+        draw.text((x, y), _latin(note), font=fitted(_latin(note), 15, 12), fill=_GREY)
 
 
 def _window_strip(

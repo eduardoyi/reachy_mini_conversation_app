@@ -877,6 +877,23 @@ def test_a_high_path_squashes_the_skyline_to_fit() -> None:
     assert any(value == 0 for _, value in high.crop((40, 296, 760, 330)).getcolors() or [])  # the path near the top
 
 
+def test_a_far_plane_card_changes_its_heading_and_adds_a_hint() -> None:
+    """The heading is the one given, and the note sits under the facts in grey."""
+    plain = _decoded(render_window_plane(None, airline="Eurowings", facts="11.980 m  ·  24 km")).convert("L")
+    far = _decoded(
+        render_window_plane(
+            None,
+            airline="Eurowings",
+            facts="11.980 m  ·  24 km",
+            heading="Pasando a lo lejos",
+            note="solo sus luces, muy lejos",
+        )
+    ).convert("L")
+
+    assert plain.crop((40, 20, 400, 50)).tobytes() != far.crop((40, 20, 400, 50)).tobytes()
+    assert plain.crop((40, 150, 400, 300)).tobytes() != far.crop((40, 150, 400, 300)).tobytes()
+
+
 def test_a_window_plane_card_without_a_drawing_or_route_still_reads() -> None:
     """A private plane with no drawing yet shows its type and facts; long names shrink to fit."""
     png = render_window_plane(None, airline="", aircraft="Pilatus PC-12", facts="1.200 m de altura  ·  a 8 km")

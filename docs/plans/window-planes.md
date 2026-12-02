@@ -150,3 +150,6 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
   cut-out leaking through a fuselage edge with no outline; growing the subject by 4 px (was 2) fixed the Azul A330,
   and a stricter white threshold broke 78 of the 102 drawings, so the two drawings that still leaked (Vueling A321,
   Ryanair 737 MAX) and one with a dark mark (Air France A318) were deleted from the mini to be redrawn.
+- 2026-12-02: a Eurowings A320 at 11,980 m and 24 km (Tenerife–Hamburg, 18:00, after dusk) was on the card but
+  impossible to find. The household wants to keep such planes, so cards past 10 km say "Pasando a lo lejos" and
+  give a hint (a dot or a contrail by day, only lights at night).
