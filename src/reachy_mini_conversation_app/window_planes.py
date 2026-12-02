@@ -59,6 +59,11 @@ MAX_DISTANCE_M = 30_000.0
 CLEARANCE_DEG = 0.5  # the rooftop line is accurate to about a degree
 ROUTE_DETOUR_M = 200_000.0  # how much longer than the direct line a flight via the plane's position may be,
 ROUTE_DETOUR_SHARE = 0.1  # plus this share of the direct line: airways and holds bend routes
+LISBON_AIRPORT = (38.7813, -9.1359)
+NEAR_AIRPORT_M = 25_000.0  # a plane this close to the airport, low and climbing, has just left it
+LOW_M = 2_500.0
+CLIMBING_MPS = 2.0  # about 400 ft a minute
+ROUTES_LOG = "routes.jsonl"  # in the planes folder: each card's route and whether it was trusted
 FAR_M = 10_000.0  # beyond this (in a straight line) a plane is a dot or a contrail: 37 m at 10 km is 0.2°
 DARK_SUN_DEG = -6.0  # civil dusk: after it only a plane's lights show
 NEAR_HEADING = "Desde la ventana"
@@ -611,6 +616,20 @@ def sighting(window: Window, aircraft: Aircraft, moment: datetime) -> tuple[str,
     return (FAR_HEADING if far else NEAR_HEADING), note
 
 
+def lisbon_end(aircraft: Aircraft) -> str:
+    """Return "origin" for a plane just off Lisbon's runway, "destination" for one about to land there, else ""."""
+    if (
+        aircraft.altitude_m > LOW_M
+        or _ground_m(LISBON_AIRPORT, (aircraft.latitude, aircraft.longitude)) > NEAR_AIRPORT_M
+    ):
+        return ""
+    if aircraft.climb_mps >= CLIMBING_MPS:
+        return "origin"
+    if aircraft.climb_mps <= -CLIMBING_MPS:
+        return "destination"
+    return ""
+
+
 def short_airline(name: str) -> str:
     """Return the name people use for an airline ("TAP" for "TAP Portugal"), or ``name`` itself."""
     return SHORT_AIRLINE_NAMES.get(name, name)
@@ -656,6 +675,7 @@ class WindowPlanes:
         privacy_on: Callable[[], bool] = lambda: PRIVACY.on,
         now: Callable[[], datetime] = datetime.now,
         clock: Callable[[], float] = time.monotonic,
+        routes_log: Path | None = None,
     ) -> None:
         """Watch ``window`` with ``fetch_aircraft``; look up routes by callsign and unknown types by hex code."""
         self._display = display
@@ -666,6 +686,7 @@ class WindowPlanes:
         self._privacy_on = privacy_on
         self._now = now
         self._clock = clock
+        self._routes_log = routes_log
         self._shown: str | None = None  # the hex code of the plane on the screen
         self._card: dict[str, str] = {}
         self._path: list[tuple[float, float]] = []
@@ -793,10 +814,17 @@ class WindowPlanes:
         return nearest
 
     async def _show(self, eta: float, aircraft: Aircraft) -> None:
-        route = await self._route(aircraft.callsign)
-        if route is not None and not route_fits(route, aircraft):
+        found = route = await self._route(aircraft.callsign)
+        status = "none" if route is None or not (route.origin and route.destination) else "trusted"
+        if route is not None and status == "trusted" and not route_fits(route, aircraft):
             logger.info("The callsign's route does not pass here; left off the card")
             route = replace(route, origin="", destination="")  # the airline is still the callsign's
+            status = "off_route"
+        end = lisbon_end(aircraft)
+        if status != "trusted" and end:
+            base = route or Route("", "", "")
+            route = replace(base, origin="Lisboa") if end == "origin" else replace(base, destination="Lisboa")
+        self._log_route(aircraft, found, status, end)
         type_name = TYPE_NAMES.get(aircraft.type_code) or await self._type_name(aircraft.hex)
         entering = moved(aircraft, eta)
         text = card_text(entering, route, self._window, type_name)  # once in view
@@ -825,6 +853,29 @@ class WindowPlanes:
         self._shown_at[aircraft.hex] = self._clock()
         logger.info("Plane card shown (%s)", "with its drawing" if picture is not None else "no drawing")
         logger.debug("Plane card: %s %s", aircraft.callsign, aircraft.type_code)
+
+    def _log_route(self, aircraft: Aircraft, found: Route | None, status: str, end: str) -> None:
+        """Add a line to the routes log: how often routes are missing or wrong decides whether to pay for them."""
+        if self._routes_log is None:
+            return
+        line = {
+            "at": self._now().astimezone().isoformat(timespec="seconds"),
+            "hex": aircraft.hex,
+            "callsign": aircraft.callsign,
+            "registration": aircraft.registration,
+            "status": status,
+            "route": [found.origin, found.destination] if found is not None else None,
+            "lisbon_end": end or None,
+            "position": [round(aircraft.latitude, 4), round(aircraft.longitude, 4)],
+            "altitude_m": round(aircraft.altitude_m),
+            "climb_mps": round(aircraft.climb_mps, 1),
+        }
+        try:
+            self._routes_log.parent.mkdir(parents=True, exist_ok=True)
+            with self._routes_log.open("a", encoding="utf-8") as log:
+                log.write(json.dumps(line, ensure_ascii=False) + "\n")
+        except OSError as error:
+            logger.info("Routes log not written: %s", type(error).__name__)
 
     def _render(self, picture: Image.Image | None) -> bytes:
         return render_window_plane(picture, **self._card, skyline=self._window.rooftops, path=self._path)

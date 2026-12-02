@@ -248,6 +248,12 @@ count ("Nº 23 de hoy") and the place. Plan: [window-planes.md](../plans/window-
 - **Routes checked against the plane** (`route_fits`): adsbdb looks routes up by callsign and airlines reuse
   callsigns, so a route is dropped (the airline kept) when flying via the plane's position would add more than
   200 km plus 10% of the direct line between the two airports. Routes without airport positions are trusted.
+- **Lisbon end** (`lisbon_end`): a plane below 2,500 m within 25 km of Lisbon airport that is climbing (2 m/s or
+  more) has just left it, one descending is about to land. When the route is missing or dropped, the card shows
+  "desde Lisboa" or "a Lisboa" (the small word in grey) instead of nothing.
+- **Routes log** (`routes.jsonl` in the planes folder): one line per card with the callsign, registration, the
+  route adsbdb gave, whether it was trusted, missing ("none") or dropped ("off_route"), the Lisbon end, position,
+  height and climb. Kept to decide whether a paid route source (AirLabs) is worth it.
 - **Far and night planes** (`sighting`): a plane more than 10 km away in a straight line (FAR_M; a 37 m airliner is
   0.2° there) changes the heading to "PASANDO A LO LEJOS" and adds a grey hint under the facts: "un puntito o su
   estela" by day, "solo sus luces, muy lejos" after civil dusk (sun below -6°, `sun_elevation`). A near plane after
@@ -514,6 +520,9 @@ through a spoken conversation.
 
 ## Changelog
 
+- 2026-12-02: a missing or dropped route falls back to "desde Lisboa" / "a Lisboa" for planes just off or about
+  to land on Lisbon's runway; every card's route is logged to `planes/routes.jsonl` to count how often routes are
+  missing or wrong.
 - 2026-12-02: routes checked against the plane's position: a Wizz Air A321neo climbing out of Lisbon showed
   "Barcelona a Larnaca", adsbdb's stale route for its reused callsign WZZ5GT.
 - 2026-12-02: far and night planes: the heading becomes "Pasando a lo lejos" past 10 km, with a hint of what

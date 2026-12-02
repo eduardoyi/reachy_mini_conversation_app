@@ -501,7 +501,9 @@ def _build_window_planes(display: Any) -> Any:
 
     if display is None or not config.DISPLAY_WINDOW_PLANES:
         return None
+    from reachy_mini_conversation_app.eink_display import PLANES_DIR
     from reachy_mini_conversation_app.window_planes import (
+        ROUTES_LOG,
         WindowPlanes,
         load_window,
         adsb_fetcher,
@@ -520,7 +522,12 @@ def _build_window_planes(display: Any) -> Any:
         )
         return None
     return WindowPlanes(
-        display, window, adsb_fetcher(window, config.ADSB_LOL_API_KEY), route_fetcher(), aircraft_type_fetcher()
+        display,
+        window,
+        adsb_fetcher(window, config.ADSB_LOL_API_KEY),
+        route_fetcher(),
+        aircraft_type_fetcher(),
+        routes_log=display.spool.parent / PLANES_DIR / ROUTES_LOG,
     )
 
 

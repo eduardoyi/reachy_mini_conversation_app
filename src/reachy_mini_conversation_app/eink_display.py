@@ -642,6 +642,13 @@ def _plane_label(
         draw.text((x, y), "a", font=font, fill=_GREY)
         draw.text((x + font.getlength("a "), y), destination, font=font, fill=0)
         y += 40
+    elif origin or destination:  # one end only: "desde Lisboa" or "a Lisboa"
+        word, place = ("desde", origin) if origin else ("a", destination)
+        place = _latin(place)
+        font = fitted(f"{word} {place}", 20, 14)
+        draw.text((x, y), word, font=font, fill=_GREY)
+        draw.text((x + font.getlength(f"{word} "), y), place, font=font, fill=0)
+        y += 40
     if facts:
         draw.text((x, y), _latin(facts), font=fitted(_latin(facts), 15, 12), fill=_GREY)
         y += 24

@@ -156,3 +156,7 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
 - 2026-12-02: a Wizz Air A321neo (9H-WNH, WZZ5GT) departing Lisbon at 20:18 showed "Barcelona a Larnaca": adsbdb
   keeps one route per callsign and Wizz Air reuses its codes. Routes whose airports are far off the plane's
   position (detour over 200 km + 10%) are now left off the card.
+- 2026-12-02: Lisbon end inferred (climbing or descending below 2,500 m within 25 km of the airport) and a routes
+  log started on the mini, to count missing and wrong routes for a few days before deciding on AirLabs. AirLabs'
+  Flights API can be filtered by `hex` and returns `dep_iata`/`arr_iata` (marked free in its docs); its plan
+  limits are only shown after signing up (third-party listings say 1,000 queries a month, personal use).

@@ -27,6 +27,7 @@ from reachy_mini_conversation_app.window_planes import (
     WindowPlanes,
     sighting,
     card_text,
+    lisbon_end,
     path_ahead,
     route_fits,
     load_window,
@@ -210,6 +211,15 @@ def test_a_route_that_does_not_pass_here_is_another_flight() -> None:
     assert route_fits(Route("TAP Portugal", "Lisboa", "Funchal", (lisbon, funchal)), departing)
     assert route_fits(Route("easyJet", "Londres", "Funchal", (london, funchal)), departing)  # an overflight
     assert route_fits(Route("TAP Portugal", "Lisboa", "Funchal"), departing)  # no positions: trusted
+
+
+def test_a_plane_low_near_the_airport_has_just_left_or_is_about_to_land() -> None:
+    """Climbing below 2,500 m near Lisbon airport is a departure, descending an arrival; level or high says nothing."""
+    assert lisbon_end(_aircraft(distance_m=4800, altitude_ft=2200, geom_rate=2500)) == "origin"
+    assert lisbon_end(_aircraft(distance_m=4800, altitude_ft=2200, geom_rate=-800)) == "destination"
+    assert lisbon_end(_aircraft(distance_m=4800, altitude_ft=2200)) == ""
+    assert lisbon_end(_aircraft(distance_m=4800, altitude_ft=20_000, geom_rate=2500)) == ""
+    assert lisbon_end(_aircraft(distance_m=40_000, altitude_ft=2200, geom_rate=2500)) == ""
 
 
 def test_the_card_words_are_spanish_with_metres() -> None:
@@ -481,6 +491,27 @@ async def test_a_route_that_does_not_pass_here_is_left_off_the_card(tmp_path: Pa
 
     card = sky.watcher._card
     assert (card["airline"], card["origin"], card["destination"]) == ("Wizz Air", "", "")
+
+
+@pytest.mark.asyncio
+async def test_a_departure_with_a_wrong_route_says_desde_lisboa_and_is_logged(tmp_path: Path) -> None:
+    """A plane climbing out of Lisbon keeps Lisbon as its origin when its route is wrong; every card is logged."""
+    sky = _Sky(tmp_path)
+    log = tmp_path / "routes.jsonl"
+    sky.watcher._routes_log = log
+    sky.entries = [_entry(callsign="WZZ5GT", altitude_ft=2200, geom_rate=2500)]
+
+    async def stale(callsign: str) -> Route | None:
+        return Route("Wizz Air", "Barcelona", "Larnaca", ((41.2971, 2.07846), (34.875099, 33.624901)))
+
+    sky.watcher._fetch_route = stale
+    await sky.check()
+
+    card = sky.watcher._card
+    assert (card["origin"], card["destination"]) == ("Lisboa", "")
+    [line] = [json.loads(text) for text in log.read_text().splitlines()]
+    assert line["status"] == "off_route" and line["route"] == ["Barcelona", "Larnaca"]
+    assert (line["callsign"], line["lisbon_end"]) == ("WZZ5GT", "origin")
 
 
 @pytest.mark.asyncio

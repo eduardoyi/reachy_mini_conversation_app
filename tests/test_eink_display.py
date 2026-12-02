@@ -894,6 +894,16 @@ def test_a_far_plane_card_changes_its_heading_and_adds_a_hint() -> None:
     assert plain.crop((40, 150, 400, 300)).tobytes() != far.crop((40, 150, 400, 300)).tobytes()
 
 
+def test_a_route_with_one_end_reads_desde_or_a() -> None:
+    """Only Lisbon known: the route line still shows, with no empty second line."""
+    both = _decoded(render_window_plane(None, airline="Wizz Air", origin="Lisboa", destination="Larnaca")).convert("L")
+    leaving = _decoded(render_window_plane(None, airline="Wizz Air", origin="Lisboa")).convert("L")
+    none = _decoded(render_window_plane(None, airline="Wizz Air")).convert("L")
+
+    assert leaving.crop((40, 130, 400, 170)).tobytes() != none.crop((40, 130, 400, 170)).tobytes()
+    assert both.crop((40, 170, 400, 200)).tobytes() != leaving.crop((40, 170, 400, 200)).tobytes()
+
+
 def test_a_window_plane_card_without_a_drawing_or_route_still_reads() -> None:
     """A private plane with no drawing yet shows its type and facts; long names shrink to fit."""
     png = render_window_plane(None, airline="", aircraft="Pilatus PC-12", facts="1.200 m de altura  ·  a 8 km")
