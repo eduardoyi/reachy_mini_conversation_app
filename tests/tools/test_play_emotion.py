@@ -182,7 +182,7 @@ async def test_play_emotion_queues_resolved_emotion(monkeypatch: pytest.MonkeyPa
     deps = ToolDependencies(reachy_mini=MagicMock(), movement_manager=movement_manager)
 
     tool = PlayEmotion()
-    monkeypatch.setattr(tool, "_library", FakeRecordedMoves())
+    monkeypatch.setattr(play_emotion_module, "emotions_library", FakeRecordedMoves)
     result = await tool(deps, emotion="sad no")
 
     assert result == {"status": "queued", "emotion": "no_sad1"}
@@ -220,7 +220,7 @@ async def test_play_emotion_queues_random_for_unknown_emotion(
     deps = ToolDependencies(reachy_mini=MagicMock(), movement_manager=movement_manager)
 
     tool = PlayEmotion()
-    monkeypatch.setattr(tool, "_library", FakeRecordedMoves())
+    monkeypatch.setattr(play_emotion_module, "emotions_library", FakeRecordedMoves)
     with caplog.at_level(logging.INFO, logger=play_emotion_module.logger.name):
         result = await tool(deps, emotion="contento")
 
@@ -243,15 +243,14 @@ def test_queue_intent_move_queues_the_gesture_and_survives_a_broken_library(monk
 
     monkeypatch.setattr(play_emotion_module, "EMOTION_AVAILABLE", True)
     monkeypatch.setattr(play_emotion_module, "EmotionQueueMove", FakeEmotionQueueMove)
-    monkeypatch.setattr(play_emotion_module, "_cue_library", FakeRecordedMoves())
+    monkeypatch.setattr(play_emotion_module, "emotions_library", FakeRecordedMoves)
     movement_manager = MagicMock()
 
     assert play_emotion_module.queue_intent_move(movement_manager, "thinking") == "thoughtful1"
     assert movement_manager.queue_move.call_args.args[0].emotion_name == "thoughtful1"
 
-    def broken(_name: str) -> None:
+    def broken() -> None:
         raise OSError("dataset unavailable")
 
-    monkeypatch.setattr(play_emotion_module, "_cue_library", None)
-    monkeypatch.setattr(play_emotion_module, "RecordedMoves", broken)
+    monkeypatch.setattr(play_emotion_module, "emotions_library", broken)
     assert play_emotion_module.queue_intent_move(MagicMock(), "thinking") is None

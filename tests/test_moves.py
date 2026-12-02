@@ -9,6 +9,7 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from reachy_mini.utils import create_head_pose
+from reachy_mini.motion.move import Move
 from reachy_mini.reachy_mini import SLEEP_HEAD_POSE
 from reachy_mini.utils.interpolation import compose_world_offset
 from reachy_mini_conversation_app.moves import (
@@ -1322,3 +1323,72 @@ def test_head_tracking_is_not_started_while_privacy_is_on(privacy: PrivacySwitch
     manager.set_head_tracking(True)
     manager._poll_signals(manager._now())
     assert robot.start_head_tracking.call_args_list == [call(weight=1.0), call(weight=1.0)]
+
+
+class _Gesture(Move):  # type: ignore[misc]
+    """A three-second move standing in for a speech gesture."""
+
+    duration = 3.0
+
+    def evaluate(self, t: float):
+        return (np.eye(4), np.array([0.0, 0.0]), 0.0)
+
+
+def test_gesture_plays_only_when_nothing_else_moves_the_head() -> None:
+    """A speech gesture joins an idle (or breathing) head, never another move, listening or a held head."""
+    manager = MovementManager(MagicMock())
+    now = manager._now()
+
+    first = _Gesture()
+    manager._handle_command("play_gesture", first, now)
+    assert list(manager.move_queue) == [first]
+
+    # Anything but breathing ahead of it, or in the queue, wins: the gesture is dropped, not delayed.
+    manager._handle_command("play_gesture", _Gesture(), now)
+    assert list(manager.move_queue) == [first]
+
+    manager.move_queue.clear()
+    manager.state.current_move = BreathingMove(np.eye(4), (0.0, 0.0))
+    manager._handle_command("play_gesture", _Gesture(), now)
+    assert len(manager.move_queue) == 1
+
+    for setup in (
+        lambda: setattr(manager, "_is_listening", True),
+        lambda: setattr(manager, "_holding_still_until", now + 10),
+        lambda: setattr(manager, "_framing_until", now + 10),
+        lambda: setattr(manager, "_remote_look_until", now + 10),
+    ):
+        fresh = MovementManager(MagicMock())
+        manager = fresh
+        setup()
+        manager._handle_command("play_gesture", _Gesture(), now)
+        assert not manager.move_queue
+
+
+def test_cancel_gesture_drops_a_queued_gesture_and_leaves_other_moves() -> None:
+    """Cancelling removes the gesture still waiting, keeps the rest, and lets a playing one finish."""
+    manager = MovementManager(MagicMock())
+    now = manager._now()
+    gesture = _Gesture()
+    manager._handle_command("play_gesture", gesture, now)
+    other = _FakeMove(np.eye(4))
+    manager.move_queue.append(other)
+
+    manager._handle_command("cancel_gesture", None, now)
+    assert list(manager.move_queue) == [other]
+
+    playing = _Gesture()
+    manager.move_queue.clear()
+    manager._handle_command("play_gesture", playing, now)
+    manager._manage_move_queue(now)
+    assert manager.state.current_move is playing
+    manager._handle_command("cancel_gesture", None, now)
+    assert manager.state.current_move is playing
+
+
+def test_gestures_are_ignored_while_asleep() -> None:
+    """Asleep, a gesture must not lift the head out of the sleep pose."""
+    manager = MovementManager(MagicMock())
+    manager._sleeping = True
+    manager._handle_command("play_gesture", _Gesture(), manager._now())
+    assert not manager.move_queue

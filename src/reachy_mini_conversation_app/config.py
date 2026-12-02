@@ -231,6 +231,22 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return default
 
 
+# How readily Reachy gestures while he speaks, calmest first: how sure the gesture model must be (gestures.py).
+GESTURES_LEVELS = ("when_necessary", "when_sure", "when_unsure")
+DEFAULT_GESTURES_LEVEL = "when_sure"
+
+
+def _env_gestures_level() -> str:
+    """Read GESTURES_LEVEL, falling back to the default when absent or unknown."""
+    raw = (os.getenv("GESTURES_LEVEL") or "").strip().lower().replace("-", "_")
+    if not raw:
+        return DEFAULT_GESTURES_LEVEL
+    if raw not in GESTURES_LEVELS:
+        logger.warning("Unknown GESTURES_LEVEL=%r, using %s", raw, DEFAULT_GESTURES_LEVEL)
+        return DEFAULT_GESTURES_LEVEL
+    return raw
+
+
 APP_TIMEOUT_MINUTES_ENV = "REACHY_MINI_APP_TIMEOUT_MINUTES"
 DEFAULT_APP_TIMEOUT_MINUTES = 1440.0
 
@@ -803,6 +819,9 @@ class Config:
     OPENAI_LIVE_LOCAL_BARGE_IN_ENABLED = _env_flag("OPENAI_LIVE_LOCAL_BARGE_IN_ENABLED", default=False)
     MACOS_LOCAL_AUDIO_FLUSH_ENABLED = _env_flag("MACOS_LOCAL_AUDIO_FLUSH_ENABLED", default=False)
     SPEECH_WOBBLE_ENABLED = _env_flag("SPEECH_WOBBLE_ENABLED", default=True)
+    # A recorded gesture matching what Reachy says, picked by a small local model (docs/features/speech-gestures.md).
+    GESTURES_ENABLED = _env_flag("GESTURES_ENABLED", default=True)
+    GESTURES_LEVEL = _env_gestures_level()
     SPEAKER_FOLLOWING_ENABLED = _env_flag("SPEAKER_FOLLOWING_ENABLED", default=True)
     FACE_RECOGNITION_ENABLED = _env_flag("FACE_RECOGNITION_ENABLED", default=False)
     VOICE_RECOGNITION_ENABLED = _env_flag("VOICE_RECOGNITION_ENABLED", default=True)
@@ -1088,6 +1107,8 @@ def refresh_runtime_config_from_env() -> None:
     config.OPENAI_LIVE_LOCAL_BARGE_IN_ENABLED = _env_flag("OPENAI_LIVE_LOCAL_BARGE_IN_ENABLED", default=False)
     config.MACOS_LOCAL_AUDIO_FLUSH_ENABLED = _env_flag("MACOS_LOCAL_AUDIO_FLUSH_ENABLED", default=False)
     config.SPEECH_WOBBLE_ENABLED = _env_flag("SPEECH_WOBBLE_ENABLED", default=True)
+    config.GESTURES_ENABLED = _env_flag("GESTURES_ENABLED", default=True)
+    config.GESTURES_LEVEL = _env_gestures_level()
     config.SPEAKER_FOLLOWING_ENABLED = _env_flag("SPEAKER_FOLLOWING_ENABLED", default=True)
     config.FACE_RECOGNITION_ENABLED = _env_flag("FACE_RECOGNITION_ENABLED", default=False)
     config.VOICE_RECOGNITION_ENABLED = _env_flag("VOICE_RECOGNITION_ENABLED", default=True)

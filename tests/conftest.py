@@ -30,6 +30,8 @@ os.environ["PERSONALITY_DIR"] = os.path.join(_PRIVATE_STATE, "personality")
 os.environ.pop("QUIET_HOURS", None)
 # The developer's real voiceprints would switch voice recognition on in tests that start the app.
 os.environ["VOICE_RECOGNITION_ENABLED"] = "0"
+# Speech gestures download a model on first use; their tests switch them on with fakes.
+os.environ["GESTURES_ENABLED"] = "0"
 
 
 import pytest  # noqa: E402

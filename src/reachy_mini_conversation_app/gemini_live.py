@@ -31,6 +31,7 @@ from reachy_mini_conversation_app.prompts import (
     get_session_instructions,
     get_session_greeting_prompt,
 )
+from reachy_mini_conversation_app.gestures import SpeechGestures
 from reachy_mini_conversation_app.streaming import Pcm16ChunkBuffer, AdditionalOutputs, audio_to_int16
 from reachy_mini_conversation_app.usage_costs import add_tokens, get_ledger, gemini_turn_tokens
 from reachy_mini_conversation_app.spoken_turns import SpokenTurnAssembler
@@ -219,6 +220,8 @@ class GeminiLiveHandler(ConversationHandler):
         # Spoken turns reach memory capture whole and once, tagged with who the camera recognizes.
         self._spoken_turns = SpokenTurnAssembler(self._capture_spoken_turn, speaker=self.deps.current_person_id)
         self._voice_override = self._normalize_voice(startup_voice, source="persisted startup voice")
+        # A recorded gesture matching each sentence Reachy says (docs/features/speech-gestures.md).
+        self._gestures = SpeechGestures(deps.movement_manager, paused=self._game_running)
         self._model = config.GEMINI_LIVE_MODEL
         self._extended_thinking = is_gemini_extended_thinking_model(self._model)
         # Gemini 3.8 Live and later use v1alpha, take camera images inside function responses and
@@ -1074,8 +1077,14 @@ class GeminiLiveHandler(ConversationHandler):
         if self._barge_in_quiet_samples >= rearm_samples:
             self._barge_in_latched = False
 
+    def _game_running(self) -> bool:
+        """Whether a game or story owns Reachy (games/host.py), so his conversation adds no gestures."""
+        games = self.deps.games
+        return bool(games is not None and getattr(games, "active", False))
+
     async def _clear_playback_for_interrupt(self) -> None:
         """Flush local playback for a provider or local interruption."""
+        self._gestures.cancel()
         self._clear_output_queue()
         if self._clear_queue is not None:
             try:
@@ -1531,6 +1540,7 @@ class GeminiLiveHandler(ConversationHandler):
         self.deps.memory_mutation_generation = None
         self._protocol_fenced = True
         self._emit_interaction_busy(False)
+        self._gestures.cancel()
         self._clear_output_queue()
         self._reset_local_barge_in_state()
         if self._clear_queue is not None:
@@ -1730,9 +1740,18 @@ class GeminiLiveHandler(ConversationHandler):
                     self.deps.movement_manager.set_speaking(True)
                     self._last_model_audio_at = time.perf_counter()
                     self._turn_spoke = True
+                    self._gestures.audio(audio_data.size, self.SAMPLE_RATE)
                     playable = self._audio_chunks.push(audio_data)
                     if playable is not None:
                         await self.output_queue.put((self.SAMPLE_RATE, playable))
+
+            # After this message's audio, so the sentence is placed against the audio it came with.
+            if server_content.output_transcription is not None:
+                self._gestures.said(server_content.output_transcription.text or "")
+            if server_content.generation_complete:
+                self._gestures.reply_finished()
+            if server_content.turn_complete:
+                self._gestures.turn_complete()
 
             if server_content.turn_complete or server_content.generation_complete:
                 tail = self._audio_chunks.finish()
@@ -1843,6 +1862,7 @@ class GeminiLiveHandler(ConversationHandler):
             tool_name = function_call.name
             if isinstance(tool_name, str) and tool_name:
                 self._turn_tool_names.append(tool_name)
+                self._gestures.tool_call(tool_name)
                 if self._conversation_record is not None:
                     self._conversation_record.tool(tool_name)
             if not isinstance(call_id, str) or not call_id:
@@ -2437,6 +2457,7 @@ class GeminiLiveHandler(ConversationHandler):
         self._tool_timeout_tasks.clear()
         self._clear_first_audio_markers(reason="session_shutdown")
         self._emit_interaction_busy(False)
+        self._gestures.cancel()
         self._clear_output_queue()
         self._reset_local_barge_in_state()
         if self._clear_queue is not None:

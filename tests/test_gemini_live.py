@@ -3429,3 +3429,56 @@ async def test_turn_without_speech_is_logged_with_its_tools(gemini_config, deps,
         "Gemini turn ended without speech tools=none",
     ]
     await handler.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_reachys_speech_feeds_speech_gestures(gemini_config, deps) -> None:
+    """Audio, transcript pieces, reply ends, tool calls and interruptions all reach the gesture timing."""
+    session = FakeSession()
+    handler = build_handler(deps)
+    activate_session(handler, session)
+    gestures = MagicMock()
+    handler._gestures = gestures
+
+    await handler._handle_server_message(audio_event(), session, 1)
+    gestures.audio.assert_called_once_with(1, handler.SAMPLE_RATE)
+
+    await handler._handle_server_message(
+        types.LiveServerMessage(
+            server_content=types.LiveServerContent(output_transcription=types.Transcription(text="¡Hola, "))
+        ),
+        session,
+        1,
+    )
+    gestures.said.assert_called_once_with("¡Hola, ")
+
+    await handler._handle_server_message(
+        types.LiveServerMessage(
+            tool_call=types.LiveServerToolCall(function_calls=[types.FunctionCall(id="c1", name="dance", args={})])
+        ),
+        session,
+        1,
+    )
+    gestures.tool_call.assert_called_once_with("dance")
+
+    await handler._handle_server_message(
+        types.LiveServerMessage(server_content=types.LiveServerContent(generation_complete=True)), session, 1
+    )
+    gestures.reply_finished.assert_called_once()
+    await handler._handle_server_message(
+        types.LiveServerMessage(server_content=types.LiveServerContent(turn_complete=True)), session, 1
+    )
+    gestures.turn_complete.assert_called_once()
+
+    await handler._handle_server_message(
+        types.LiveServerMessage(server_content=types.LiveServerContent(interrupted=True)), session, 1
+    )
+    gestures.cancel.assert_called()
+
+
+def test_no_gestures_while_a_game_runs(gemini_config, deps) -> None:
+    """A game or story owns Reachy, so his conversation adds no gestures."""
+    handler = build_handler(deps)
+    assert not handler._game_running()
+    deps.games = MagicMock(active=True)
+    assert handler._game_running()

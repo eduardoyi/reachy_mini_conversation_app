@@ -673,6 +673,8 @@ class MovementManager:
 
         # Move queue (primary moves)
         self.move_queue: deque[Move] = deque()
+        # The speech gesture last queued (gestures.py), so cancel_gesture removes only that one.
+        self._gesture: Move | None = None
 
         # Configuration
         self.idle_inactivity_delay = 0.3  # seconds
@@ -727,6 +729,22 @@ class MovementManager:
         control loop remains the sole mutator of movement state.
         """
         self._command_queue.put(("queue_move", move))
+
+    def play_gesture(self, move: Move) -> None:
+        """Play a speech gesture now, unless anything but breathing is playing or queued; thread-safe.
+
+        Gestures never wait behind other moves: a dance, an emotion Gemini asked for, a speaker turn or a photo
+        aim wins, and so does holding still, following the phone or listening.
+        """
+        self._command_queue.put(("play_gesture", move))
+
+    def cancel_gesture(self) -> None:
+        """Drop the speech gesture if it has not started yet, leaving every other move alone; thread-safe.
+
+        One already playing finishes: it is at most 3 s and slows to a stop, where cutting it would leave the head
+        frozen mid-motion.
+        """
+        self._command_queue.put(("cancel_gesture", None))
 
     def acknowledge_activation(self) -> None:
         """Queue a relative activation acknowledgment on the movement worker (waking up first if asleep)."""
@@ -919,6 +937,35 @@ class MovementManager:
                 )
             else:
                 logger.warning("Ignored queue_move command with invalid payload: %s", payload)
+        elif command == "play_gesture":
+            now = self._now()
+            busy = any(
+                move is not None and not isinstance(move, BreathingMove)
+                for move in (self.state.current_move, *self.move_queue)
+            )
+            reason = (
+                "another move"
+                if busy
+                else "listening"
+                if self._is_listening
+                else "holding still"
+                if now < self._holding_still_until
+                else "taking a photo"
+                if now < self._framing_until or self._aim_paused_tracking
+                else "following the phone"
+                if self._remote_look_until is not None
+                else None
+            )
+            if reason is not None or not isinstance(payload, Move):
+                logger.info("Gesture skipped: %s", reason or "not a move")
+                return
+            self._gesture = payload
+            self.move_queue.append(payload)
+            self.state.update_activity()
+        elif command == "cancel_gesture":
+            if self._gesture is not None and self._gesture in self.move_queue:
+                self.move_queue.remove(self._gesture)
+            self._gesture = None
         elif command == "acknowledge_activation":
             with self._status_lock:
                 start_pose = clone_full_body_pose(self._last_commanded_pose)
@@ -1092,6 +1139,8 @@ class MovementManager:
             return True
         if command in (
             "queue_move",
+            "play_gesture",
+            "cancel_gesture",
             "turn_toward_speaker",
             "set_listening",
             "set_head_tracking",

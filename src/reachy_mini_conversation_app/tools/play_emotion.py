@@ -2,20 +2,15 @@ import re
 import random
 import logging
 import unicodedata
-from typing import TYPE_CHECKING, Any, Dict
+from typing import Any, Dict
 
 from reachy_mini_conversation_app.tools.core_tools import Tool, ToolDependencies
-
-
-if TYPE_CHECKING:
-    from reachy_mini.motion.recorded_move import RecordedMoves
 
 
 logger = logging.getLogger(__name__)
 
 try:
-    from reachy_mini.motion.recorded_move import RecordedMoves
-    from reachy_mini_conversation_app.dance_emotion_moves import EmotionQueueMove
+    from reachy_mini_conversation_app.dance_emotion_moves import EmotionQueueMove, emotions_library
 
     EMOTION_AVAILABLE = True
 except Exception as e:
@@ -252,7 +247,6 @@ class PlayEmotion(Tool):
         },
         "required": [],
     }
-    _library: "RecordedMoves | None" = None
 
     async def __call__(self, deps: ToolDependencies, **kwargs: Any) -> Dict[str, Any]:
         """Play a pre-recorded emotion."""
@@ -264,10 +258,7 @@ class PlayEmotion(Tool):
         logger.info("Tool call: play_emotion emotion=%s", requested_emotion)
 
         try:
-            if self._library is None:
-                # Constructing this downloads the dataset, so it must not run at import.
-                self._library = RecordedMoves("pollen-robotics/reachy-mini-emotions-library")
-            library = self._library
+            library = emotions_library()
             emotion_names = library.list_moves()
             if not emotion_names:
                 return {"error": "No emotions currently available"}
@@ -288,24 +279,19 @@ class PlayEmotion(Tool):
             return {"error": f"Failed to play emotion: {e!s}"}
 
 
-_cue_library: "RecordedMoves | None" = None
-
-
 def queue_intent_move(movement_manager: Any, intent: str) -> str | None:
     """Queue the recorded move for ``intent`` (e.g. "thinking") outside a tool call; return its name or None.
 
     Blocks while the emotion library loads the first time, so call it from a worker thread.
     """
-    global _cue_library
     if not EMOTION_AVAILABLE:
         return None
     try:
-        if _cue_library is None:
-            _cue_library = RecordedMoves("pollen-robotics/reachy-mini-emotions-library")
-        emotion_name = resolve_emotion_name(intent, _cue_library.list_moves())
+        library = emotions_library()
+        emotion_name = resolve_emotion_name(intent, library.list_moves())
         if emotion_name is None:
             return None
-        movement_manager.queue_move(EmotionQueueMove(emotion_name, _cue_library))
+        movement_manager.queue_move(EmotionQueueMove(emotion_name, library))
         return emotion_name
     except Exception as error:
         logger.warning("Could not queue %s move: %s", intent, type(error).__name__)

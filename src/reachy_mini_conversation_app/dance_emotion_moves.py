@@ -6,6 +6,7 @@ and executed sequentially by the MovementManager.
 
 from __future__ import annotations
 import logging
+import threading
 from typing import Final, Tuple
 
 import numpy as np
@@ -18,6 +19,24 @@ from reachy_mini_dances_library.dance_move import DanceMove
 
 
 logger = logging.getLogger(__name__)
+
+EMOTIONS_DATASET: Final[str] = "pollen-robotics/reachy-mini-emotions-library"
+_emotions_library: RecordedMoves | None = None
+_emotions_library_lock = threading.Lock()
+
+
+def emotions_library() -> RecordedMoves:
+    """Return the recorded emotions, loaded once and shared by play_emotion, the thinking cue and speech gestures.
+
+    The first call downloads the dataset, so it must not run at import. The lock keeps two threads (the gesture
+    model loading while play_emotion runs) from loading their own copy.
+    """
+    global _emotions_library
+    with _emotions_library_lock:
+        if _emotions_library is None:
+            _emotions_library = RecordedMoves(EMOTIONS_DATASET)
+        return _emotions_library
+
 
 # Recorded dances played at this share of their swing, keeping their rhythm. At full size (dance2: head rolled 30
 # degrees and moved 29 mm sideways at up to 300 mm/s, the body turning 60 degrees, for 17 s; dance3, a story's
