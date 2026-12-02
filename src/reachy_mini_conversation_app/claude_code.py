@@ -110,8 +110,9 @@ speak is what Reachy says aloud: one or two short sentences in the language of t
 or links. For "ready", say in plain words what will change."""
 
 _STORY = """This is a request for a new story for Richie's story mode, not a code change. Follow the new-story skill \
-(.claude/skills/new-story/SKILL.md) from start to end. Ask what you need first, one short spoken question per \
-turn, as it says; when you have it, write, record, draw and check the story, and push your branch.
+(.claude/skills/new-story/SKILL.md) from start to end. First check the stories Richie already has \
+(`scripts/story_build.py --list`, by tale, not by title), so you never make one he has. Then ask what you need, one \
+short spoken question per turn, as it says; when you have it, write, record, draw and check the story, and push your branch.
 Recording and drawing write into ~/.local/share/reachy/game-data/stories/, which is allowed; nothing else outside \
 this worktree."""
 

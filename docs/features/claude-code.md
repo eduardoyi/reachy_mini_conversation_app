@@ -19,7 +19,7 @@ Out of scope: changing anything other than this repository, and deploying withou
   and carries on.
 - **New story.** "Richie, hazme un cuento nuevo de piratas" is the `story` action: the thread's message tells
   Claude to follow the new-story skill (`.claude/skills/new-story/SKILL.md`, the documented way to make a story).
-  Claude first asks by voice what it needs, one short question at a time (which tale, how to soften a dark part),
+  Claude first checks the stories Reachy already has (`story_build.py --list`, matched by tale, not by title) so it never makes one twice, then asks by voice what it needs, one short question at a time (which tale, how to soften a dark part),
   then writes, records, draws and checks the story, which writes its audio and pictures into the live
   `game-data/stories/` (harmless until its `story.yaml` is deployed). Its threads are titled "Reachy story: …" and
   their branches start with `reachy/story-`. Deploying works as for any change.
@@ -69,7 +69,7 @@ flowchart LR
 | Link | `src/reachy_mini_conversation_app/claude_code.py` | Starts and follows T3 threads; job states `working`, `needs_phone`, `question`, `ready`, `done`, `deployed`, `failed` |
 | Answer | `claude_code.answer_handler` | The awaited-answer handler `main.py` passes to `request_announcement` after a question; checks the face, sends to that job's thread |
 | Tool | `src/reachy_mini_conversation_app/tools/claude_code.py` | `claude_code(action, text, context, which, confirmed, language)`, actions `request`, `story`, `answer`, `status`, `deploy`; face check; two-step deploy |
-| Stories | `.claude/skills/new-story/SKILL.md`, `scripts/story_build.py --check / --card` | How Claude makes a story end to end; the Whisper check and admin card the skill uses |
+| Stories | `.claude/skills/new-story/SKILL.md`, `scripts/story_build.py --list / --check / --card` | How Claude makes a story end to end; the Whisper check and admin card the skill uses |
 | Face check | `whatsapp_calls.allowed_person_in_front` | Shared with WhatsApp calls; returns the allowed person id seen |
 | Deploy | `scripts/deploy_mini.sh` | Pull main into `~/Coding/johnny`, sync on a lockfile change, restart, wait for the startup line, roll back on failure (exit 1) |
 | Config | `CLAUDE_CODE_PROJECT`, `CLAUDE_CODE_PEOPLE`, `CLAUDE_CODE_MODEL`, `T3_BIN` | Work copy registered as a T3 project; face ids; model slug; `t3` path |
@@ -101,3 +101,4 @@ pytest tests/test_claude_code.py -v
 |------|--------|
 | 2026-12-02 | Initial implementation. |
 | 2026-12-02 | New stories by voice (`story` action, the new-story skill, `story_build.py --check` and `--card`). |
+| 2026-12-02 | The duplicate check: `story_build.py --list` and a first skill step that reads what Reachy has. |

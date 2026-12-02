@@ -341,6 +341,7 @@ async def test_a_story_request_follows_the_new_story_skill(tmp_path: Path, _pare
     assert command[command.index("--title") + 1] == "Reachy story: quiero un cuento nuevo de dinosaurios"
     assert "for a new story" in message and ".claude/skills/new-story/SKILL.md" in message
     assert "game-data/stories" in message and "REACHY" in message
+    assert "story_build.py --list" in message  # what he already has is checked before anything is made
     status = await tool(deps, action="status")
     assert status["changes"][0] == {
         "title": "quiero un cuento nuevo de dinosaurios",

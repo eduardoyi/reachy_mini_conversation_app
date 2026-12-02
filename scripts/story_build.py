@@ -9,6 +9,7 @@ run this on the laptop, then copy ``<out>`` to the Mac mini's game-data/stories)
 Usage:
   uv run python scripts/story_build.py --design narrator            # 3 voice previews per role to listen to
   uv run python scripts/story_build.py --save narrator 2            # keep preview 2 as the role's voice
+  uv run python scripts/story_build.py --list                       # every story Richie has and the tale it retells
   uv run python scripts/story_build.py tres_cerditos --cost         # what recording would cost, nothing made
   uv run python scripts/story_build.py tres_cerditos                # record what is missing, make the sounds
   uv run python scripts/story_build.py tres_cerditos --play es      # one wav of the whole story to listen to
@@ -423,6 +424,19 @@ def _heard_words(text: str) -> list[str]:
     return re.sub(r"[^a-z ]+", " ", text).split()
 
 
+def list_stories() -> None:
+    """Print every story with its titles and the header comment naming the tale it retells, to avoid duplicates."""
+    for path in sorted(STORIES_DIR.glob("*/story.yaml")):
+        story = load_story(path)
+        header = []
+        for text in path.read_text(encoding="utf-8").splitlines()[1:]:
+            if not text.startswith("#"):
+                break
+            header.append(text.lstrip("#").strip())
+        print(f"{story.key}: {story.title['es']} / {story.title['it']}")
+        print(f"  {' '.join(header)}")
+
+
 async def check(story: Story, out: Path) -> None:
     """Transcribe every clip of the story with Whisper and print the ones least like their line (about $0.05 each 100).
 
@@ -614,6 +628,7 @@ def main() -> None:
     parser.add_argument(
         "--turnaround", action="store_true", help="sheets: turnarounds from the single sheets; pictures: free poses"
     )
+    parser.add_argument("--list", action="store_true", help="every story there is, and the tale it retells")
     parser.add_argument("--check", action="store_true", help="transcribe every clip and list the worst matches")
     parser.add_argument("--card", action="store_true", help="make the admin app's colour card from the cover")
     parser.add_argument("--redo", nargs="*", default=[], metavar="ID", help="draw these sheets or scenes again")
@@ -624,6 +639,8 @@ def main() -> None:
         return design(args.design)
     if args.save:
         return save(args.save[0], int(args.save[1]))
+    if args.list:
+        return list_stories()
     if args.sheets is not None:
         return asyncio.run(sheets(args.sheets, set(args.redo), args.style, args.turnaround))
     if not args.story:
