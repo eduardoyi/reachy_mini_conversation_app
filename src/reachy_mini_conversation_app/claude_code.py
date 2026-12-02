@@ -53,6 +53,9 @@ WORKING, NEEDS_PHONE, QUESTION, READY, DONE, DEPLOYED, FAILED = (
     "deployed",
     "failed",
 )
+# Thread titles in T3, by kind of request.
+TITLE: Final[str] = "Reachy: "
+STORY_TITLE: Final[str] = "Reachy story: "
 FINISHED: Final[frozenset[str]] = frozenset({DONE, DEPLOYED, FAILED})
 
 # Said when Claude gave no line of his own.
@@ -105,6 +108,12 @@ Commit on {branch} and push it: `git push -u origin {branch}`.
 status "ready" (committed and pushed), "question" (speak is your question) or "failed" (speak says why). \
 speak is what Reachy says aloud: one or two short sentences in the language of the request, no code, file names \
 or links. For "ready", say in plain words what will change."""
+
+_STORY = """This is a request for a new story for Richie's story mode, not a code change. Follow the new-story skill \
+(.claude/skills/new-story/SKILL.md) from start to end. Ask what you need first, one short spoken question per \
+turn, as it says; when you have it, write, record, draw and check the story, and push your branch.
+Recording and drawing write into ~/.local/share/reachy/game-data/stories/, which is allowed; nothing else outside \
+this worktree."""
 
 _DEPLOY = """{name} asked Reachy, by voice, to deploy this change, and confirmed it. Deploy it now:
 1. `git fetch origin && git rebase origin/main`; if the rebase brought in other changes, rerun the tests you \
@@ -167,18 +176,23 @@ class ClaudeCode:
 
     # Requests from the tool
 
-    def request(self, text: str, context: str, person: str, language: str = "") -> Job | None:
-        """Start a thread for ``text`` (in ``language``, else guessed); return its job, or None if T3 failed."""
+    def request(self, text: str, context: str, person: str, language: str = "", *, story: bool = False) -> Job | None:
+        """Start a thread for ``text`` (in ``language``, else guessed); return its job, or None if T3 failed.
+
+        A ``story`` request asks for a new story for story mode, made by the new-story skill.
+        """
         stamp = datetime.fromtimestamp(self._clock()).strftime("%Y%m%d-%H%M")
         slug = "-".join(normalize(text).split()[:5])[:40].strip("-") or "change"
-        branch = f"reachy/{stamp}-{slug}"
-        title = "Reachy: " + " ".join(text.split())[:60]
+        branch = f"reachy/{'story-' if story else ''}{stamp}-{slug}"
+        title = (STORY_TITLE if story else TITLE) + " ".join(text.split())[:60]
         name = person.title()
+        asked = "for a new story" if story else "for a change to Reachy himself"
         message = (
-            f"{name} asked Reachy, by voice, for a change to Reachy himself. Their words, verbatim:\n"
+            f"{name} asked Reachy, by voice, {asked}. Their words, verbatim:\n"
             f'"""{text}"""\n'
             + (f"What was going on, as Reachy tells it: {context}\n" if context else "")
             + "\n"
+            + (_STORY + "\n\n" if story else "")
             + _RULES.format(branch=branch)
         )
         output = self._t3_json(

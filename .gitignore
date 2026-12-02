@@ -38,8 +38,9 @@ coverage.xml
 *.swp
 *.swo
 
-# AI tooling
-.claude/
+# AI tooling (project skills are shared)
+.claude/*
+!.claude/skills/
 
 # Security
 *.key

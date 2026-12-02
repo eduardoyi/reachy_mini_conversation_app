@@ -14,6 +14,10 @@ Usage:
   uv run python scripts/story_build.py tres_cerditos --play es      # one wav of the whole story to listen to
   uv run python scripts/story_build.py --sheets                     # character sheets (stories/cast/) to approve
   uv run python scripts/story_build.py tres_cerditos --pictures     # the scenes, drawn from the sheets
+  uv run python scripts/story_build.py tres_cerditos --check        # Whisper hears every clip; worst matches first
+  uv run python scripts/story_build.py tres_cerditos --card         # the admin app's colour card, from the cover
+
+How to make a new story end to end: .claude/skills/new-story/SKILL.md.
 
 Pictures (story_pictures.py): each character's sheet is drawn once from its look in cast.yaml and kept in the repo
 (``stories/cast/<role>.png``); every scene is an edit with the sheets of the characters in it as references. Drawings
@@ -27,9 +31,11 @@ import re
 import json
 import base64
 import asyncio
+import difflib
 import hashlib
 import argparse
 import subprocess
+import unicodedata
 from pathlib import Path
 
 import yaml
@@ -403,6 +409,63 @@ async def _image(ai: AsyncOpenAI, prompt: str, size: str, references: list[Path]
     raise RuntimeError(f"no image model available: {last}")
 
 
+CHECK_SHOWN = 30
+CARD_SIZE = (768, 512)
+CARD_PROMPT = (
+    "Recolour this exact drawing in soft, warm, full colour, as a hand-drawn children's animated film still: keep "
+    "every line, character, pose and the composition exactly as they are, only add gentle natural colours."
+)
+ADMIN_CARDS = STORIES_DIR.parent / "static" / "admin" / "games"
+
+
+def _heard_words(text: str) -> list[str]:
+    text = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    return re.sub(r"[^a-z ]+", " ", text).split()
+
+
+async def check(story: Story, out: Path) -> None:
+    """Transcribe every clip of the story with Whisper and print the ones least like their line (about $0.05 each 100).
+
+    Sounds the kids make ("bzzz", "muuu"), sneezes and held vowels always score low; read those and judge.
+    """
+    ai, gate, cast = AsyncOpenAI(), asyncio.Semaphore(8), load_cast()
+    voice = StoryVoice(out / story.key, cast)
+    jobs = [(line, language) for line in story.lines() for language in LANGUAGES]
+
+    async def one(line: Line, language: str) -> tuple[float, str, str, str, str]:
+        path = voice.path(line, language)
+        if not path.exists():
+            return 0.0, language, line.who, shown(line.tagged(language)), "(not recorded)"
+        async with gate:
+            with path.open("rb") as audio:
+                heard = (await ai.audio.transcriptions.create(model="whisper-1", file=audio, language=language)).text
+        want = shown(line.tagged(language))
+        return (
+            difflib.SequenceMatcher(None, _heard_words(want), _heard_words(heard)).ratio(),
+            language,
+            line.who,
+            want,
+            heard,
+        )
+
+    results = sorted(await asyncio.gather(*(one(line, language) for line, language in jobs)))
+    print(f"{len(results)} clips; the {min(CHECK_SHOWN, len(results))} least like their line:")
+    for score, language, who, want, heard in results[:CHECK_SHOWN]:
+        print(f"{score:.2f} | {language} | {who} | {want} | {heard}")
+
+
+async def card(story: Story, out: Path) -> None:
+    """Recolour the story's cover drawing into the admin app's card (static/admin/games/<key>.webp)."""
+    cover = out / story.key / "pictures" / "cover.png"
+    if not cover.exists():
+        raise SystemExit(f"no cover drawing yet: {cover} (run --pictures first)")
+    data, _ = await _image(AsyncOpenAI(), CARD_PROMPT, "1536x1024", [cover], "high")
+    path = ADMIN_CARDS / f"{story.key}.webp"
+    with Image.open(io.BytesIO(data)) as image:
+        image.convert("RGB").resize(CARD_SIZE, Image.Resampling.LANCZOS).save(path, quality=82)
+    print(path, path.stat().st_size, "bytes; look at it, and name it shorter (art: in admin.js) if a path test fails")
+
+
 def _png(data: bytes) -> bytes:
     with Image.open(io.BytesIO(data)) as image:
         out = io.BytesIO()
@@ -551,6 +614,8 @@ def main() -> None:
     parser.add_argument(
         "--turnaround", action="store_true", help="sheets: turnarounds from the single sheets; pictures: free poses"
     )
+    parser.add_argument("--check", action="store_true", help="transcribe every clip and list the worst matches")
+    parser.add_argument("--card", action="store_true", help="make the admin app's colour card from the cover")
     parser.add_argument("--redo", nargs="*", default=[], metavar="ID", help="draw these sheets or scenes again")
     args = parser.parse_args()
     load_dotenv(find_dotenv(usecwd=True))
@@ -568,6 +633,10 @@ def main() -> None:
         return cost(story, out)
     if args.play:
         return play(story, out, args.play)
+    if args.check:
+        return asyncio.run(check(story, out))
+    if args.card:
+        return asyncio.run(card(story, out))
     if args.pictures:
         return asyncio.run(pictures(story, out, set(args.redo), args.style, args.turnaround))
     asyncio.run(build(story, out))

@@ -84,6 +84,10 @@ choice ("la casa roja") as its own pre-recorded take.
 
 ## Story files
 
+**Making a new story:** follow the new-story skill, `.claude/skills/new-story/SKILL.md` (what to ask, write,
+record, draw, check and deploy). Eduardo or Adriana can also ask Reachy by voice ("Richie, hazme un cuento nuevo"),
+which starts a Claude thread on the Mac mini that follows it ([claude-code.md](../features/claude-code.md)).
+
 One folder per story under `src/reachy_mini_conversation_app/stories/<key>/`, with `story.yaml` and a cover
 picture for the app. The cast's voices live in one shared `stories/cast.yaml`, so the wolf sounds the same in
 every story he's in. ElevenLabs voices are multilingual, so one voice covers both languages.

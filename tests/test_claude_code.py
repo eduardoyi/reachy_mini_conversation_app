@@ -98,6 +98,7 @@ def test_a_request_starts_a_thread_on_its_own_branch_with_the_words_and_rules(t3
     assert '"""haz que digas buenas noches a los niños"""' in message
     assert "Adriana asked" in message and "acabamos de jugar" in message
     assert "never push to main" in message and "REACHY" in message
+    assert "new-story" not in message and command[command.index("--title") + 1].startswith("Reachy: ")
 
 
 def test_a_ready_change_is_announced_once_in_claudes_words(t3: FakeT3, tmp_path: Path) -> None:
@@ -323,6 +324,38 @@ async def test_status_lists_open_changes_without_the_camera(tmp_path: Path, _par
 
     assert result["changes"][0]["title"] == "add a song" and result["changes"][0]["state"] == "working"
     assert len(t3.calls) == calls
+
+
+@pytest.mark.asyncio
+async def test_a_story_request_follows_the_new_story_skill(tmp_path: Path, _parents: None) -> None:
+    """'story': a thread on a story branch whose message points Claude at the skill; status names it a story."""
+    t3 = FakeT3()
+    deps = _tool_deps(tmp_path, t3, "eduardo")
+    tool = ClaudeCodeTool()
+
+    result = await tool(deps, action="story", text="quiero un cuento nuevo de dinosaurios", language="es")
+
+    assert result["status"] == "started" and "question" in result["note"]
+    command, message = t3.calls[0], t3.inputs[0] or ""
+    assert command[command.index("--branch") + 1].startswith("reachy/story-")
+    assert command[command.index("--title") + 1] == "Reachy story: quiero un cuento nuevo de dinosaurios"
+    assert "for a new story" in message and ".claude/skills/new-story/SKILL.md" in message
+    assert "game-data/stories" in message and "REACHY" in message
+    status = await tool(deps, action="status")
+    assert status["changes"][0] == {
+        "title": "quiero un cuento nuevo de dinosaurios",
+        "kind": "story",
+        "state": "working",
+        "last_news": "",
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_kid_cannot_order_a_story(tmp_path: Path, _parents: None) -> None:
+    """Stories go through the same face check as changes."""
+    t3 = FakeT3()
+    result = await ClaudeCodeTool()(_tool_deps(tmp_path, t3, "enzo"), action="story", text="un cuento de piratas")
+    assert "Only Eduardo or Adriana" in result["error"] and t3.calls == []
 
 
 @pytest.mark.asyncio

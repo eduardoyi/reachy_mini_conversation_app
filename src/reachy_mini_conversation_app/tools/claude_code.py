@@ -4,7 +4,7 @@ import logging
 from typing import Any, Final
 
 from reachy_mini_conversation_app.config import config
-from reachy_mini_conversation_app.claude_code import READY, FINISHED, QUESTION
+from reachy_mini_conversation_app.claude_code import READY, TITLE, FINISHED, QUESTION, STORY_TITLE
 from reachy_mini_conversation_app.quick_commands import CALLER_CHECK_S, CALLER_CHECK_INTERVAL_S
 from reachy_mini_conversation_app.whatsapp_calls import allowed_person_in_front
 from reachy_mini_conversation_app.tools.core_tools import Tool, ToolDependencies
@@ -27,16 +27,18 @@ class ClaudeCode(Tool):
         "Adriana may use it (the camera checks; kids "
         "cannot). action 'request': they ask for something to add, fix or improve in you; pass their words "
         "verbatim, plus a short note on what was going on if it helps ('that game' -> which game). "
-        "'answer': they answer a question Claude asked. 'status': how the changes are going. "
+        "'story': they ask for a new story to be made for your story mode (not to hear one you already have); "
+        "pass their words verbatim; Claude may ask questions first (which story, how to soften it), and you will "
+        "read them out. 'answer': they answer a question Claude asked. 'status': how the changes are going. "
         "'deploy': put a finished change live; call it first without confirmed, ask them to confirm the change "
         "it names, and call again with confirmed=true only after a clear yes. Deploying restarts you."
     )
     parameters_schema: dict[str, Any] = {
         "type": "object",
         "properties": {
-            "action": {"type": "string", "enum": ["request", "answer", "status", "deploy"]},
-            "text": {"type": "string", "description": "request/answer: the person's words, verbatim."},
-            "context": {"type": "string", "description": "request: what was going on, in one sentence."},
+            "action": {"type": "string", "enum": ["request", "story", "answer", "status", "deploy"]},
+            "text": {"type": "string", "description": "request/story/answer: the person's words, verbatim."},
+            "context": {"type": "string", "description": "request/story: what was going on, in one sentence."},
             "which": {"type": "string", "description": "answer/deploy: words naming the change, if several."},
             "confirmed": {"type": "boolean", "description": "deploy: true only after they confirmed."},
             "language": {"type": "string", "enum": ["en", "es", "it", "pt"], "description": "The language you speak."},
@@ -68,17 +70,23 @@ class ClaudeCode(Tool):
             }
         text = " ".join(str(kwargs.get("text") or "").split())
         which = str(kwargs.get("which") or "")
-        if action == "request":
+        if action in ("request", "story"):
             if not text:
                 return {"error": "Pass what they asked for, verbatim, in text."}
             context, language = str(kwargs.get("context") or ""), str(kwargs.get("language") or "")
-            job = await asyncio.to_thread(link.request, text, context, person, language)
+            story = action == "story"
+            job = await asyncio.to_thread(link.request, text, context, person, language, story=story)
             if job is None:
                 return {"error": "Claude could not be reached.", "instruction": "Say so briefly."}
             return {
                 "status": "started",
-                "note": "Say in a few words that Claude is on it and you will tell them when it is ready. "
-                "They can follow it in T3 on their phone.",
+                "note": "Say in a few words that Claude is on it"
+                + (
+                    ", may ask them a question or two first, and that a new story takes about half an hour"
+                    if story
+                    else ""
+                )
+                + " and you will tell them when it is ready. They can follow it in T3 on their phone.",
             }
         if action == "answer":
             if not text:
@@ -121,7 +129,12 @@ def _status(link: Any) -> dict[str, Any]:
         return {"status": "nothing", "note": "No changes are in progress."}
     return {
         "changes": [
-            {"title": job.title.removeprefix("Reachy: "), "state": job.state, "last_news": job.speak}
+            {
+                "title": job.title.removeprefix(STORY_TITLE).removeprefix(TITLE),
+                "kind": "story" if job.title.startswith(STORY_TITLE) else "change",
+                "state": job.state,
+                "last_news": job.speak,
+            }
             for job in jobs[-5:]
         ],
         "note": f"States: working, needs_phone (Claude waits in T3 on the phone), {QUESTION} (answer by voice), "
