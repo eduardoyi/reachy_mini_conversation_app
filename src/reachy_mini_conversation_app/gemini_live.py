@@ -1852,6 +1852,11 @@ class GeminiLiveHandler(ConversationHandler):
         self.output_queue.put_nowait(AdditionalOutputs({"role": role, "content": text}))
         self._emit_transcript(role, text, bool(transcription.finished))
 
+    @property
+    def tools_running(self) -> bool:
+        """Return whether a tool Gemini called has not reported back yet."""
+        return bool(self._in_flight_tool_calls)
+
     async def _handle_tool_call(
         self,
         tool_call: types.LiveServerToolCall,

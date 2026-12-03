@@ -2416,6 +2416,7 @@ async def test_duplicate_tool_ids_in_one_extended_thinking_message_start_once(
 
     start_tool.assert_awaited_once()
     assert len(handler._in_flight_tool_calls) == 1
+    assert handler.tools_running
     await handler._handle_tool_result(
         ToolNotification(
             id="call-a",
@@ -2427,6 +2428,7 @@ async def test_duplicate_tool_ids_in_one_extended_thinking_message_start_once(
         session,
         1,
     )
+    assert not handler.tools_running
     await handler.shutdown()
 
 

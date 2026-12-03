@@ -92,6 +92,11 @@ class ConversationHandler(AsyncStreamHandler, ABC):
         return self._interaction_busy
 
     @property
+    def tools_running(self) -> bool:
+        """Return whether a tool call from the provider is still running (providers that track them say so)."""
+        return False
+
+    @property
     def playback_active(self) -> bool:
         """Return whether local playback is currently consuming provider output."""
         return self._playback_until > time.monotonic()

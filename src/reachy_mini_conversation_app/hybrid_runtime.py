@@ -4083,17 +4083,19 @@ class HybridRuntime:
                 logger.debug("Follow-up window hint failed: %s", type(error).__name__)
         if self._playback_is_active_locked(now) or not self._active_handler.output_queue.empty():
             return False
+        # Models without an interaction status (Gemini 4 Live) only say a tool is running by not answering yet.
+        busy = self._interaction_busy or getattr(self._active_handler, "tools_running", False) is True
         replied_at = self._replied_at_locked()
         if replied_at <= self._last_user_turn_at:
             # People have spoken since his last reply (or since the wake) and he has not answered.
             unanswered_for = now - self._user_turn_started_at
             if unanswered_for >= 2 * window:
                 return True  # busy and transcripts can both stick while a room keeps talking
-            if self._interaction_busy or self._user_speaking:
+            if busy or self._user_speaking:
                 return False  # thinking, running a tool, or someone is mid-sentence
             return unanswered_for >= window and now - self._last_user_turn_at >= self._FOLLOW_UP_SPEECH_GAP_S
         silent_for = now - replied_at
-        if self._interaction_busy and silent_for < 2 * window:
+        if busy and silent_for < 2 * window:
             return False  # he said "let me check" and is still working
         speech_start = self._last_user_speech_start_at
         if speech_start > replied_at and silent_for < 2 * window:

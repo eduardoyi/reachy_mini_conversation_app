@@ -98,6 +98,8 @@ class TranscriptOnFrameProcessor(FakeLocalProcessor):
 class FakeHandler(ConversationHandler):
     """Long-lived provider fake with observable lifecycle counters."""
 
+    tools_running = False  # set by a test to stand for a tool Gemini called that has not reported back
+
     def __init__(
         self,
         *,
@@ -3510,6 +3512,27 @@ async def test_follow_up_window_waits_while_reachy_is_working_and_restarts_after
     runtime._on_handler_interaction_busy(handler, generation, False)
     runtime.note_playback_queued(2.0)  # the answer, t=18..20
     clock.advance(14)  # t=32: 12 s after the answer
+    assert not await runtime.check_inactivity()
+    clock.advance(4)
+    assert await runtime.check_inactivity()
+    await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_a_running_tool_holds_the_follow_up_window_without_a_busy_status() -> None:
+    """Gemini 4 Live sends no busy status: a tool still running (an 8 s face check) must not be cut off."""
+    clock = FakeClock()
+    runtime, handler = _follow_up_session(clock)
+    assert await runtime.activate()  # t=0: the wake request is the first turn
+    handler.set_connected(True)
+
+    clock.advance(7.5)  # t=7.5: Gemini calls claude_code, which looks for Eduardo for up to 8 s
+    handler.tools_running = True
+    clock.advance(8)  # t=15.5: unanswered past the window, but the tool has not reported back
+    assert not await runtime.check_inactivity()
+    handler.tools_running = False
+    runtime.note_playback_queued(2.0)  # "Claude is on it", t=15.5..17.5
+    clock.advance(14)  # t=29.5: 12 s after the answer
     assert not await runtime.check_inactivity()
     clock.advance(4)
     assert await runtime.check_inactivity()
