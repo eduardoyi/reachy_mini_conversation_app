@@ -16,6 +16,7 @@ default_tools = [
   "spotify_control",
   "get_weather",
   "get_time",
+  "phrase_of_the_day",
 ]
 +++
 

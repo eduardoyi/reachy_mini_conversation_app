@@ -196,6 +196,9 @@ From 7:00 to 10:00 local time the resting card is the morning page instead of "�
 - **Failures:** no `HOME_LOCATION` or a failed first forecast leaves the weather out; a failed half-hourly
   forecast keeps the page already up; a failed drawing leaves the picture out for the day. Logs carry neither
   the forecast nor the phrase.
+- **Asking Reachy:** "¿Cuál es la frase del día?" calls `phrase_of_the_day` (`tools/phrase_of_the_day.py`,
+  household profile), which returns `phrase_for(date.today())` in Spanish and Italian, so Reachy says the same
+  phrase the screen shows, at any hour of the day.
 - **Cost:** one drawing per new phrase (60 in all, then cached); the forecast is free.
 - **Off switch:** `DISPLAY_MORNING_PAGE=0`, also in the admin app (Settings → "Morning page"). Needs
   `TRMNL_ENABLED`.
@@ -500,6 +503,7 @@ TRMNL device API, as served (firmware 1.8.17 checked):
 | `tests/test_now_playing.py` | A writing screen holds through new songs; track and episode parsing; other devices and empty players ignored; covers only from `i.scdn.co` over https; each new song gets the card once, covers cached; the next look at the song's end; no idle return during a long track; requested screens hold during the conversation, then return at the next song or after 2 minutes; 2 minutes after the music stops; nothing playing leaves screens alone; "what song is this"; a missing cover; `refresh_soon`; the Spotify fetch (token, episodes, 204); the watcher needs the screen, the switch and Spotify |
 | `tests/tools/test_magazine_cover.py` | The cover is shown for 10 minutes like a photo and kept with outcome `magazine`; the next cover is the next issue; no screen, camera, headline or picture each says why and keeps nothing; a busy photo with emoji and curly quotes still fits the TRMNL; the issue line |
 | `tests/test_morning_page.py` | Consecutive days never share a phrase, every phrase has both languages; the page fits the TRMNL for every weather picture; 7:00 shows it, 10:00 restores his card once; the temperature now is redrawn every half hour, the drawing fetched once, a failed refresh keeps the page; privacy keeps its card and the page returns after; no weather or no drawing still shows the page; the watcher needs the screen and the switch |
+| `tests/tools/test_phrase_of_the_day.py` | Asked on a given day, `phrase_of_the_day` returns the Spanish and Italian the morning page drew that day |
 | `tests/test_window_planes.py` | The window file wraps bearings past north and interpolates the rooftops, nothing outside the view; malformed files refused; look angles; feed parsing (GNSS height less the geoid, pressure fallback, ground and position-less dropped, climb rate); in view now, coming within 30 s, flying away; hidden behind rooftops, south, too far; Spanish routes and card words in metres; short airline names; the path ahead across the view, stopping at its edge; drawing subjects per type and livery; aircraft records named without repeating the maker or shouting; lower-case city particles; unknown aircraft; an unlisted type named from its record and drawn, a bare code not, a listed one never looked up; the feed asked at the window rounded to ~1 km; 404 routes; the card goes up once per plane and the route is asked once; a minute's tail then the resting card; the current plane keeps the screen, the next one follows; an approaching plane shows early with its height and distance once in view; a much closer plane takes over; one card per pass; other owners never replaced and the feed not asked; the plane returns after a requested screen goes home; privacy; a failed feed; a new drawing made once and the card redrawn with it; the day's count and stamp; requests spread over the rest of the watch by the allowance left; planes moved between answers come into view; nothing asked at night; a 429 waits for Retry-After; the key sent as `x-api-key` and the allowance read from the headers |
 | `tests/tools/test_spotify_control.py` | Pause, next and resume refresh the screen; rejected commands do not |
 | `tests/test_config.py` | `TRMNL_*` parsing and fallbacks |
@@ -543,6 +547,9 @@ through a spoken conversation.
   projected in between.
 - 2026-11-15: Richie magazine (`magazine_cover`): the framed burst photo as a magazine cover with a headline and cover
   lines Gemini writes, an issue number, kept in the gallery, not sent anywhere. Not yet tried by voice.
+
+- 2026-12-03: Reachy can say the phrase of the day when asked (`phrase_of_the_day`), the same one the morning page
+  shows. Asked for by voice. Not yet tried by voice.
 
 - 2026-12-02: The morning page's word of the day became a phrase of the day, in Spanish and Italian instead of
   European Portuguese, as Eduardo asked by voice. The 60 phrases are new scenes, so each makes one new drawing.
