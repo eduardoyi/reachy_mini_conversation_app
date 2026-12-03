@@ -49,6 +49,7 @@ TAIL_S: Final[float] = 2.0
 OWN_VOICE_TAIL_S: Final[float] = 0.3
 _FRAME_S: Final[float] = 0.03
 _PAUSE_S: Final[float] = 0.6
+_BLIP_S: Final[float] = 0.25  # louder stretches shorter than this are clicks and knocks, not speech
 
 
 @dataclass(frozen=True)
@@ -225,7 +226,9 @@ class VoiceIdentity:
             return None
         pcm = np.concatenate([chunk for chunk, _ in recent])
         usable = np.concatenate([np.full(len(chunk), not own) for chunk, own in recent])
-        spans = speech_spans(pcm, usable)
+        # A click after the sentence must not hide it; a short word ("¡sí!") still counts as the last thing said.
+        blip = _BLIP_S * SAMPLE_RATE
+        spans = [(start, end) for start, end in speech_spans(pcm, usable) if end - start >= blip]
         if not spans:
             return None
         start, end = spans[-1]

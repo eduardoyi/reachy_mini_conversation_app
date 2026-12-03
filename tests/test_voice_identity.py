@@ -152,6 +152,31 @@ def test_only_the_last_thing_said_is_checked(voices: Path) -> None:
     assert 1.2 < embedder.lengths[-1] < 2.0
 
 
+def test_a_click_after_the_request_does_not_hide_it(voices: Path) -> None:
+    """2026-12-03: 30 ms knocks in the 5 s before the tool call left 'no clear speech'; the sentence counts."""
+    service, embedder, clock = _service(voices, EDUARDO)
+    _play(service, clock, 1.0, loud=False)
+    _play(service, clock, 3.0, loud=True)
+    for _ in range(3):
+        _play(service, clock, 1.5, loud=False)
+        _play(service, clock, 0.04, loud=True)
+    _play(service, clock, 0.5, loud=False)
+    match = service.who_spoke(PARENTS)
+    assert match is not None and match.person_id == "eduardo"
+    assert 2.5 < embedder.lengths[0] < 3.5
+
+
+def test_a_short_word_after_a_parent_is_still_the_last_thing_said(voices: Path) -> None:
+    """Eduardo asks, then a kid shouts '¡sí!': too short to check, so the camera decides, not Eduardo's voice."""
+    service, embedder, clock = _service(voices, EDUARDO)
+    _play(service, clock, 1.0, loud=False)
+    _play(service, clock, 3.0, loud=True)
+    _play(service, clock, 1.5, loud=False)
+    _play(service, clock, 0.5, loud=True)
+    _play(service, clock, 0.5, loud=False)
+    assert service.who_spoke(PARENTS) is None and embedder.lengths == []
+
+
 def test_old_speech_is_forgotten(voices: Path) -> None:
     """Only the last few seconds are kept in memory: speech from long ago passes nobody."""
     service, embedder, clock = _service(voices, EDUARDO)
