@@ -46,7 +46,7 @@ non-game conversations would get at least one gesture; Gemini called `play_emoti
 5. [x] Config, `.env.example`, README, feature doc, tests.
 6. [ ] Full suite (done: 3667 passed, 4 skipped), deploy, watch the live log ("Gesture … starts in", "Gesture skipped").
 7. [x] Reactions to what people say: why they misfired (below), fixed with two rules and an answer-first guard.
-8. [ ] Deploy reactions (ask Eduardo: it restarts Reachy), then check "Reaction …" log lines against the records.
+8. [x] Deploy reactions (2026-12-02 23:59, `d7daa12`). [ ] Check "Reaction …" log lines against the records.
 
 ## Why reactions misfired (2026-12-02)
 
@@ -88,4 +88,4 @@ tests, and a real-model smoke run on the mini. Live check by log after deploy.
 - 2026-12-02: Offline check above. Eduardo approved: build, keep negative gestures, deploy and enable, then look
   into reactions. Built and tested; real model 0.42 s load, ~3 ms a sentence, Italian works too. Full suite 3667
   passed, 4 skipped. Deployed 23:48 (`a3d00ff`); app back up with no errors.
-- 2026-12-02: Reactions analysed (above) and built behind `GESTURES_REACT_ENABLED` (default on); not deployed yet.
+- 2026-12-02: Reactions analysed (above) and built behind `GESTURES_REACT_ENABLED` (default on); deployed 23:59 (`d7daa12`), app back up with no errors.
