@@ -252,7 +252,7 @@ count ("Nº 23 de hoy") and the place. Plan: [window-planes.md](../plans/window-
   callsigns, so a route is dropped (the airline kept) when flying via the plane's position would add more than
   200 km plus 10% of the direct line between the two airports. Routes without airport positions are trusted.
 - **Lisbon end** (`lisbon_end`): a plane below 2,500 m within 25 km of Lisbon airport that is climbing (2 m/s or
-  more) has just left it, one descending is about to land. When the route is missing or dropped, the card shows
+  more) has just left it; one descending below 5,000 m within 40 km is about to land. When the route is missing or dropped, the card shows
   "desde Lisboa" or "a Lisboa" (the small word in grey) instead of nothing.
 - **Routes log** (`routes.jsonl` in the planes folder): one line per card with the callsign, registration, the
   route adsbdb gave, whether it was trusted, missing ("none") or dropped ("off_route"), the Lisbon end, position,
@@ -524,6 +524,10 @@ through a spoken conversation.
 
 ## Changelog
 
+- 2026-12-03: first morning of the routes log: 109 cards, 91 routes trusted, 11 dropped as off route, 7 missing;
+  11 of the 18 got "desde Lisboa". Landings now count from 5,000 m and 40 km (two descending arrivals at 4,100-4,600 m
+  were left blank), and adsbdb's city names lose airport districts and "Island" ("Arnavutköy, Istanbul" is
+  Estambul, "Lanzarote Island" Lanzarote) with a few more Spanish names (Los Ángeles, Cracovia, Dublín, Mindelo).
 - 2026-12-02: a missing or dropped route falls back to "desde Lisboa" / "a Lisboa" for planes just off or about
   to land on Lisbon's runway; every card's route is logged to `planes/routes.jsonl` to count how often routes are
   missing or wrong.

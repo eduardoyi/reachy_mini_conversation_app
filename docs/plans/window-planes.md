@@ -160,3 +160,8 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
   log started on the mini, to count missing and wrong routes for a few days before deciding on AirLabs. AirLabs'
   Flights API can be filtered by `hex` and returns `dep_iata`/`arr_iata` (marked free in its docs); its plan
   limits are only shown after signing up (third-party listings say 1,000 queries a month, personal use).
+- 2026-12-03: routes log, 07:00-12:47: 109 cards (~19 an hour); 91 trusted, 11 off route (all departures or
+  arrivals whose callsign route could not pass here), 7 missing. "desde Lisboa" filled 11 of the 18; of the 7 left,
+  two were arrivals descending above the 2,500 m limit (now 5,000 m within 40 km for landings), two cruising
+  overflights, two level near the airport. AirLabs for every missing or wrong route would be ~1,600 a month (over
+  the free tier); for the ones still blank, ~300-600. Decision deferred until more days are logged.

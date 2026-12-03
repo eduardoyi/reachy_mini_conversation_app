@@ -12,6 +12,7 @@ named from adsbdb's aircraft record.
 Logs name flights only at debug level.
 """
 
+import re
 import json
 import math
 import time
@@ -63,6 +64,10 @@ LISBON_AIRPORT = (38.7813, -9.1359)
 NEAR_AIRPORT_M = 25_000.0  # a plane this close to the airport, low and climbing, has just left it
 LOW_M = 2_500.0
 CLIMBING_MPS = 2.0  # about 400 ft a minute
+# Arrivals start down further out: Lufthansa and easyJet descending at 4,100-4,600 m 8-20 km away and a Star Air
+# freighter at 3,700 m 32 km away were left without a route on 2026-12-03
+LANDING_LOW_M = 5_000.0
+LANDING_NEAR_M = 40_000.0
 ROUTES_LOG = "routes.jsonl"  # in the planes folder: each card's route and whether it was trusted
 FAR_M = 10_000.0  # beyond this (in a straight line) a plane is a dot or a contrail: 37 m at 10 km is 0.2°
 DARK_SUN_DEG = -6.0  # civil dusk: after it only a plane's lights show
@@ -309,6 +314,13 @@ CITY_NAMES = {
     "Bogota": "Bogotá",
     "Panama City": "Ciudad de Panamá",
     "Belem": "Belém",
+    "Los Angeles": "Los Ángeles",
+    "Krakow": "Cracovia",
+    "Kraków": "Cracovia",
+    "Montréal": "Montreal",
+    "Dublin": "Dublín",
+    "Alava": "Vitoria",
+    "São Pedro": "Mindelo",  # Cesária Évora airport, in São Pedro on São Vicente
 }
 
 
@@ -493,9 +505,14 @@ def parse_route(body: Any) -> Route | None:
 
     def city(end: Any) -> str:
         name = str(end.get("municipality") or "") if isinstance(end, dict) else ""
-        # adsbdb capitalises every word ("Belo Horizonte", but also "Santa Cruz De La Sierra").
+        # adsbdb adds the airport's district ("Agadir (Temsia)", "Toulouse/Blagnac", "Arnavutköy, Istanbul") and
+        # "Island" ("Lanzarote Island"); the city is the rest.
+        name = re.sub(r"\s*\(.*?\)", "", name).split("/")[0].split(",")[-1].strip()
+        name = re.sub(r"\s+Island$", "", name)
+        # It capitalises every word ("Belo Horizonte", but also "Santa Cruz De La Sierra"); a first word stays.
         name = " ".join(
-            word.lower() if word in ("De", "Da", "Do", "Del", "La", "Las", "Los") else word for word in name.split()
+            word.lower() if index and word in ("De", "Da", "Do", "Del", "La", "Las", "Los") else word
+            for index, word in enumerate(name.split())
         )
         return CITY_NAMES.get(name, name)
 
@@ -618,14 +635,10 @@ def sighting(window: Window, aircraft: Aircraft, moment: datetime) -> tuple[str,
 
 def lisbon_end(aircraft: Aircraft) -> str:
     """Return "origin" for a plane just off Lisbon's runway, "destination" for one about to land there, else ""."""
-    if (
-        aircraft.altitude_m > LOW_M
-        or _ground_m(LISBON_AIRPORT, (aircraft.latitude, aircraft.longitude)) > NEAR_AIRPORT_M
-    ):
-        return ""
-    if aircraft.climb_mps >= CLIMBING_MPS:
+    away = _ground_m(LISBON_AIRPORT, (aircraft.latitude, aircraft.longitude))
+    if aircraft.climb_mps >= CLIMBING_MPS and aircraft.altitude_m <= LOW_M and away <= NEAR_AIRPORT_M:
         return "origin"
-    if aircraft.climb_mps <= -CLIMBING_MPS:
+    if aircraft.climb_mps <= -CLIMBING_MPS and aircraft.altitude_m <= LANDING_LOW_M and away <= LANDING_NEAR_M:
         return "destination"
     return ""
 

@@ -192,6 +192,28 @@ def test_routes_name_the_cities_in_spanish() -> None:
     assert parse_route({"response": "unknown callsign"}) is None
 
 
+def test_adsbdb_city_names_lose_their_districts_and_islands() -> None:
+    """The airport's district, "Island" and a wrongly lower-cased first word are cleaned up before translating."""
+
+    def city(name: str) -> str:
+        route = parse_route({"response": {"flightroute": {"origin": {"municipality": name}, "destination": {}}}})
+        assert route is not None
+        return route.origin
+
+    assert city("Arnavutköy, Istanbul") == "Estambul"
+    assert city("Toulouse/Blagnac") == "Toulouse"
+    assert city("Agadir (Temsia)") == "Agadir"
+    assert city("Lanzarote Island") == "Lanzarote"
+    assert city("Los Angeles") == "Los Ángeles"
+    assert city("Santa Cruz De La Sierra") == "Santa Cruz de la Sierra"
+    assert (city("Kraków"), city("Montréal"), city("Dublin"), city("São Pedro")) == (
+        "Cracovia",
+        "Montreal",
+        "Dublín",
+        "Mindelo",
+    )
+
+
 def test_a_route_that_does_not_pass_here_is_another_flight() -> None:
     """A reused callsign's route (Barcelona to Larnaca on a Lisbon departure) is caught by its airports' positions."""
     body = {
@@ -220,6 +242,9 @@ def test_a_plane_low_near_the_airport_has_just_left_or_is_about_to_land() -> Non
     assert lisbon_end(_aircraft(distance_m=4800, altitude_ft=2200)) == ""
     assert lisbon_end(_aircraft(distance_m=4800, altitude_ft=20_000, geom_rate=2500)) == ""
     assert lisbon_end(_aircraft(distance_m=40_000, altitude_ft=2200, geom_rate=2500)) == ""
+    assert lisbon_end(_aircraft(distance_m=20_000, altitude_ft=15_000, geom_rate=-1000)) == "destination"
+    assert lisbon_end(_aircraft(distance_m=20_000, altitude_ft=15_000, geom_rate=1000)) == ""  # climbing that high
+    assert lisbon_end(_aircraft(distance_m=60_000, altitude_ft=12_000, geom_rate=-1000)) == ""
 
 
 def test_the_card_words_are_spanish_with_metres() -> None:
