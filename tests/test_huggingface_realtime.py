@@ -211,6 +211,58 @@ async def test_huggingface_realtime_does_not_log_conversational_payloads(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("separate_rejection", "server_finishes"), [(False, True), (True, True), (True, False)])
+async def test_response_retries_after_tracked_active_response_finishes(
+    monkeypatch: pytest.MonkeyPatch, separate_rejection: bool, server_finishes: bool
+) -> None:
+    """A rejected reply retries when the active reply finishes or times out."""
+    monkeypatch.setattr(hf_mod, "get_session_instructions", lambda _instance_path=None: "test")
+    monkeypatch.setattr(hf_mod, "get_tool_specs", lambda: [])
+    monkeypatch.setattr(hf_mod, "get_session_greeting_prompt", lambda: "")
+    monkeypatch.setattr(hf_mod, "_RESPONSE_REJECTION_RETRY_DELAY", 60.0)
+    if not server_finishes:
+        monkeypatch.setattr(hf_mod, "_RESPONSE_DONE_TIMEOUT", 0.25)
+    handler = HuggingFaceRealtimeHandler(ToolDependencies(reachy_mini=MagicMock(), movement_manager=MagicMock()))
+    handler.client = _make_fake_realtime_client()
+    connection = handler.client.realtime.connect()
+    events: asyncio.Queue[_FakeEvent] = asyncio.Queue()
+    event_handled = asyncio.Event()
+    response_finished = asyncio.Event()
+    requests: asyncio.Queue[bool] = asyncio.Queue()
+
+    async def next_event(_connection: object) -> _FakeEvent:
+        event_handled.set()
+        event = await events.get()
+        if event.type == "response.done":
+            response_finished.set()
+        return event
+
+    monkeypatch.setattr(handler.client.realtime, "connect", lambda: connection)
+    monkeypatch.setattr(type(connection), "__anext__", next_event)
+    monkeypatch.setattr(connection.response, "create", lambda: requests.put(response_finished.is_set()))
+    session = asyncio.create_task(handler._run_realtime_session())
+    try:
+        await asyncio.wait_for(event_handled.wait(), timeout=1.0)
+        await handler.say("test reply")
+        assert not await asyncio.wait_for(requests.get(), timeout=1.0)
+        event_handled.clear()
+        events.put_nowait(_FakeEvent("response.created"))
+        if separate_rejection:
+            await asyncio.wait_for(event_handled.wait(), timeout=1.0)
+            await asyncio.sleep(0)
+            event_handled.clear()
+        events.put_nowait(_FakeEvent("error", error=SimpleNamespace(code="conversation_already_has_active_response")))
+        await asyncio.wait_for(event_handled.wait(), timeout=1.0)
+        assert requests.empty()
+        if server_finishes:
+            events.put_nowait(_FakeEvent("response.done"))
+        assert await asyncio.wait_for(requests.get(), timeout=1.0) is server_finishes
+    finally:
+        session.cancel()
+        await asyncio.gather(session, return_exceptions=True)
+
+
+@pytest.mark.asyncio
 async def test_emit_skips_idle_signal_while_response_active(monkeypatch: Any) -> None:
     """Idle tools should not trigger while a response is still active."""
     movement_manager = MagicMock()

@@ -3221,7 +3221,11 @@ class HybridRuntime:
         processor = self._context_processor
         if processor is None:
             return ""
-        snapshot = self._ambient_buffer.snapshot()
+        snapshot = (
+            None
+            if processor.config.strategy is AmbientContextStrategy.CONTINUOUS_TRANSCRIPT
+            else self._ambient_buffer.snapshot()
+        )
         started_at = self._clock()
         try:
             context = await processor.context_for_activation(snapshot, before_sequence=before_sequence)

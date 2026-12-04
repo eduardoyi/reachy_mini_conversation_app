@@ -452,7 +452,9 @@ async def test_activation_acknowledges_before_factory_and_provider_start() -> No
 
 
 @pytest.mark.asyncio
-async def test_strategy_a_injects_completed_dinner_context_without_replaying_audio() -> None:
+async def test_strategy_a_injects_completed_dinner_context_without_replaying_audio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Gemini receives dinner context and the addressed turn while pre-wake PCM stays local."""
     clock = FakeClock()
     clock.value = 4.0
@@ -474,6 +476,8 @@ async def test_strategy_a_injects_completed_dinner_context_without_replaying_aud
         local_processing_close_callback=processor.close,
         clock=clock,
     )
+    snapshot = MagicMock(wraps=runtime.ambient_buffer.snapshot)
+    monkeypatch.setattr(runtime.ambient_buffer, "snapshot", snapshot)
     prewake_audio = np.full(1_600, 4321, dtype=np.int16)
     await runtime.handle_frame((16_000, prewake_audio), capture_sequence=1)
 
@@ -485,6 +489,7 @@ async def test_strategy_a_injects_completed_dinner_context_without_replaying_aud
     assert handler.get_initial_context() == framed(
         "We should do something indoors tomorrow. Maybe the aquarium. Reachy, what do you think?"
     )
+    snapshot.assert_not_called()
     assert handler.say_texts == ["what do you think?"]
     assert handler.receive_frames == []
     assert runtime.metrics.ambient_audio_bytes_sent_to_cloud == 0
@@ -847,7 +852,7 @@ async def test_processor_backed_split_followup_after_deadline_is_not_local_comma
 
 
 @pytest.mark.asyncio
-async def test_strategy_b_acknowledges_then_transcribes_ram_before_factory() -> None:
+async def test_strategy_b_acknowledges_then_transcribes_ram_before_factory(monkeypatch: pytest.MonkeyPatch) -> None:
     """Activation-time STT stays local and runs only after physical acknowledgment."""
     events: list[str] = []
     stt = RecordingSTT("indoors tomorrow, maybe the aquarium", events)
@@ -870,11 +875,14 @@ async def test_strategy_b_acknowledges_then_transcribes_ram_before_factory() -> 
         local_processing_close_callback=processor.close,
         acknowledgement_callback=lambda _reason: events.append("ack"),
     )
+    snapshot = MagicMock(wraps=runtime.ambient_buffer.snapshot)
+    monkeypatch.setattr(runtime.ambient_buffer, "snapshot", snapshot)
     await runtime.handle_frame((100, np.arange(100, dtype=np.int16)), capture_sequence=1)
 
     assert await runtime.activate("keyboard")
     await handler.started.wait()
 
+    snapshot.assert_called_once()
     assert events[:3] == ["ack", "stt", "factory"]
     assert handler.get_initial_context() == framed("indoors tomorrow, maybe the aquarium")
     assert len(stt.frames) == 1

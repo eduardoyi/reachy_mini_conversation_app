@@ -446,6 +446,8 @@ command and the deterministic-only acceptance status.
 
 ### Hugging Face Connection Modes
 
+If a new reply overlaps a reply already in progress, Reachy waits for the tracked reply to finish and retries immediately. If the server reports a busy reply Reachy hasn't seen start, Reachy waits half a second before retrying.
+
 Use the built-in Hugging Face server through the app-managed Space proxy. This is the default for a new install; set it explicitly only when you want to switch back from a saved local endpoint:
 
 ```env

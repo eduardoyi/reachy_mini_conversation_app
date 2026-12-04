@@ -15,6 +15,8 @@ local; anything uncertain opens one fresh provider handler in
 `CLOUD_CONVERSATION`. Inactivity, cancellation, setup failure, and provider
 failure return the runtime to ambient mode.
 
+With continuous local transcription, activation reads the completed transcript directly and skips copying the ambient audio ring. Activation-buffer transcription still takes a local PCM snapshot. The two paths are covered by the strategy A and B activation tests in `tests/test_hybrid_runtime.py`.
+
 The existing direct provider path remains unchanged when
 `HYBRID_RUNTIME_ENABLED=0` (the default).
 

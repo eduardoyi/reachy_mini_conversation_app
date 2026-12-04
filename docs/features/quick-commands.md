@@ -123,6 +123,9 @@ wake:
   the command kind and timings, never the words.
 - `tools/get_weather.py` and `tools/get_time.py` replace the remote weather and time Spaces in the
   household profile: inside a conversation they answer in 0.24 s and 0 s instead of 1.2–1.5 s.
+  With a home name and no coordinates, the weather tool now resolves the name once per configuration.
+  It still fetches each forecast. Two consecutive home calls in `tests/test_weather.py` make one
+  geocoding request and two forecast requests.
 - Settings: `QUICK_COMMANDS_ENABLED` (default on), `LOCAL_SPEECH_MODEL`, `HOME_LOCATION`,
   `HOME_LATITUDE`, `HOME_LONGITUDE`.
 

@@ -1,8 +1,11 @@
 """Tests for the Open-Meteo weather client and its spoken summaries."""
 
+from unittest.mock import MagicMock
+
 import httpx
 import pytest
 
+from reachy_mini_conversation_app.config import config
 from reachy_mini_conversation_app.weather import (
     Place,
     Forecast,
@@ -12,6 +15,8 @@ from reachy_mini_conversation_app.weather import (
     describe,
     condition,
 )
+from reachy_mini_conversation_app.tools.core_tools import ToolDependencies
+from reachy_mini_conversation_app.tools.get_weather import GetWeather, _service
 
 
 FORECAST = Forecast("Lisboa", 18.4, 3, DayForecast(61, 21.5, 15.2, 70), DayForecast(0, 25, 16, 0))
@@ -86,6 +91,43 @@ async def test_unknown_place_and_bad_responses_raise_weather_errors() -> None:
         await service.geocode("Atlantis")
     with pytest.raises(WeatherError, match="forecast failed"):
         await service.forecast()
+
+
+@pytest.mark.asyncio
+async def test_weather_tool_reuses_home_lookup_but_fetches_fresh_forecasts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reuse home coordinates while keeping forecasts and changed configuration fresh."""
+    requests: list[httpx.Request] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if "geocoding" in request.url.host:
+            return httpx.Response(200, json={"results": [{"name": "Lisbon", "latitude": 38.7, "longitude": -9.1}]})
+        return httpx.Response(
+            200,
+            json={
+                "current": {"temperature_2m": 19.2, "weather_code": 1},
+                "daily": {"weather_code": [1], "temperature_2m_max": [24], "temperature_2m_min": [16]},
+            },
+        )
+
+    transport = httpx.MockTransport(respond)
+    monkeypatch.setattr(WeatherService, "_client", lambda self: httpx.AsyncClient(transport=transport))
+    monkeypatch.setattr(config, "HOME_LOCATION", "Lisbon")
+    monkeypatch.setattr(config, "HOME_LATITUDE", None)
+    monkeypatch.setattr(config, "HOME_LONGITUDE", None)
+    _service.cache_clear()
+    tool = GetWeather()
+    deps = MagicMock(spec=ToolDependencies)
+    try:
+        assert (await tool(deps))["place"] == "Lisbon"
+        assert (await tool(deps))["place"] == "Lisbon"
+        assert sum("geocoding" in request.url.host for request in requests) == 1
+        assert sum("geocoding" not in request.url.host for request in requests) == 2
+        monkeypatch.setattr(config, "HOME_LOCATION", "Porto")
+        await tool(deps)
+        assert sum("geocoding" in request.url.host for request in requests) == 2
+    finally:
+        _service.cache_clear()
 
 
 def test_rain_question_answers_from_current_conditions() -> None:

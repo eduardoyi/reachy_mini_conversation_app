@@ -1,5 +1,6 @@
 import logging
 from typing import Any
+from functools import lru_cache
 
 from reachy_mini_conversation_app.config import config
 from reachy_mini_conversation_app.weather import Place, WeatherError, WeatherService, condition
@@ -9,11 +10,12 @@ from reachy_mini_conversation_app.tools.core_tools import Tool, ToolDependencies
 logger = logging.getLogger(__name__)
 
 
-def _service() -> WeatherService:
+@lru_cache(maxsize=1)
+def _service(location: str | None, latitude: float | None, longitude: float | None) -> WeatherService:
     home = None
-    if config.HOME_LOCATION and config.HOME_LATITUDE is not None and config.HOME_LONGITUDE is not None:
-        home = Place(config.HOME_LOCATION, config.HOME_LATITUDE, config.HOME_LONGITUDE)
-    return WeatherService(home, home_name=config.HOME_LOCATION)
+    if location and latitude is not None and longitude is not None:
+        home = Place(location, latitude, longitude)
+    return WeatherService(home, home_name=location)
 
 
 class GetWeather(Tool):
@@ -35,7 +37,7 @@ class GetWeather(Tool):
         """Return the forecast in degrees Celsius."""
         location = str(kwargs.get("location") or "").strip()
         logger.info("Tool call: get_weather home=%s", not location)
-        service = _service()
+        service = _service(config.HOME_LOCATION, config.HOME_LATITUDE, config.HOME_LONGITUDE)
         try:
             place = await service.geocode(location) if location else None
             forecast = await service.forecast(place)

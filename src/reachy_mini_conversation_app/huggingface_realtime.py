@@ -156,7 +156,7 @@ class HuggingFaceRealtimeHandler(ConversationHandler):
         self._response_done_event: asyncio.Event = asyncio.Event()
         self._response_done_event.set()
         self._response_started_or_rejected_event: asyncio.Event = asyncio.Event()
-        self._last_response_rejected: bool = False
+        self._response_rejection_needs_backoff: bool | None = None
         self._turn_user_done_at: float | None = None
         self._turn_response_created_at: float | None = None
         self._turn_first_audio_at: float | None = None
@@ -529,7 +529,7 @@ class HuggingFaceRealtimeHandler(ConversationHandler):
                 if not self.connection:
                     break
 
-                self._last_response_rejected = False
+                self._response_rejection_needs_backoff = None
                 self._response_started_or_rejected_event.clear()
                 try:
                     await self.connection.response.create(**kwargs)
@@ -546,25 +546,26 @@ class HuggingFaceRealtimeHandler(ConversationHandler):
                 except asyncio.TimeoutError:
                     logger.debug("Timed out waiting for response.created or response rejection")
 
-                # Check if the receiver loop observed an asynchronous rejection.
-                if self._last_response_rejected:
+                if self._response_rejection_needs_backoff is None:
+                    try:
+                        await asyncio.wait_for(
+                            self._response_done_event.wait(),
+                            timeout=_RESPONSE_DONE_TIMEOUT,
+                        )
+                    except asyncio.TimeoutError:
+                        logger.debug("Timed out waiting for response.done; assuming response completed")
+                        self._response_done_event.set()
+
+                # A server-initiated response can start before our request's rejection arrives.
+                if self._response_rejection_needs_backoff is not None:
                     attempts += 1
                     if attempts >= max_retries:
                         logger.debug("response.create rejected %d times; giving up", attempts)
                         break
                     logger.debug("response.create was rejected; retrying (%d/%d)", attempts, max_retries)
-                    await asyncio.sleep(_RESPONSE_REJECTION_RETRY_DELAY)
+                    if self._response_rejection_needs_backoff:
+                        await asyncio.sleep(_RESPONSE_REJECTION_RETRY_DELAY)
                     continue
-
-                try:
-                    await asyncio.wait_for(
-                        self._response_done_event.wait(),
-                        timeout=_RESPONSE_DONE_TIMEOUT,
-                    )
-                except asyncio.TimeoutError:
-                    logger.debug("Timed out waiting for response.done; assuming response completed")
-                    self._response_done_event.set()
-                    break
 
                 sent = True
 
@@ -914,12 +915,13 @@ class HuggingFaceRealtimeHandler(ConversationHandler):
                         code = getattr(err, "code", "") or getattr(err, "type", "")
 
                         if code == "conversation_already_has_active_response":
-                            # response.create was rejected.  The sender worker
-                            # is waiting on _response_done_event; when the active
-                            # response finishes it will wake up and see this flag.
-                            self._last_response_rejected = True
+                            # The sender already waits for response.done when it has seen response.created.
+                            self._response_rejection_needs_backoff = self._response_done_event.is_set()
                             self._response_started_or_rejected_event.set()
-                            logger.debug("response.create rejected; worker will retry after active response finishes")
+                            logger.debug(
+                                "response.create rejected; tracked_active=%s",
+                                not self._response_rejection_needs_backoff,
+                            )
                         else:
                             self._response_started_or_rejected_event.set()
                             logger.error("Realtime error [%s] type=%s", code, type(err).__name__)
