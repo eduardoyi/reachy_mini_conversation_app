@@ -165,3 +165,5 @@ size limit, with and without a drawing or route); the drawing library (prompt, f
   two were arrivals descending above the 2,500 m limit (now 5,000 m within 40 km for landings), two cruising
   overflights, two level near the airport. AirLabs for every missing or wrong route would be ~1,600 a month (over
   the free tier); for the ones still blank, ~300-600. Decision deferred until more days are logged.
+- 2026-12-04: adsb.lol key added on the mini. Asked with a key, the feed leaves out the rate-limit headers, so
+  without an allowance the card now asks once every ~58 s (1,000 a day spread over 7:00-23:00) instead of every 5 s.

@@ -436,7 +436,7 @@ class _Sky:
         self.entries: list[dict[str, Any]] = []
         self.feed_error: Exception | None = None
         self.feed_calls = 0
-        self.remaining: int | None = None  # None: the feed gives no allowance, so it is asked every look
+        self.remaining: int | None = 10**9  # plenty left, so the feed is asked every look
         self.reset_s: float | None = None
         self.route_calls: list[str] = []
         self.type_calls: list[str] = []
@@ -739,6 +739,18 @@ async def test_requests_are_spread_over_the_rest_of_the_watch(tmp_path: Path) ->
     sky.today = datetime(2026, 12, 1, 7, 0)
     sky.remaining, sky.reset_s = 490 + 10, 17 * 3600
     for _ in range(int(120 / POLL_S)):
+        await sky.check()
+    assert sky.feed_calls == 1
+    await sky.check()
+    assert sky.feed_calls == 2
+
+
+@pytest.mark.asyncio
+async def test_a_feed_without_an_allowance_is_asked_within_a_keys_daily_requests(tmp_path: Path) -> None:
+    """Asked with a key, adsb.lol gives no allowance; 1,000 a day over 7:00-23:00 is one request every ~58 s."""
+    sky = _Sky(tmp_path)
+    sky.remaining = None
+    for _ in range(int(60 / POLL_S)):
         await sky.check()
     assert sky.feed_calls == 1
     await sky.check()

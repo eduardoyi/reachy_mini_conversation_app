@@ -47,6 +47,9 @@ FAILED_POLL_S = 30.0
 WATCH_FROM, WATCH_UNTIL = dt_time(7, 0), dt_time(23, 0)
 MAX_FEED_GAP_S = 300.0
 FEED_RESERVE = 10  # requests kept back for restarts
+# Asked with a key, adsb.lol leaves out the rate-limit headers (2026-12-04), so the key's daily allowance is spread
+# evenly over the watch instead: one request every ~58 s.
+KEY_DAILY_REQUESTS = 1_000
 # A low departure is in view for 30 s to 3 min and the TRMNL takes ~5 s to change, so the card goes up early.
 LEAD_S = 30.0
 LEAD_STEP_S = 5.0
@@ -806,7 +809,8 @@ class WindowPlanes:
     def _feed_gap(self, moment: datetime, answer: FeedAnswer) -> float:
         """Return the seconds until the next request, spreading what the feed allows over the rest of the watch."""
         if answer.remaining is None:
-            return POLL_S
+            watch_s = datetime.combine(moment.date(), WATCH_UNTIL) - datetime.combine(moment.date(), WATCH_FROM)
+            return min(MAX_FEED_GAP_S, watch_s.total_seconds() / (KEY_DAILY_REQUESTS - FEED_RESERVE))
         watch_left = (datetime.combine(moment.date(), WATCH_UNTIL) - moment).total_seconds()
         if answer.reset_s is not None:
             watch_left = min(watch_left, answer.reset_s)
