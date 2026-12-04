@@ -271,7 +271,7 @@ class HomeLights(Tool):
                     lights_only=kwargs.get("lights_only") is True,
                 )
             if action == "set":
-                return await self._set(home, kwargs)
+                return await self._set(home, kwargs, deps.light_inventory)
         except HomeDeviceError as error:
             logger.warning("home_lights failed: %s", error)
             return {"error": f"The lights did not respond: {error}"}
@@ -311,7 +311,7 @@ class HomeLights(Tool):
         await home.trigger_scene(matches[0])
         return {"ok": True, "scene": matches[0].name}
 
-    async def _set(self, home: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
+    async def _set(self, home: Any, kwargs: dict[str, Any], inventory: list[HubDevice] | None) -> dict[str, Any]:
         # No target is plain "the lights", as the quick command reads it (2026-10-30: "turn the light off"
         # through Gemini came without one and was refused).
         target = str(kwargs.get("target") or "").strip() or "all"
@@ -341,7 +341,7 @@ class HomeLights(Tool):
             color=color,
         )
 
-        devices = await home.devices()
+        devices = inventory if inventory is not None else await home.devices()
         targets = _match_targets(devices, target)
         # Device names and the kind of change only: the target as said is the person's words.
         fields = ",".join(

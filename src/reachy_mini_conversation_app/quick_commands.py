@@ -1872,8 +1872,9 @@ class QuickCommands:
         else:
             change["color"] = command.args["color"]
         targets = [resolved.name] if resolved.name else list(resolved.devices)
+        light_deps = replace(self._deps, light_inventory=devices)
         results = await asyncio.gather(
-            *(self._lights(self._deps, action="set", target=name, **change) for name in targets)
+            *(self._lights(light_deps, action="set", target=name, **change) for name in targets)
         )
         changed = [name for result in results for name in result.get("changed", [])]
         # Lights already offline are not news when the target is a group ("all", a room); a named light is.

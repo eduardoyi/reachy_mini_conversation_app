@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 from datetime import datetime, timezone
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import numpy as np
 import pytest
@@ -282,6 +282,27 @@ async def test_a_device_list_target_changes_each_device() -> None:
     runner, tools, _ = _runner()
     await runner.handle("turn on the lamps")
     assert [call["target"] for call in tools["lights"].calls] == ["Living lamp", "Dining lamp"]
+
+
+@pytest.mark.asyncio
+async def test_lamp_commands_read_the_current_inventory_once_per_request() -> None:
+    """Both lamps share one read, and a later request sees devices removed from the hub."""
+    home = MagicMock()
+    home.devices = AsyncMock(return_value=HOME)
+    home.apply = AsyncMock()
+    deps = ToolDependencies(reachy_mini=MagicMock(), movement_manager=MagicMock(), home_hub=home)
+    runner = QuickCommands(deps)
+
+    reply = await runner.handle("turn on the lamps")
+    assert reply is not None and reply.text is None
+    home.devices.assert_awaited_once()
+    assert {call.args[0].name for call in home.apply.await_args_list} == {"Living lamp", "Dining lamp"}
+
+    home.devices.return_value = []
+    home.apply.reset_mock()
+    assert await runner.handle("turn on the lamps") is None
+    assert home.devices.await_count == 2
+    home.apply.assert_not_awaited()
 
 
 @pytest.mark.asyncio

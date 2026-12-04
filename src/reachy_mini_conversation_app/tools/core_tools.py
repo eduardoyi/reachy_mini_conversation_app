@@ -20,6 +20,7 @@ from reachy_mini_conversation_app.tools import skills
 from reachy_mini_conversation_app.config import config, list_tool_module_names
 from reachy_mini_conversation_app.mcp_client import McpToolTimeoutError, McpToolInvocationError
 from reachy_mini_conversation_app.tool_spaces import build_remote_client, read_installed_tool_spaces
+from reachy_mini_conversation_app.home_devices import HubDevice
 from reachy_mini_conversation_app.profile_store import DEFAULT_PROFILE_NAME
 from reachy_mini_conversation_app.profile_toolsets import read_profile_tool_names, read_profile_tool_override
 from reachy_mini_conversation_app.tools.tool_constants import SystemTool
@@ -88,6 +89,7 @@ class ToolDependencies:
     writing: Any = None
     # Hybrid runtime only: the game host (games/host.py), which owns requests, screen and speaker during a game.
     games: Any = None
+    light_inventory: list[HubDevice] | None = None  # Scoped to one local command after resolving its target.
 
 
 class ToolSpec(TypedDict):

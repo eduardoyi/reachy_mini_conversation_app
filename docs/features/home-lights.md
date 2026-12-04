@@ -26,6 +26,7 @@ integration) is the path that scales.
   name, or "all".
 - Brightness or warmth on its own also turns the light on. Plugs only switch on
   and off.
+- A local light command reads the device list once. Every target in that command uses the same list. The next request reads the hub again.
 - "What's on?" asks the hub for current states.
 - Names come from the IKEA app. They match without case or accents. A name
   that matches nothing returns the available rooms and names so Gemini can retry.
@@ -184,3 +185,7 @@ trial that is only needed while running the wizard. On 2026-10-17 it found:
   misses connections (and stopping at the deadline or on a key error), reusing fresh
   readings and keeping the last good one when a reading fails,
   `LightChange.for_device`, and merging with one system down.
+
+## Local inventory verification, 2026-12-04
+
+`tests/test_quick_commands.py::test_lamp_commands_read_the_current_inventory_once_per_request` exercises both lamps with the real local handler and verifies that a later command sees removals. See the [isolated light rollout](../plans/response-latency.md#isolated-light-rollout).

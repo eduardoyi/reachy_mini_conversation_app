@@ -32,3 +32,9 @@ Deployed `3a401dd` → `1be5367` with `bash scripts/deploy_mini.sh`. Reachy pass
 Five identical English clock prompts per revision were played through the Mac mini speaker into the running robot. Two before and three after produced a confirmed local clock reply within 16 seconds. Completion times were 5.198 and 5.116 seconds before, and 6.143, 4.538 and 5.274 seconds after. Earlier baseline experiments used other prompts and are excluded. The clock test timed the app's completion marker. Speaker onset was not independently recorded.
 
 The separate Gemini test used five fresh real provider sessions per revision, a fixed text question and the app's Gemini handler with camera and memory disabled and isolated movement dependencies. It measured audio returned to the handler. Weather already has home coordinates configured, so both versions skipped geocoding. The robot uses Gemini, so its ordinary turns do not exercise the Hugging Face retry change. These samples show no measurable overall speedup.
+
+## Isolated light rollout
+
+Reuse the current light inventory within one request. Verify the isolated release with lint, formatting, strict typing and the complete test suite. On the robot, use one guarded bulb, verify each change through the hub, restore the original state and check restart health. Roll back on a failed check. Voice changes stay out of this release.
+
+From the isolated checkout, `ruff check . --fix && ruff format . && mypy --pretty --show-error-codes && pytest tests/ -v` passed. Ruff left 382 files unchanged, mypy checked 199 source files and pytest passed 3,682 tests in 320.85 seconds. Four optional checks skipped and the provider library emitted two warnings. The pre-deployment bulb check made four verified writes and eight inventory reads. The test restored its starting power state.

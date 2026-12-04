@@ -40,6 +40,8 @@ Whisper, then the action and the first reply audio in 0.4–0.6 s).
 | "juguemos a los colores", "juguemos a buscar tesoros", "juguemos a Simón dice", "let's play color hunt", "let's play treasure hunt", "let's play Simon says" | asks first, then a game ([games.md](games.md)); "juguemos" alone asks which | "¿Jugamos a los colores? Yo digo un color…", then the game |
 | during a game: anything ("enciende la luz"), his name alone, "pausa", "se acabó el juego" | the game host first: "¿Lo terminamos?" (yes ends it, then does the request), "¿Seguimos o terminamos?", pause, end | the host's line |
 
+A light command reuses its freshly read device list for each named lamp. The next request reads the hub again. The regression test `tests/test_quick_commands.py::test_lamp_commands_read_the_current_inventory_once_per_request` covers both steps.
+
 Rooms, areas and device names match across languages ("comedor" → Dining, "salón" → Living room,
 "luces de la tele" → TV Lights). "Play with me" and other games are not music.
 
