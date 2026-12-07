@@ -32,6 +32,7 @@ from reachy_mini_conversation_app.wake_learning.nightly import (
     choose_threshold,
     ensure_test_days,
 )
+from reachy_mini_conversation_app.wake_learning.feature_log import allow_open_files
 
 
 def compare(settings: NightSettings, names: list[str]) -> list[dict[str, Any]]:
@@ -80,6 +81,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("heads", nargs="*", help="head names under wake-learning/models/heads")
     arguments = parser.parse_args()
+    allow_open_files()
     store = WakeLearningStore(wake_learning_directory())
     settings = NightSettings(
         store=store,

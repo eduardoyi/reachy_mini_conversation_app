@@ -234,6 +234,8 @@ Files on the computer Reachy runs on (`~/.local/share/reachy_mini_conversation_a
    - working directory the checkout (so it finds `.env`);
    - `StartCalendarInterval` at 02:15, during quiet hours, when Reachy doesn't listen and the GPU is free;
    - log `~/Library/Logs/Reachy/wake-nightly.log`.
+   - The job raises its own open-file limit to 10,240 (`feature_log.allow_open_files`): each day's feature runs
+     are mapped, one descriptor each, and a day has up to about 1,600 of them, far over macOS's default 256.
 3. Restart Reachy once so the feature log starts.
 
 ## Extension guide

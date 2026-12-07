@@ -9,6 +9,7 @@ a gap (dropped audio, a conversation) or a new hour starts the next file. About 
 import os
 import time
 import logging
+import resource
 import threading
 from typing import Final
 from pathlib import Path
@@ -31,6 +32,9 @@ SUFFIX: Final[str] = ".f16"
 # Frames arriving this much later than expected (dropped audio) start a new run, so windows never span a gap.
 GAP_S: Final[float] = 0.5
 FLUSH_FRAMES: Final[int] = 25
+# A mapped file holds a descriptor until its frames are dropped, and a day has up to about 1,600 run files; macOS
+# starts a process with 256 (the nightly job failed every night from 2026-12-02 to 12-07 on "too many open files").
+OPEN_FILES: Final[int] = 10240
 
 
 @dataclass(frozen=True)
@@ -124,6 +128,20 @@ class WakeFeatureLog:
                 folder.rmdir()
             except OSError as error:
                 logger.warning("Old wake features not deleted: %s", type(error).__name__)
+
+
+def allow_open_files(wanted: int = OPEN_FILES) -> int:
+    """Raise this process's open-file limit to ``wanted`` (or the hard limit, if lower) so a day's runs can be mapped."""
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    target = wanted if hard == resource.RLIM_INFINITY else min(wanted, hard)
+    if soft != resource.RLIM_INFINITY and soft < target:
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (target, hard))
+        except (ValueError, OSError) as error:
+            logger.warning("Open-file limit stays at %d: %s", soft, type(error).__name__)
+            return soft
+        return target
+    return soft
 
 
 def read_runs(directory: Path, day: str) -> list[FeatureRun]:

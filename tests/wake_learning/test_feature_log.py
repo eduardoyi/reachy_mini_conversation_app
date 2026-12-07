@@ -1,11 +1,17 @@
 """Tests for the continuous log of the wake model's input features."""
 
+import resource
 from pathlib import Path
 from datetime import datetime
 
 import numpy as np
 
-from reachy_mini_conversation_app.wake_learning.feature_log import FRAME_S, WakeFeatureLog, read_runs
+from reachy_mini_conversation_app.wake_learning.feature_log import (
+    FRAME_S,
+    WakeFeatureLog,
+    read_runs,
+    allow_open_files,
+)
 
 
 START = datetime(2026, 10, 30, 10, 0, 0).timestamp()
@@ -65,3 +71,20 @@ def test_old_days_are_deleted(tmp_path: Path) -> None:
         log.add(_frame(1.0))
 
     assert sorted(path.name for path in tmp_path.iterdir()) == ["2026-10-29", "2026-10-30"]
+
+
+def test_a_day_with_more_run_files_than_the_default_open_file_limit_is_read_whole(tmp_path: Path) -> None:
+    """Each mapped run holds a descriptor; a day of ~1,000 runs broke the night at macOS's 256 until the limit rose."""
+    day = tmp_path / "2026-12-06"
+    day.mkdir()
+    for index in range(120):
+        np.zeros((20, 96), "<f2").tofile(day / f"10{index // 60:02d}{index % 60:02d}000000.f16")
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (64, hard))
+    try:
+        assert allow_open_files(512) == 512
+        runs = read_runs(tmp_path, "2026-12-06")
+        assert len(runs) == 120
+    finally:
+        del runs
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))

@@ -53,7 +53,7 @@ from reachy_mini_conversation_app.wake_learning.store import (
 from reachy_mini_conversation_app.local_audio_backends import OpenAICompatibleLocalSTT
 from reachy_mini_conversation_app.wake_learning.archive import prune as prune_archive
 from reachy_mini_conversation_app.wake_learning.archive import archive_day
-from reachy_mini_conversation_app.wake_learning.feature_log import FRAME_S, FeatureRun, read_runs
+from reachy_mini_conversation_app.wake_learning.feature_log import FRAME_S, FeatureRun, read_runs, allow_open_files
 
 
 logger = logging.getLogger(__name__)
@@ -1111,6 +1111,7 @@ def main() -> None:
         logger.error("Wake models are in %s, where macOS would hold the night on a privacy prompt; move them out",
                      settings.model_dir)  # fmt: skip
         sys.exit(1)
+    allow_open_files()
     started = time.monotonic()
     try:
         asyncio.run(run_night(settings, speech_server_check()))
