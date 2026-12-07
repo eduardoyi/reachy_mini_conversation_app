@@ -91,7 +91,24 @@ def _match_targets(devices: list[HubDevice], target: str) -> list[HubDevice] | N
     # Every word of a device's name was said, among others: "living room lamp" -> "Living lamp".
     said = set(wanted.split())
     named = [device for device in devices if set(normalize_name(device.name).split()) <= said]
-    return named or None
+    return named or _translated_targets(devices, target)
+
+
+def _translated_targets(devices: list[HubDevice], target: str) -> list[HubDevice] | None:
+    """Match a target said in Spanish, Italian or Portuguese the way quick commands do ("comedor" -> Dining).
+
+    Gemini passed "comedor" as said and asked instead of retrying with "Dining" (2026-12-07).
+    """
+    from reachy_mini_conversation_app.quick_commands import resolve_light_target  # quick_commands imports tools
+
+    resolved = resolve_light_target(target, devices)
+    if resolved is None:
+        return None
+    if resolved.devices:
+        return [device for device in devices if device.name in resolved.devices]
+    if resolved.name == "all":
+        return devices
+    return [device for device in devices if device.room == resolved.name or resolved.name in device.areas] or None
 
 
 def _layout(home: Any) -> HomeLayout:

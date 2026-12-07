@@ -198,7 +198,10 @@ async def test_areas_split_a_room_and_the_room_still_means_both() -> None:
 
     for target, expected in [
         ("the dining lights", ["Dining light 1"]),
-        ("comedor", None),
+        ("comedor", ["Dining light 1"]),
+        ("las luces del comedor", ["Dining light 1"]),
+        ("sala", ["Sofa light", "Dining light 1", "TV Lights"]),
+        ("cocina", None),
         ("dining area", ["Dining light 1"]),
         ("living", ["Sofa light", "TV Lights"]),
         ("living room", ["Sofa light", "Dining light 1", "TV Lights"]),
