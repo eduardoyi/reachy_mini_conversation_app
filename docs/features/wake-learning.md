@@ -17,6 +17,8 @@ Reachy's wake word improves from the household's own audio, measured instead of 
   - keeps the day in an archive past the clips' 14 days, so the fixed test days and training data stay;
   - one night a week, trains a challenger and keeps it only if it beats the live head on the test days;
   - offers Eduardo a switch when the shadow head has clearly earned it, after a week beside the live head.
+  - picks the clips to check from the day before; after nights that failed, from every day since the last list
+    (newest first, up to 7 days, `days_to_ask`).
 - **The household's part** happens in the phone admin app in under a minute: "He missed me", a short daily clip
   check, recording their own calls, and approving a switch.
 

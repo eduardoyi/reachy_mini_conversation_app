@@ -77,6 +77,9 @@ SWITCH_FIRES_SHARE: Final[float] = 0.8
 SHADOW_FIRES_SHARE: Final[float] = 0.9
 # Clips to check a day; Eduardo offered 30 on 2026-11-09, checked through the day, to settle the trial below sooner.
 QUEUE_SIZE: Final[int] = 30
+# A night that failed leaves its day unasked: the next night also picks clips from every day since the last list,
+# newest first, up to this many days (the nights of 2026-12-02 to 12-07 failed and their days were never asked).
+CATCH_UP_DAYS: Final[int] = 7
 # Transcript wakes the accurate check doubted (dropped since 2026-11-11) asked about each day: a call among them is
 # what the check costs.
 TRANSCRIPT_CHECK_QUESTIONS: Final[int] = 15
@@ -868,6 +871,15 @@ def day_runs(settings: NightSettings, day: str) -> list[FeatureRun]:
     return read_runs(settings.features_dir, day) or read_runs(settings.store.archive / "features", day)
 
 
+def days_to_ask(days: list[str], queued: set[str], has_clips: Callable[[str], bool]) -> list[str]:
+    """Return the days to pick clips from, newest first: every day with clips since the last list, or the newest."""
+    since = [day for day in days if queued and day > max(queued) and has_clips(day)][-CATCH_UP_DAYS:]
+    if since:
+        return since[::-1]
+    newest = max(days, default="")
+    return [newest] if newest and has_clips(newest) else []
+
+
 def ensure_test_days(store: WakeLearningStore, days: list[str]) -> list[str]:
     """Return the test days, fixing them the first time there are enough: every other day of the oldest ones."""
     fixed = store.test_days()
@@ -955,10 +967,9 @@ async def run_night(settings: NightSettings, check: NameCheck) -> dict[str, Any]
         await _train_night(settings, labelled, sorted(test_days), train_days, live_test, shadow_test, heads,
                            summary, rng)  # fmt: skip
 
-    newest_day = max(days) if days else None
-    if newest_day is not None and (store.clips / newest_day).is_dir():
-        events, names, _ = labelled[newest_day]
-        store.write_queue(review_items(events, names, answers, rng))
+    to_ask = days_to_ask(days, store.queued_days(), lambda day: (store.clips / day).is_dir())
+    if to_ask:
+        store.write_queue([item for day in to_ask for item in review_items(*labelled[day][:2], answers, rng)])
     week = [day for day in days if day >= (settings.today - timedelta(days=7)).isoformat()]
     per_day = [{"day": day, **day_score(labelled[day][0], labelled[day][1], answers)} for day in week]
     counted = ("calls", "first_time", "false_wakes", "mentions", "spoke_about")

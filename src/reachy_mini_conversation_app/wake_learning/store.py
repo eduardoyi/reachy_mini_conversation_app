@@ -180,6 +180,10 @@ class WakeLearningStore:
             self.root / "queue.json", json.dumps({"made": _now(), "items": [asdict(i) for i in items]}).encode()
         )
 
+    def queued_days(self) -> set[str]:
+        """Return the days the current list of clips to check was picked from (``<day>/<clip>`` ids)."""
+        return {item.id.partition("/")[0] for item in self._queued()[1] if "/" in item.id}
+
     def queue(self) -> list[ReviewItem]:
         """Return the clips still to check, in order; a clip answered before this list was made is asked again."""
         made, items = self._queued()

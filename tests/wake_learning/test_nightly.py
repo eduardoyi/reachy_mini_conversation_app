@@ -22,6 +22,7 @@ from reachy_mini_conversation_app.wake_learning.nightly import (
     run_night,
     count_fires,
     day_moments,
+    days_to_ask,
     locate_names,
     review_items,
 )
@@ -533,3 +534,20 @@ def test_a_head_threshold_keeps_it_out_of_the_trusted_shortcut() -> None:
     day = (DayScores(ends, 16.0, scores), DayMoments(calls=[30.0]))
     choice = nightly.choose_threshold([day], "m", 0.3, "x", fire_budget=100.0)
     assert choice is None or choice[0] >= 0.4
+
+
+def test_days_to_ask_catches_up_on_nights_that_failed_newest_first() -> None:
+    """The nights of 2026-12-02 to 12-07 failed; the next one asks about every day since the last list."""
+    days = [f"2026-12-0{n}" for n in range(1, 8)]
+    with_clips = set(days) - {"2026-12-04"}
+
+    assert days_to_ask(days, {"2026-11-30"}, with_clips.__contains__) == [
+        "2026-12-07", "2026-12-06", "2026-12-05", "2026-12-03", "2026-12-02", "2026-12-01",
+    ]  # fmt: skip
+    assert days_to_ask(days, {"2026-12-06"}, with_clips.__contains__) == ["2026-12-07"]
+    # Run again the same night, or a first night: the newest day, as before.
+    assert days_to_ask(days, {"2026-12-07"}, with_clips.__contains__) == ["2026-12-07"]
+    assert days_to_ask(days, set(), with_clips.__contains__) == ["2026-12-07"]
+    assert (
+        days_to_ask([f"2026-11-{n:02d}" for n in range(1, 21)], {"2026-10-01"}, lambda day: True)[-1] == "2026-11-14"
+    )
