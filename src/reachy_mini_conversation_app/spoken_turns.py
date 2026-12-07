@@ -31,6 +31,45 @@ class _Utterance:
         return "".join(self.pieces).strip()
 
 
+class ReplyTextGuard:
+    """Tell whether a piece of the reply's transcript was spoken, by the audio sent with the turn.
+
+    Gemini 4 Live once sent 567 characters of its own reasoning as the output transcript of a reply
+    with about one second of audio (2026-12-07); the text reached the conversation record and the
+    next session's recap as what Reachy said. Spoken replies run at 15-16 characters per second of
+    audio at most, so text far ahead of the audio was not said.
+    """
+
+    CHARS_PER_SECOND = 25.0
+    SLACK_CHARS = 120  # a sentence's transcript can come just before its audio
+
+    def __init__(self) -> None:
+        """Start a turn with no text and no audio."""
+        self.reset()
+
+    def reset(self) -> None:
+        """Start a new turn."""
+        self._chars = 0
+        self._audio_s = 0.0
+        self.dropped = 0
+
+    def audio(self, samples: int, sample_rate: int) -> None:
+        """Count reply audio sent this turn."""
+        if sample_rate > 0:
+            self._audio_s += samples / sample_rate
+
+    def spoken(self, text: str) -> bool:
+        """Count ``text`` and return whether the turn's text still fits the audio sent."""
+        if self.dropped:
+            self.dropped += len(text)
+            return False
+        if self._chars + len(text) > self.SLACK_CHARS + self.CHARS_PER_SECOND * self._audio_s:
+            self.dropped = len(text)
+            return False
+        self._chars += len(text)
+        return True
+
+
 class SpokenTurnAssembler:
     """Collect transcript pieces per turn and emit each finished utterance once."""
 

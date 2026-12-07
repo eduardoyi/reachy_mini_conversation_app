@@ -61,6 +61,7 @@ Event lines, each with `t` (seconds since the conversation started):
 | `start` | `at` (local time), `wake` (activation reason), `trusted_without_name`, `request_heard_locally`, `request_sent_as` (`audio`, `text` or `none`), `request_clip_s`, `request_clip_cut_off`, `room_context` (the exact text Gemini got before the request) |
 | `heard` | `text`: one user turn as the provider transcribed it; `t` is its first piece |
 | `said` | `text`, `cut_off` (stopped by the provider's barge-in), `unfinished` (the session ended mid-reply); `t` is its first piece |
+| `unspoken` | `text`: reply transcript that ran far ahead of the reply's audio (more than 120 characters plus 25 per second of audio), so was not said, such as Gemini's reasoning (2026-12-07). Kept out of the recap, memory and gestures |
 | `cut_off` | `into_reply_s`: how long the reply had been going |
 | `tool` | `name` (arguments are not kept) |
 | `end` | `reason` (why the session closed), `audio_s` (length of the WAV) |

@@ -152,6 +152,14 @@ class ConversationRecord:
                 self._said_at = self._elapsed()
             self._said.append(piece)
 
+    def unspoken(self, piece: str) -> None:
+        """Record reply transcript that ran far ahead of the reply's audio, so was not said (``ReplyTextGuard``)."""
+        if not piece:
+            return
+        with self._lock:
+            self._flush_heard_locked()
+            self._write_locked("unspoken", {"text": piece})
+
     def cut_off(self) -> None:
         """Record the reply so far as cut off: the provider stopped it because it heard speech."""
         with self._lock:

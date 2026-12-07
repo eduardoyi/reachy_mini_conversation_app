@@ -1,4 +1,4 @@
-from reachy_mini_conversation_app.spoken_turns import SpokenTurnAssembler
+from reachy_mini_conversation_app.spoken_turns import ReplyTextGuard, SpokenTurnAssembler
 
 
 class _Clock:
@@ -85,3 +85,19 @@ def test_empty_pieces_and_a_failing_speaker_lookup_are_harmless() -> None:
     assembler.turn_complete()
 
     assert [(role, text, who) for role, text, _start, _end, who in emitted] == [("user", "hello", None)]
+
+
+def test_reply_text_far_ahead_of_its_audio_is_unspoken() -> None:
+    """567 characters of reasoning came with about one second of reply audio (2026-12-07)."""
+    guard = ReplyTextGuard()
+    assert guard.spoken("A short first piece before any audio.")
+    guard.audio(24_000, 24_000)
+    assert not guard.spoken("x" * 567)
+    assert not guard.spoken("and everything after it in the same turn")
+    assert guard.dropped == 567 + len("and everything after it in the same turn")
+
+    guard.reset()
+    for _ in range(10):  # a normal reply: about 15 characters per second of audio
+        guard.audio(24_000, 24_000)
+        assert guard.spoken("y" * 15)
+    assert guard.dropped == 0

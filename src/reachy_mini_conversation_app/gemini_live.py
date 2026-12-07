@@ -34,10 +34,11 @@ from reachy_mini_conversation_app.prompts import (
 from reachy_mini_conversation_app.gestures import SpeechGestures
 from reachy_mini_conversation_app.streaming import Pcm16ChunkBuffer, AdditionalOutputs, audio_to_int16
 from reachy_mini_conversation_app.usage_costs import add_tokens, get_ledger, gemini_turn_tokens
-from reachy_mini_conversation_app.spoken_turns import SpokenTurnAssembler
+from reachy_mini_conversation_app.spoken_turns import ReplyTextGuard, SpokenTurnAssembler
 from reachy_mini_conversation_app.camera_frames import capture_jpeg, boost_dim_jpeg, fit_jpeg_for_model
 from reachy_mini_conversation_app.tools.core_tools import ToolSpec, ToolDependencies, get_tool_specs
 from reachy_mini_conversation_app.tools.play_emotion import queue_intent_move
+from reachy_mini_conversation_app.conversation_record import ConversationRecord
 from reachy_mini_conversation_app.conversation_handler import AudioFrame, TrafficKind, ConversationHandler
 from reachy_mini_conversation_app.local_audio_backends import (
     LOCAL_BARGE_IN_ONSET_MS,
@@ -239,6 +240,7 @@ class GeminiLiveHandler(ConversationHandler):
         self._turn_spoke = False
         self._turn_tool_names: list[str] = []
         self._turn_interrupted = False
+        self._reply_text_guard = ReplyTextGuard()
         self._thinking_level = (
             resolve_gemini_thinking_level(self._model, config.GEMINI_THINKING_LEVEL)
             if self._extended_thinking
@@ -1670,6 +1672,7 @@ class GeminiLiveHandler(ConversationHandler):
                 self._clear_first_audio_markers(reason="interrupted")
                 self._cancel_thinking_cue()
                 self._turn_interrupted = True
+                self._reply_text_guard.reset()
                 self._spoken_turns.interrupted()
                 if self._conversation_record is not None:
                     self._conversation_record.cut_off()
@@ -1680,9 +1683,10 @@ class GeminiLiveHandler(ConversationHandler):
 
             self._handle_transcription(server_content.interim_input_transcription, role="user", interim=True)
             self._handle_transcription(server_content.input_transcription, role="user", interim=False)
-            self._handle_transcription(server_content.output_transcription, role="assistant", interim=False)
-            # Raw pieces (with their spacing) for memory capture; interim text stays UI-only.
             record = self._conversation_record
+            output_transcription = self._spoken_output_transcription(server_content, record)
+            self._handle_transcription(output_transcription, role="assistant", interim=False)
+            # Raw pieces (with their spacing) for memory capture; interim text stays UI-only.
             if server_content.input_transcription is not None:
                 self._spoken_turns.user_piece(server_content.input_transcription.text)
                 if record is not None:
@@ -1691,10 +1695,10 @@ class GeminiLiveHandler(ConversationHandler):
                     server_content.input_transcription.text or "",
                     finished=bool(server_content.input_transcription.finished),
                 )
-            if server_content.output_transcription is not None:
-                self._spoken_turns.assistant_piece(server_content.output_transcription.text)
+            if output_transcription is not None:
+                self._spoken_turns.assistant_piece(output_transcription.text)
                 if record is not None:
-                    record.said(server_content.output_transcription.text or "")
+                    record.said(output_transcription.text or "")
             if server_content.turn_complete:
                 self._spoken_turns.turn_complete()
                 if record is not None:
@@ -1750,8 +1754,8 @@ class GeminiLiveHandler(ConversationHandler):
                         await self.output_queue.put((self.SAMPLE_RATE, playable))
 
             # After this message's audio, so the sentence is placed against the audio it came with.
-            if server_content.output_transcription is not None:
-                self._gestures.said(server_content.output_transcription.text or "")
+            if output_transcription is not None:
+                self._gestures.said(output_transcription.text or "")
             if server_content.generation_complete:
                 self._gestures.reply_finished()
             if server_content.turn_complete:
@@ -1768,6 +1772,12 @@ class GeminiLiveHandler(ConversationHandler):
                     logger.info("Gemini turn ended without speech tools=%s", tools)
                     if not self._turn_tool_names and not self._turn_interrupted:
                         self._show_missed()
+                if self._reply_text_guard.dropped:
+                    logger.warning(
+                        "Reply transcript ran ahead of its audio; %d characters kept out as unspoken",
+                        self._reply_text_guard.dropped,
+                    )
+                self._reply_text_guard.reset()
                 self._turn_spoke = False
                 self._turn_tool_names = []
                 self._turn_interrupted = False
@@ -1799,6 +1809,28 @@ class GeminiLiveHandler(ConversationHandler):
             await self.output_queue.put(
                 AdditionalOutputs({"role": "assistant", "content": f"[error] {error_message}"})
             )
+
+    def _spoken_output_transcription(
+        self, server_content: types.LiveServerContent, record: ConversationRecord | None
+    ) -> types.Transcription | None:
+        """Return the message's reply transcript, or None when it ran ahead of the audio (see ``ReplyTextGuard``).
+
+        Kept-out text goes only to the conversation record, marked unspoken: not to the recap, memory or gestures.
+        """
+        guard = self._reply_text_guard
+        if server_content.model_turn is not None and server_content.model_turn.parts:
+            for part in server_content.model_turn.parts:
+                inline_data = part.inline_data
+                if inline_data is None or not isinstance(inline_data.data, bytes):
+                    continue
+                if (inline_data.mime_type or "").lower().startswith("audio/"):
+                    guard.audio(len(inline_data.data) // 2, self.SAMPLE_RATE)
+        transcription = server_content.output_transcription
+        if transcription is None or not transcription.text or guard.spoken(transcription.text):
+            return transcription
+        if record is not None:
+            record.unspoken(transcription.text)
+        return None
 
     def _handle_transcription(self, transcription: types.Transcription | None, *, role: str, interim: bool) -> None:
         """Emit a Gemini transcription update without duplicating completed text."""

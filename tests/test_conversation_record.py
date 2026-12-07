@@ -233,3 +233,58 @@ async def test_gemini_adds_what_it_heard_said_and_cut_off(tmp_path: Path, monkey
         ("said", "Claro.", False),
         ("end", None, None),
     ]
+
+
+@pytest.mark.asyncio
+async def test_gemini_reply_text_ahead_of_its_audio_is_unspoken_and_not_recapped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reasoning sent as the transcript of a one-second reply (2026-12-07) is recorded unspoken, never said."""
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "fake-key", raising=False)
+    monkeypatch.setattr(config, "GEMINI_LIVE_MODEL", "fake-live-model", raising=False)
+    monkeypatch.setattr(config, "HOUSEHOLD_MEMORY_ENABLED", False, raising=False)
+    monkeypatch.setattr(gemini_live, "get_session_greeting_prompt", lambda: "", raising=False)
+    monkeypatch.setattr(gemini_live, "get_tool_specs", lambda exclusion_list=None: [], raising=False)
+
+    def content(**fields: object) -> types.LiveServerMessage:
+        return types.LiveServerMessage(server_content=types.LiveServerContent(**fields))
+
+    one_second = types.Blob(data=bytes(2 * gemini_live.GeminiLiveHandler.SAMPLE_RATE), mime_type="audio/pcm")
+    reasoning = "According to the developer instructions for the noise rule, let it go. " * 8
+    session = FakeSession()
+    for event in (
+        content(input_transcription=types.Transcription(text="poop pee pee")),
+        content(model_turn=types.Content(parts=[types.Part(inline_data=one_second)])),
+        content(output_transcription=types.Transcription(text=reasoning)),
+        content(turn_complete=True),
+        content(output_transcription=types.Transcription(text="Claro.")),
+        content(turn_complete=True),
+        types.LiveServerMessage(go_away=types.LiveServerGoAway(time_left="0s")),
+    ):
+        session.events.put_nowait(event)
+    handler = gemini_live.GeminiLiveHandler(
+        ToolDependencies(reachy_mini=MagicMock(), movement_manager=MagicMock()),
+        instance_path=str(tmp_path),
+        startup_voice="Puck",
+        client=FakeClient(session),
+    )
+    recapped: list[tuple[str, str]] = []
+    handler.set_transcript_observer(lambda role, text, final: recapped.append((role, text)))
+    record = ConversationRecorder(tmp_path / "records", keep_days=14).start(wake="acoustic_wake")
+    assert record is not None
+    handler.set_conversation_record(record)
+
+    await handler.start_up()
+    await handler.shutdown()
+    record.close("test_end")
+
+    turns = [(e["event"], e.get("text")) for e in _events(_only(tmp_path / "records", "*.jsonl"))]
+    assert turns == [
+        ("start", None),
+        ("heard", "poop pee pee"),
+        ("unspoken", reasoning),
+        ("said", "Claro."),
+        ("end", None),
+    ]
+    assert ("assistant", "Claro.") in recapped
+    assert not any("developer instructions" in text for _, text in recapped)
