@@ -177,7 +177,7 @@ def _build_games(
     import httpx
     from google import genai
 
-    from reachy_mini_conversation_app import jev
+    from reachy_mini_conversation_app import jev, decisions
     from reachy_mini_conversation_app.config import config
     from reachy_mini_conversation_app.games.base import SPEAK_TIMEOUT_S, Game, GameServices
     from reachy_mini_conversation_app.games.host import GameHost
@@ -195,6 +195,7 @@ def _build_games(
     from reachy_mini_conversation_app.games.simon_says import SimonSays
     from reachy_mini_conversation_app.games.number_race import NumberRace
     from reachy_mini_conversation_app.games.story_limit import StoryLimit
+    from reachy_mini_conversation_app.games.freeze_dance import FreezeDance
     from reachy_mini_conversation_app.games.gallina_loca import GallinaLoca
     from reachy_mini_conversation_app.tools.play_emotion import queue_intent_move
     from reachy_mini_conversation_app.games.scribble_rush import ScribbleRush, GeminiGuesser, ScribbleSetup
@@ -205,7 +206,7 @@ def _build_games(
 
     log = logging.getLogger(__name__)
     display = deps.display
-    client = httpx.AsyncClient(timeout=5.0)
+    client = httpx.AsyncClient(timeout=10.0)
 
     async def speak(text: str, language: str) -> None:
         heard = asyncio.get_running_loop().create_future()
@@ -312,6 +313,20 @@ def _build_games(
         )
         return person is not None
 
+    gemini_key = (config.GEMINI_API_KEY or "").strip()
+
+    async def ask_decisions(parts: Any, questions: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        return await decisions.ask(
+            client,
+            api_key=gemini_key,
+            parts=parts,
+            questions=questions,
+            feature="game_decision",
+        )
+
+    def recent_audio(seconds: float) -> bytes | None:
+        return deps.voice_identity.recent_audio_wav(seconds) if deps.voice_identity is not None else None
+
     services = GameServices(
         speak=speak,
         ask=ask,
@@ -337,6 +352,8 @@ def _build_games(
         hint_answers=runtime.set_answer_hints,
         screen_asleep_s=display.asleep_s if display is not None else (lambda: 0.0),
         parent_spoke=parent_spoke,
+        decisions=ask_decisions if gemini_key else None,
+        recent_audio=recent_audio if deps.voice_identity is not None else None,
     )
     game_data = Path(config.GAME_DATA_DIR)
     # The kids' games' recorded lines, sounds and music (games/kids_audio.py); without them, Richie's own voice.
@@ -352,6 +369,7 @@ def _build_games(
     )
     gemini_key = (config.GEMINI_API_KEY or "").strip()
     if deps.camera_enabled and gemini_key:
+        games["freeze"] = lambda: FreezeDance(audio=kids_audio)
         scribble = ScribbleSetup(
             port=config.BIG_BRAIN_PORT,
             guess=GeminiGuesser(gemini_key, config.SCRIBBLE_VISION_MODEL),

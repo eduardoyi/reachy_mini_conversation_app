@@ -22,6 +22,7 @@ from PIL import Image
 from numpy.typing import NDArray
 
 from reachy_mini_conversation_app.jev import JevError, sized_jpeg
+from reachy_mini_conversation_app.decisions import DecisionError, audio_part, encode_mp4, video_part
 from reachy_mini_conversation_app.games.base import Game, GameContext
 from reachy_mini_conversation_app.games.hunt import (
     STARS,
@@ -46,11 +47,17 @@ POSES_PER_GAME: Final[int] = 8
 POSE_S: Final[float] = 8.0
 # Untested on real frames: a pose counts at this probability.
 MIN_POSE: Final[float] = 0.6
+# Motion and sound actions are judged by Gemini Decision 1 over short video or audio clips.
+MIN_ACTION: Final[float] = 0.65
+CLIP_S: Final[float] = 2.0
+CLIP_FPS: Final[float] = 4.0
+SOUND_CLIP_S: Final[float] = 2.5
+SOUND_CHECK_EVERY_S: Final[float] = 1.5
 
 
 @dataclass(frozen=True)
 class Pose:
-    """One pose: what Reachy says, what Jev is asked, the drawing shown, and how it is played."""
+    """One pose or action: what Reachy says, how it is judged, the drawing shown, and how it is played."""
 
     spanish: str
     english: str
@@ -60,6 +67,7 @@ class Pose:
     gesture: str | None = None  # Reachy does it too: "up" or "left" with his head
     label_es: str = ""  # shorter words for the screen, when the spoken ones are long
     label_en: str = ""
+    mode: str = "still"  # "still" (Jev frame), "motion" (video clip), or "sound" (audio clip)
 
 
 def _child(doing: str) -> str:
@@ -128,6 +136,44 @@ POSES: Final[dict[str, Pose]] = {
     "statue": Pose("quédate como una estatua", "freeze like a statue", "standing frozen in a pose like a statue", _child("frozen like a statue in a funny pose"), body=True),
     "superhero": Pose("haz la pose de superhéroe", "do a superhero pose", "standing in a superhero pose: fists on hips, chest out", _child("standing proudly in a superhero pose, fists on hips, chest out"), body=True, label_es="pose de superhéroe", label_en="superhero pose"),
     "flamingo": Pose("haz de flamenco: en un pie, con los brazos abiertos", "be a flamingo: on one foot, arms out", "standing on one foot with both arms stretched out to the sides like a flamingo", _child("standing on one foot with both arms out like a flamingo"), body=True, label_es="flamenco", label_en="flamingo"),
+    # Motion actions: judged from a short video clip by Gemini Decision 1
+    "jump": Pose("salta", "jump up and down", "jumping up and down", _child("jumping happily in the air"), body=True, mode="motion"),
+    "spin": Pose("da una vuelta", "spin around", "spinning or turning around in a circle", _child("spinning around with arms out"), body=True, mode="motion"),
+    "clap": Pose("aplaude", "clap your hands", "clapping their hands", _child("clapping their hands together"), mode="motion"),
+    "wave": Pose("saluda moviendo la mano", "wave your hand", "waving their hand back and forth", _child("waving one hand side to side"), label_es="saluda con la mano", label_en="wave your hand", mode="motion"),
+    "march": Pose("marcha en tu sitio", "march in place", "marching in place, lifting their knees", _child("marching in place with high knees"), body=True, mode="motion"),
+    "dance": Pose("baila", "do a little dance", "dancing or wiggling rhythmically", _child("dancing happily"), body=True, mode="motion"),
+    "stomp": Pose("pisa duro como un elefante", "stomp like an elephant", "stomping their feet heavily like an elephant", _child("stomping their feet like a big elephant"), body=True, label_es="pisa como elefante", label_en="stomp like an elephant", mode="motion"),
+    "flap": Pose("mueve los brazos como un pajarito", "flap your arms like a bird", "flapping both arms up and down like bird wings", _child("flapping both arms like a little bird"), body=True, label_es="aletea como pajarito", label_en="flap like a bird", mode="motion"),
+    "shake_head": Pose("di que no con la cabeza", "shake your head no", "shaking their head side to side to say no", _child("shaking their head side to side"), label_es="di que no", label_en="shake your head", mode="motion"),
+    "nod": Pose("di que sí con la cabeza", "nod your head yes", "nodding their head up and down to say yes", _child("nodding their head up and down"), label_es="di que sí", label_en="nod your head", mode="motion"),
+    "tiptoe": Pose("camina en punticas de pie", "tiptoe around", "walking on their tiptoes", _child("tiptoeing playfully"), body=True, label_es="en punticas", label_en="tiptoe", mode="motion"),
+    "swim": Pose("nada como un pececito", "swim like a little fish", "moving their arms in front like swimming", _child("pretending to swim with their arms"), label_es="nada como pez", label_en="swim like a fish", mode="motion"),
+    "wiggle": Pose("sacude todo el cuerpo", "wiggle your whole body", "wiggling or shaking their whole body", _child("wiggling and shaking their whole body happily"), body=True, label_es="sacude el cuerpo", label_en="wiggle your body", mode="motion"),
+    "frog": Pose("salta como una ranita", "hop like a frog", "crouching and hopping like a frog", _child("hopping like a little frog"), body=True, label_es="salta como rana", label_en="hop like a frog", mode="motion"),
+    "kiss": Pose("manda un besito", "blow a kiss", "blowing a kiss with their hand from their mouth", _child("blowing a kiss with one hand"), mode="motion"),
+    "pat_head": Pose("date palmaditas en la cabeza", "pat your head", "patting the top of their head with a hand", _child("patting the top of their head"), label_es="palmaditas en la cabeza", label_en="pat your head", mode="motion"),
+    "rub_belly": Pose("sóbate la barriga", "rub your tummy", "rubbing their belly in circles with a hand", _child("rubbing their tummy happily"), mode="motion"),
+    "peekaboo": Pose("juega al cucú tapándote los ojos", "play peekaboo", "covering and uncovering their eyes with their hands to play peekaboo", _child("playing peekaboo with their hands over their eyes"), label_es="juega al cucú", label_en="play peekaboo", mode="motion"),
+    # Sound actions: judged from a short audio clip by Gemini Decision 1
+    "roar": Pose("ruge como un león", "roar like a lion", "roaring like a lion", _child("pretending to roar like a lion"), mode="sound"),
+    "bark": Pose("ladra como un perrito", "bark like a puppy", "barking like a dog or puppy", _child("pretending to bark like a playful puppy"), mode="sound"),
+    "meow": Pose("maúlla como un gatito", "meow like a kitten", "meowing like a cat or kitten", _child("pretending to meow like a little kitten"), mode="sound"),
+    "moo": Pose("haz como una vaca", "moo like a cow", "mooing like a cow", _child("pretending to moo like a cow"), mode="sound"),
+    "duck": Pose("haz cuac como un patito", "quack like a duck", "quacking like a duck", _child("pretending to quack like a little duck"), label_es="cuac como patito", label_en="quack like a duck", mode="sound"),
+    "pig": Pose("haz oink como un cerdito", "oink like a piggy", "oinking or snorting like a pig", _child("pretending to oink like a cute piggy"), label_es="oink como cerdito", label_en="oink like a piggy", mode="sound"),
+    "sheep": Pose("haz bee como una ovejita", "baa like a sheep", "baaing like a sheep", _child("pretending to baa like a fluffy sheep"), label_es="bee como ovejita", label_en="baa like a sheep", mode="sound"),
+    "chicken": Pose("cacarea como una gallina", "cluck like a chicken", "clucking like a chicken or hen", _child("pretending to cluck like a chicken"), label_es="como una gallina", label_en="cluck like a chicken", mode="sound"),
+    "snake": Pose("haz sss como una culebra", "hiss like a snake", "hissing like a snake", _child("pretending to hiss like a friendly snake"), label_es="sss como culebra", label_en="hiss like a snake", mode="sound"),
+    "bee": Pose("zumba como una abejita", "buzz like a bee", "buzzing like a bee", _child("pretending to buzz like a little bee"), label_es="zumba como abeja", label_en="buzz like a bee", mode="sound"),
+    "blow": Pose("sopla fuerte como el lobo", "blow hard like the wolf", "blowing air loudly like huffing and puffing", _child("puffing cheeks and blowing hard like the big bad wolf"), label_es="sopla como el lobo", label_en="blow like the wolf", mode="sound"),
+    "train": Pose("haz chu-chu como un tren", "go choo-choo like a train", "making a choo-choo train sound", _child("pretending to be a choo-choo train"), label_es="chu-chu como tren", label_en="choo-choo train", mode="sound"),
+    "car": Pose("haz brum-brum como un carro", "go vroom-vroom like a car", "making a vroom-vroom car engine sound", _child("pretending to drive a race car going vroom"), label_es="brum-brum como carro", label_en="vroom like a car", mode="sound"),
+    "sneeze": Pose("haz achís como un estornudo", "pretend to sneeze", "making a playful achoo sneeze sound", _child("pretending to sneeze a big achoo"), label_es="haz achís", label_en="pretend to sneeze", mode="sound"),
+    "snore": Pose("ronca como un oso dormido", "snore like a sleeping bear", "making a playful snoring sound", _child("pretending to snore like a sleepy bear"), label_es="ronca como oso", label_en="snore like a bear", mode="sound"),
+    "shh": Pose("haz shhh bien bajito", "say shhh really quietly", "making a quiet shushing sound", _child("putting a finger to their lips saying shhh"), label_es="haz shhh", label_en="say shhh", mode="sound"),
+    "laugh": Pose("ríete a carcajadas", "laugh out loud", "laughing or giggling out loud", _child("laughing happily"), mode="sound"),
+    "whisper": Pose("di hola en un susurro", "whisper hello", "whispering softly", _child("cupping a hand to their mouth to whisper"), label_es="di hola bajito", label_en="whisper hello", mode="sound"),
 }  # fmt: skip
 
 _START: Final[dict[str, str]] = {"es": "¡Vamos a jugar a Simón dice!", "en": "Let's play Simon says!"}
@@ -181,6 +227,15 @@ class SimonSays(Game):
         """Every pose key (tests narrow it)."""
         return list(POSES)
 
+    @staticmethod
+    def _can_judge(context: GameContext, pose: Pose) -> bool:
+        """Whether Reachy has the sensor and model needed to judge ``pose``."""
+        if pose.mode == "motion":
+            return context.services.decisions is not None
+        if pose.mode == "sound":
+            return context.services.decisions is not None and context.services.recent_audio is not None
+        return True
+
     async def _say(self, context: GameContext, moment: str, text: str, *, sounds: tuple[str, ...] = ()) -> None:
         """Say a recorded take of ``moment`` with ``sounds``; ``text`` in Richie's own voice without audio."""
         if self._audio is None:
@@ -196,7 +251,8 @@ class SimonSays(Game):
         await self._say(context, "simon_start", _START[language], sounds=("intro_simon",))
         while True:
             self._stars = 0
-            chosen = self._rng.sample(self.poses(), min(POSES_PER_GAME, len(self.poses())))
+            available = [key for key in self.poses() if self._can_judge(context, POSES[key])]
+            chosen = self._rng.sample(available, min(POSES_PER_GAME, len(available)))
             # The close-up poses first, then the whole-body ones: one step back per game, not one per pose.
             chosen.sort(key=lambda key: POSES[key].body)
             back = False
@@ -251,13 +307,18 @@ class SimonSays(Game):
             await context.services.gesture(pose.gesture)
         started = context.played_s
         music = None
-        if self._audio is not None:
+        if self._audio is not None and pose.mode != "sound":
             music = asyncio.get_running_loop().create_task(
                 self._audio.play_music(context, lambda _: "pose", lambda: context.played_s - started >= POSE_S),
                 name="simon-music",
             )
         try:
-            done = await self._look(context, key)
+            if pose.mode == "motion":
+                done = await self._look_motion(context, key)
+            elif pose.mode == "sound":
+                done = await self._look_sound(context, key)
+            else:
+                done = await self._look(context, key)
         finally:
             if music is not None:
                 music.cancel()
@@ -323,3 +384,71 @@ class SimonSays(Game):
         except (JevError, KeyError, TypeError, ValueError) as error:
             logger.info("Pose check failed: %s", type(error).__name__)
             return None
+
+    async def _look_motion(self, context: GameContext, key: str) -> bool:
+        """Capture short video clips over POSE_S and ask Gemini Decision 1 whether the action happened."""
+        decisions = context.services.decisions
+        if decisions is None:
+            return False
+        question = {
+            "pose": {
+                "type": "noul",
+                "instructions": f"In this video clip, is a person {POSES[key].looks_like}?",
+            }
+        }
+        frame_interval = 1.0 / CLIP_FPS
+        target_frames = max(2, round(CLIP_S * CLIP_FPS))
+        started = context.played_s
+        while context.played_s - started < POSE_S:
+            frames: list[bytes] = []
+            for _ in range(target_frames):
+                if context.played_s - started >= POSE_S:
+                    break
+                frame = await asyncio.to_thread(context.services.camera)
+                if frame:
+                    frames.append(frame)
+                await context.sleep(frame_interval)
+            if len(frames) < 2:
+                continue
+            try:
+                mp4 = await asyncio.to_thread(encode_mp4, frames, fps=CLIP_FPS)
+                answers = await decisions([video_part(mp4)], question)
+                probability = float(answers["pose"]["noul"])
+            except (DecisionError, KeyError, TypeError, ValueError) as error:
+                logger.info("Motion pose check failed: %s", type(error).__name__)
+                continue
+            logger.debug("Simón dice motion %s: %.2f", key, probability)
+            if probability >= MIN_ACTION:
+                logger.info("Simón dice: %s done (%.2f)", key, probability)
+                return True
+        return False
+
+    async def _look_sound(self, context: GameContext, key: str) -> bool:
+        """Sample recent room audio over POSE_S and ask Gemini Decision 1 whether the sound was made."""
+        decisions = context.services.decisions
+        recent_audio = context.services.recent_audio
+        if decisions is None or recent_audio is None:
+            return False
+        question = {
+            "pose": {
+                "type": "noul",
+                "instructions": f"In this audio clip, is someone {POSES[key].looks_like}?",
+            }
+        }
+        started = context.played_s
+        while context.played_s - started < POSE_S:
+            await context.sleep(SOUND_CHECK_EVERY_S)
+            wav = await asyncio.to_thread(recent_audio, SOUND_CLIP_S)
+            if not wav:
+                continue
+            try:
+                answers = await decisions([audio_part(wav)], question)
+                probability = float(answers["pose"]["noul"])
+            except (DecisionError, KeyError, TypeError, ValueError) as error:
+                logger.info("Sound pose check failed: %s", type(error).__name__)
+                continue
+            logger.debug("Simón dice sound %s: %.2f", key, probability)
+            if probability >= MIN_ACTION:
+                logger.info("Simón dice: %s done (%.2f)", key, probability)
+                return True
+        return False

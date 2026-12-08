@@ -17,6 +17,9 @@ import unicodedata
 from enum import Enum
 from typing import Any, Final, Callable, Awaitable
 from pathlib import Path
+from collections.abc import Sequence
+
+from reachy_mini_conversation_app.decisions import DecisionError, text_part, audio_part
 
 
 logger = logging.getLogger(__name__)
@@ -105,6 +108,28 @@ _GENERIC: Final[frozenset[str]] = frozenset(
 )
 
 JevAsk = Callable[[dict[str, Any], dict[str, dict[str, Any]], dict[str, bytes]], Awaitable[dict[str, dict[str, Any]]]]
+DecisionAsk = Callable[[Sequence[dict[str, Any]], dict[str, dict[str, Any]]], Awaitable[dict[str, dict[str, Any]]]]
+
+_AUDIO_QUESTIONS: Final[dict[str, dict[str, Any]]] = {
+    "right": {
+        "type": "noul",
+        "instructions": (
+            "Listen to the player's spoken answer in the audio clip (ignore spelling mistakes in `asr_transcript`). "
+            "Is what the player said a correct answer to the quiz clue `clue`, given that any of `accepted_answers` "
+            "is right? Accept English or Spanish, minor pronunciation slips, a surname alone for a person, other "
+            "common names for the same thing, and missing or extra articles. A different thing, person, place or "
+            "number is wrong. An answer too broad to single out the right one is not correct."
+        ),
+    },
+    "too_broad": {
+        "type": "noul",
+        "instructions": (
+            "Listen to the player's spoken answer in the audio clip. Is it on the right track for the quiz clue "
+            "`clue` (whose answer is any of `accepted_answers`) but too broad or incomplete to count, such as 'a "
+            "ship' for the Titanic, 'a painter' for Frida Kahlo, or a first name alone when the surname matters?"
+        ),
+    },
+}
 
 _QUESTIONS: Final[dict[str, dict[str, Any]]] = {
     "right": {
@@ -188,28 +213,57 @@ def matches(said: str, accept: list[str]) -> bool:
 class Judge:
     """Rules on answers; keeps Jev's rulings in ``path``."""
 
-    def __init__(self, path: Path, jev: JevAsk | None) -> None:
+    def __init__(self, path: Path, jev: JevAsk | None, decisions: DecisionAsk | None = None) -> None:
         """Read the kept rulings."""
         self._path = path
         self._jev = jev
+        self._decisions = decisions
         try:
             self._rulings: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             self._rulings = {}
 
-    async def rule(self, clue_id: str, clue_text: str, accept: list[str], said: str, *, spoken: bool = True) -> Ruling:
-        """Return the ruling on ``said`` for a clue; WRONG when nothing was said or Jev cannot be reached.
+    async def rule(
+        self,
+        clue_id: str,
+        clue_text: str,
+        accept: list[str],
+        said: str,
+        *,
+        spoken: bool = True,
+        audio: bytes | None = None,
+        prefer_audio: bool = False,
+    ) -> Ruling:
+        """Return the ruling on ``said`` for a clue; WRONG when nothing was said or no judge can be reached.
 
-        ``spoken`` answers were heard, so one that sounds like an accepted answer counts; typed ones must be right.
+        With ``prefer_audio`` (direct-audio mode, cloud ASR skipped), raw ``audio`` goes straight to Gemini
+        Decision 1 and falls back to text matching + Jev only on error. Otherwise code matching runs first, then
+        Gemini Decision 1 audio (when present), then Jev text judging. Typed answers must be right on text alone.
         """
-        if not plain(said) or plain(said) in _FILLERS:
-            return Ruling.WRONG
-        if matches(said, accept):
+        cleaned = plain(said)
+        has_text = bool(cleaned) and cleaned not in _FILLERS
+        key = f"{clue_id}|{cleaned}" + ("" if spoken else "|typed") if has_text else ""
+
+        if prefer_audio and spoken and audio and self._decisions is not None:
+            ruling = await self._rule_audio(clue_text, accept, said, audio)
+            if ruling is not None:
+                return ruling
+
+        if has_text and matches(said, accept):
             return Ruling.RIGHT
-        key = f"{clue_id}|{plain(said)}" + ("" if spoken else "|typed")
-        if key in self._rulings:
+        if not has_text and not (spoken and audio and self._decisions is not None):
+            return Ruling.WRONG
+        if key and key in self._rulings:
             return Ruling(self._rulings[key])
-        if self._jev is None:
+
+        if not prefer_audio and spoken and audio and self._decisions is not None:
+            ruling = await self._rule_audio(clue_text, accept, said, audio)
+            if ruling is not None:
+                if key:
+                    self._save_ruling(key, ruling)
+                return ruling
+
+        if not has_text or self._jev is None:
             return Ruling.WRONG
         try:
             questions = _QUESTIONS if spoken else {k: v for k, v in _QUESTIONS.items() if k != "sounds_like"}
@@ -229,13 +283,31 @@ class Judge:
             if broad >= TOO_BROAD_P
             else Ruling.WRONG
         )
+        self._save_ruling(key, ruling)
+        return ruling
+
+    async def _rule_audio(self, clue_text: str, accept: list[str], said: str, audio: bytes) -> Ruling | None:
+        """Judge raw spoken audio via Gemini Decision 1; return None on failure so callers may fall back."""
+        assert self._decisions is not None
+        context = json.dumps(
+            {"clue": clue_text, "accepted_answers": accept, "asr_transcript": said}, ensure_ascii=False
+        )
+        try:
+            answers = await self._decisions([text_part(context), audio_part(audio)], _AUDIO_QUESTIONS)
+            right = float(answers["right"]["noul"])
+            broad = float(answers["too_broad"]["noul"])
+        except (DecisionError, KeyError, TypeError, ValueError) as error:
+            logger.warning("Big Brain audio not judged by Gemini Decision 1: %s", type(error).__name__)
+            return None
+        return Ruling.RIGHT if right >= RIGHT_P else Ruling.SPECIFIC if broad >= TOO_BROAD_P else Ruling.WRONG
+
+    def _save_ruling(self, key: str, ruling: Ruling) -> None:
         self._rulings[key] = ruling.value
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             self._path.write_text(json.dumps(self._rulings, ensure_ascii=False), encoding="utf-8")
         except OSError as error:
             logger.warning("Big Brain ruling not kept: %s", type(error).__name__)
-        return ruling
 
     def overrule(self, clue_id: str, said: str) -> None:
         """Keep the room's verdict: this answer counts for this clue from now on."""

@@ -471,6 +471,14 @@ class BigBrain(Game):
 
     # Sound ----------------------------------------------------------------------------------------
 
+    def _direct_audio(self) -> bool:
+        """Whether spoken answers skip cloud ASR and go straight to Gemini Decision 1."""
+        return (
+            self._context is not None
+            and self._context.services.decisions is not None
+            and self._context.services.recent_audio is not None
+        )
+
     async def _play(self, samples: Audio | None, text: str = "", *, listen: bool = False) -> str | None:
         """Play ``samples`` as Richie's line; with ``listen``, return what the player then says (or None)."""
         context = self._context
@@ -496,7 +504,20 @@ class BigBrain(Game):
         self._listening = True
         self._changed()
         try:
-            await say_audio(RATE, join(silence(0.05), beep()), "", context.language, answer, listen_s=ANSWER_START_S)
+            if self._direct_audio():
+                await say_audio(
+                    RATE,
+                    join(silence(0.05), beep()),
+                    "",
+                    context.language,
+                    answer,
+                    listen_s=ANSWER_START_S,
+                    cloud=False,
+                )
+            else:
+                await say_audio(
+                    RATE, join(silence(0.05), beep()), "", context.language, answer, listen_s=ANSWER_START_S
+                )
             return await asyncio.wait_for(heard, ANSWER_S) or None
         except asyncio.TimeoutError:
             return None
@@ -603,7 +624,11 @@ class BigBrain(Game):
         """Host one show."""
         self._context = context
         self._kids = context.kids
-        self._judge = Judge(self._setup.data_dir / "big-brain" / "rulings.json", context.services.jev)
+        self._judge = Judge(
+            self._setup.data_dir / "big-brain" / "rulings.json",
+            context.services.jev,
+            context.services.decisions,
+        )
         bank_path = self._setup.bank
         try:
             bank = await asyncio.to_thread(load_bank, bank_path)
@@ -892,21 +917,34 @@ class BigBrain(Game):
             pieces, texts = await self._pieces((f"buzz_{player.team}",), (f"buzz_{player.team}", "answer"))
             # With no clip made, a moment of silence still opens the listening.
             spoken = join(*pieces) if pieces else silence(0.1)
+            direct_audio = self._direct_audio()
             said = await self._play(spoken, " ".join(texts), listen=True) or ""
-            if said == UNCLEAR_ANSWER:
+            if said == UNCLEAR_ANSWER and not direct_audio:
                 # Someone spoke but the speech model wrote nothing: one more try, then it is no answer.
                 again = self._line("say_again")
                 said = await self._play(again[1] if again else silence(0.1), again[0] if again else "", listen=True) or ""  # fmt: skip
                 said = "" if said == UNCLEAR_ANSWER else said
             assert self._judge is not None
-            ruling = await self._judge.rule(clue.id, clue.text, clue.accept, said)
+            recent_audio = self._context.services.recent_audio if self._context is not None else None
+            # Only send audio when the player actually spoke (non-empty ``said``, including UNCLEAR_ANSWER).
+            audio = await asyncio.to_thread(recent_audio, 6.0) if (said and recent_audio is not None) else None
+            clean_said = "" if said == UNCLEAR_ANSWER else said
+            ruling = await self._judge.rule(
+                clue.id, clue.text, clue.accept, clean_said, audio=audio, prefer_audio=direct_audio
+            )
             if ruling is Ruling.SPECIFIC and not asked_specific:
                 asked_specific = True
                 more = self._line("more_specific")
                 again = more[1] if more else silence(0.1)
                 more_said = await self._play(again, more[0] if more else "", listen=True)
-                said = more_said if more_said and more_said != UNCLEAR_ANSWER else said
-                ruling = await self._judge.rule(clue.id, clue.text, clue.accept, said)
+                audio = (
+                    await asyncio.to_thread(recent_audio, 6.0) if (more_said and recent_audio is not None) else None
+                )
+                clean_more = "" if not more_said or more_said == UNCLEAR_ANSWER else more_said
+                said = clean_more or clean_said
+                ruling = await self._judge.rule(
+                    clue.id, clue.text, clue.accept, said, audio=audio, prefer_audio=direct_audio
+                )
             logger.info("Big Brain: %s answered, %s", player.team, ruling.name.lower())
             if ruling is Ruling.RIGHT:
                 await self._right(player, clue)

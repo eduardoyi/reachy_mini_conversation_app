@@ -1,6 +1,7 @@
 """Recognize enrolled adults by voice from what was just said, so they can pass the adults-only gate."""
 
 from __future__ import annotations
+import io
 import sys
 import json
 import time
@@ -236,6 +237,29 @@ class VoiceIdentity:
         if end - start < MIN_SPEECH_S * SAMPLE_RATE:
             return None
         return pcm[start:end]
+
+    def recent_audio_wav(self, seconds: float, *, exclude_own: bool = True) -> bytes | None:
+        """Return up to the last ``seconds`` of room audio as 16 kHz mono WAV, or None when empty."""
+        if seconds <= 0:
+            return None
+        now = self._clock()
+        with self._lock:
+            chunks = [pcm for at, pcm, own in self._chunks if now - at <= seconds and (not exclude_own or not own)]
+        if not chunks:
+            return None
+        pcm = np.concatenate(chunks)
+        max_samples = int(seconds * SAMPLE_RATE)
+        if len(pcm) > max_samples:
+            pcm = pcm[-max_samples:]
+        if len(pcm) == 0:
+            return None
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(SAMPLE_RATE)
+            handle.writeframes(pcm.tobytes())
+        return buffer.getvalue()
 
     def who_spoke(self, allowed: frozenset[str]) -> VoiceMatch | None:
         """Return the allowed person whose voice matches the last thing said and its end, else None; blocking."""

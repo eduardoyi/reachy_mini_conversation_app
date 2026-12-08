@@ -9,6 +9,7 @@ import time
 import asyncio
 from typing import Any, Callable, Optional, Protocol, Awaitable, Coroutine
 from dataclasses import field, dataclass
+from collections.abc import Sequence
 
 import numpy as np
 from numpy.typing import NDArray
@@ -51,6 +52,7 @@ async def _nobody(look: bool) -> bool:
 
 
 JevAsk = Callable[[dict[str, Any], dict[str, dict[str, Any]], dict[str, bytes]], Awaitable[dict[str, dict[str, Any]]]]
+DecisionAsk = Callable[[Sequence[dict[str, Any]], dict[str, dict[str, Any]]], Awaitable[dict[str, dict[str, Any]]]]
 
 
 @dataclass
@@ -101,6 +103,10 @@ class GameServices:
     # Whether Eduardo or Adriana just asked: their voice on the last thing said, then with ``True`` the camera
     # (up to 8 s), as the adults-only checks do. Stories past the kids' limit need it.
     parent_spoke: Callable[[bool], Awaitable[bool]] = _nobody
+    # Ask Gemini Decision 1 about multimodal parts (text, images, audio, video); None when no Gemini key is set.
+    decisions: Optional[DecisionAsk] = None
+    # Up to the last N seconds of room audio (16 kHz mono WAV, excluding Reachy's own voice), or None.
+    recent_audio: Optional[Callable[[float], Optional[bytes]]] = None
     clock: Callable[[], float] = time.monotonic
 
 

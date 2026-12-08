@@ -61,6 +61,14 @@ DEFAULT_PRICES: Final[dict[str, dict[str, float]]] = {
     # published rate, 2026-10-25). Brave Image Search bills per request, recorded as "request": 1 at
     # $5 per 1,000 (the price per 1M requests is 5,000); Brave's $5 monthly credit is not deducted.
     "jev": {"input_text": 0.042, "output_text": 0.0},
+    # Gemini Decision 1 (decisions.py): $0.10 per 1M input tokens across all modalities, output free (2026-12-08).
+    "gemini-decision-1": {
+        "input_text": 0.10,
+        "input_image": 0.10,
+        "input_audio": 0.10,
+        "input_video": 0.10,
+        "output_text": 0.0,
+    },
     "brave-image-search": {"request": 5000.0},
 }
 

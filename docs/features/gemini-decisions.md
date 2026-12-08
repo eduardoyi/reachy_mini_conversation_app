@@ -1,0 +1,49 @@
+# Feature: Gemini Decision 1 multimodal judgments
+
+- Status: `in-progress` (built and tested with fakes; live smoke-tested on text, image, audio, and 2 s MP4 video; not yet played on the robot)
+- Last updated: 2026-12-08
+- Related: [games.md](games.md), [big-brain.md](big-brain.md), [usage-costs.md](usage-costs.md), [voice-recognition.md](voice-recognition.md)
+
+## Overview
+
+`gemini-decision-1` (Google's `v1beta/decisions` REST endpoint) answers bounded `noul` (yes/no), `choice`, and `score` questions over text, images, audio, and video with zero output tokens ($0.10 / 1M input tokens across all modalities).
+
+Live benchmarks (`scripts/benchmark_decisions.py`, 2026-12-08) showed TypeSafe Jev remains faster and cheaper on warm text and single-image polling (~148–186 ms median vs. 237–663 ms for Gemini Decision 1), so single-frame games (`Color Hunt`, `Treasure Hunt`, static `Simón Dice`) and `web_pictures.py` stay on Jev. Gemini Decision 1 is used specifically where **audio or video** unlocks behavior Jev cannot perform:
+
+1. **Action & Sound Simón Dice (`games/simon_says.py`):** 18 motion actions (`jump`, `spin`, `clap`, `wave`, `march`, `dance`, `stomp`, `flap`, `shake_head`, `nod`, `tiptoe`, `swim`, `wiggle`, `frog`, `kiss`, `pat_head`, `rub_belly`, `peekaboo`) judged from 2 s MP4 camera clips, and 18 sound actions (`roar`, `bark`, `meow`, `moo`, `duck`, `pig`, `sheep`, `chicken`, `snake`, `bee`, `blow`, `train`, `car`, `sneeze`, `snore`, `shh`, `laugh`, `whisper`) judged from 2.5 s room-audio WAV clips. Static poses stay on Jev.
+2. **Freeze Dance / Estatuas Musicales (`games/freeze_dance.py`):** 5-round kids' game where Reachy dances and plays music (with party lights), cuts it suddenly with icy-blue lights, and sends a 2.0 s MP4 clip to check whether anyone wiggled.
+3. **Big Brain direct raw-audio answer judging (`games/big_brain_judge.py`, `games/big_brain.py`):** When `decisions` and `recent_audio` are wired, spoken answers listen with `cloud=False` (skipping cloud ASR latency) and send the last 6 s of room audio straight to Gemini Decision 1; falls back to text matching + Jev on error.
+
+## Architecture and privacy boundary
+
+- Calls only occur during active games (never in local ambient/idle mode).
+- Room audio is captured on-demand from `VoiceIdentity.recent_audio_wav(seconds)` (the existing 15 s in-memory ring buffer, with Reachy's own playback excluded).
+- Short MP4 clips are encoded locally in a temp file via `ffmpeg` (`decisions.encode_mp4`) and deleted immediately after reading bytes.
+- Every call is recorded in `usage_costs.get_ledger()` with modality-specific input token counts under `gemini-decision-1`.
+
+## Canonical files and contracts
+
+| Area | File | Responsibility |
+|------|------|----------------|
+| Decisions client & encoders | `src/reachy_mini_conversation_app/decisions.py` | `ask`, `text_part`, `image_part`, `audio_part`, `video_part`, `encode_wav`, `encode_mp4`, `DecisionError` |
+| Room audio snapshot | `src/reachy_mini_conversation_app/voice_identity.py` | `VoiceIdentity.recent_audio_wav(seconds, exclude_own=True)` |
+| Game wiring | `src/reachy_mini_conversation_app/games/base.py`, `main.py` | `GameServices.decisions`, `GameServices.recent_audio`, `FreezeDance` registration |
+| Action & Sound Simón Dice | `src/reachy_mini_conversation_app/games/simon_says.py` | `Pose.mode` (`still`, `motion`, `sound`), `_look_motion`, `_look_sound` |
+| Freeze Dance | `src/reachy_mini_conversation_app/games/freeze_dance.py`, `games/catalog.py`, `static/admin/admin.js`, `static/admin/games/freeze.webp` | 5-round freeze dance game, catalog entry (`freeze`), admin card + 768×512 WebP art |
+| Big Brain audio judge | `src/reachy_mini_conversation_app/games/big_brain_judge.py`, `games/big_brain.py` | `Judge(..., decisions=)` raw-audio path with Jev fallback |
+| Usage pricing | `src/reachy_mini_conversation_app/usage_costs.py` | `DEFAULT_PRICES["gemini-decision-1"]` ($0.10/1M input) |
+| Benchmark | `scripts/benchmark_decisions.py` | Side-by-side Jev vs. Gemini Decision 1 latency/token/calibration benchmark |
+
+## Constraints and gotchas
+
+- Requires `GEMINI_API_KEY`; without it, `GameServices.decisions` is `None`, Freeze Dance is not registered, Simón Dice samples only still poses, and Big Brain uses Jev as before.
+- Sound poses in Simón Dice and raw-audio judging in Big Brain require `VoiceIdentity` (`VOICE_RECOGNITION_ENABLED=1` with enrolled voices) so `GameServices.recent_audio` is wired.
+- Video encoding requires `ffmpeg` on `PATH` (present on both the laptop and the Mac mini).
+- Probability thresholds (`MIN_ACTION = 0.65`, `MIN_MOVED = 0.65`) are initial values; calibrate on real household clips before tightening.
+
+## Test inventory
+
+- `tests/test_decisions.py` — part builders, WAV/MP4 encoders, `decisions.ask` REST payload & modality usage ledger, HTTP error handling, `VoiceIdentity.recent_audio_wav`, Big Brain audio judge + Jev fallback.
+- `tests/games/test_freeze_dance.py` — Freeze Dance catalog parsing, frozen star path, wiggled path, graceful degradation on `DecisionError`.
+- `tests/games/test_simon_says.py` — still, motion (video), and sound (audio) pose paths.
+- `tests/admin/test_game_cards.py` — verifies `freeze` card entry and `freeze.webp` art.

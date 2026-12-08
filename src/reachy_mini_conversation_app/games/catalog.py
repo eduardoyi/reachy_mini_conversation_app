@@ -163,6 +163,39 @@ SIMON_SAYS: Final[GameInfo] = GameInfo(
     ),
 )
 
+FREEZE_DANCE: Final[GameInfo] = GameInfo(
+    key="freeze",
+    names=frozenset(
+        {
+            "estatuas",
+            "las estatuas",
+            "estatuas musicales",
+            "las estatuas musicales",
+            "juego de las estatuas",
+            "el juego de las estatuas",
+            "congelados",
+            "los congelados",
+            "freeze dance",
+            "freeze",
+            "freeze game",
+            "the freeze game",
+            "statues",
+            "musical statues",
+        }
+    ),  # fmt: skip
+    title={"es": "a las estatuas", "en": "freeze dance"},
+    pitch={
+        "es": "Bailas mientras suena la música y cuando para... ¡te quedas como una estatua!",
+        "en": "Dance while the music plays, and when it stops... freeze like a statue!",
+    },
+    rules=(
+        "Reachy plays dance music for a few seconds, then cuts it suddenly and shouts 'Freeze!' ('¡Estatua!'). "
+        "The children freeze like statues while his camera checks a short video clip for wiggles. Staying still "
+        "wins a star; wiggling gets a playful laugh and nobody is out. Five rounds. 'Pausa' pauses, 'se acabó el "
+        "juego' ends it."
+    ),
+)
+
 GALLINA_LOCA: Final[GameInfo] = GameInfo(
     key="gallina",
     names=frozenset(
@@ -614,6 +647,7 @@ GAMES: Final[dict[str, GameInfo]] = {
         COLOR_HUNT,
         TREASURE_HUNT,
         SIMON_SAYS,
+        FREEZE_DANCE,
         GALLINA_LOCA,
         NUMBER_RACE,
         BIG_BRAIN,
@@ -717,7 +751,7 @@ def words(text: str) -> str:
 
 
 # The kids' games: "¿Otra vez?" at the end of one can go on to another by name ("no, ¡el tesoro!").
-KIDS_GAMES: Final[tuple[str, ...]] = ("colors", "treasure", "simon", "gallina", "numbers")
+KIDS_GAMES: Final[tuple[str, ...]] = ("colors", "treasure", "simon", "freeze", "gallina", "numbers")
 # again_answer's other answers: stop playing, or another game without saying which.
 STOP: Final[str] = "stop"
 ANOTHER_GAME: Final[str] = "another game"

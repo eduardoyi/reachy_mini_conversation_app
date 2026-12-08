@@ -66,6 +66,7 @@ async def test_unknown_games_and_no_host() -> None:
         "colors",
         "treasure",
         "simon",
+        "freeze",
         "gallina",
         "numbers",
         "bigbrain",

@@ -143,7 +143,50 @@ def test_lines_are_cached_and_venezuelan() -> None:
         "¡Ocho estrellas!",
     ):
         assert line in phrases
-    assert "ponte de lado" not in " ".join(phrases) and len(POSES) == 57
+    assert "ponte de lado" not in " ".join(phrases) and len(POSES) == 93
+
+
+@pytest.mark.asyncio
+async def test_motion_pose_uses_gemini_decisions_video_clip(game, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Motion poses (like jump) capture a video clip and send it to Gemini Decision 1 instead of Jev."""
+    monkeypatch.setattr(simon_says, "POSES_PER_GAME", 1)
+    monkeypatch.setattr(simon_says, "CLIP_S", 0.08)
+    monkeypatch.setattr(simon_says, "CLIP_FPS", 25.0)
+    monkeypatch.setattr(simon_says, "encode_mp4", lambda frames, fps=4.0: b"fake-mp4")
+    monkeypatch.setattr(SimonSays, "poses", lambda self: ["jump"])
+    reachy, host = game
+    seen: list[Any] = []
+
+    async def fake_decisions(parts: Any, questions: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        seen.extend(parts)
+        return {"pose": {"type": "noul", "noul": 0.91}}
+
+    reachy.services.decisions = fake_decisions
+    host.start("simon", "en")
+    await _until(lambda: "One star!" in reachy.said)
+    assert any(p.get("type") == "video" for p in seen)
+    assert reachy.jev_calls == 0
+
+
+@pytest.mark.asyncio
+async def test_sound_pose_uses_gemini_decisions_audio_clip(game, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sound poses (like roar) sample recent room audio and send it to Gemini Decision 1."""
+    monkeypatch.setattr(simon_says, "POSES_PER_GAME", 1)
+    monkeypatch.setattr(simon_says, "SOUND_CHECK_EVERY_S", 0.02)
+    monkeypatch.setattr(SimonSays, "poses", lambda self: ["roar"])
+    reachy, host = game
+    seen: list[Any] = []
+
+    async def fake_decisions(parts: Any, questions: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        seen.extend(parts)
+        return {"pose": {"type": "noul", "noul": 0.88}}
+
+    reachy.services.decisions = fake_decisions
+    reachy.services.recent_audio = lambda seconds: b"fake-wav"
+    host.start("simon", "es")
+    await _until(lambda: "¡Una estrella!" in reachy.said)
+    assert any(p.get("type") == "audio" for p in seen)
+    assert reachy.jev_calls == 0
 
 
 @pytest.mark.parametrize("text", ["juguemos a Simón dice", "vamos a jugar Simón dice", "let's play Simon says"])
