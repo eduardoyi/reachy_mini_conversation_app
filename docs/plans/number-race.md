@@ -1,9 +1,9 @@
 # Plan: La carrera de números (a number race for the kids)
 
-- Status: `in-progress` (designed 2026-11-09 with Eduardo; recorded and deployed to the Mac mini 2026-11-09; not played with the kids yet)
+- Status: `superseded` (removed 2026-12-08: did not work out in play, too boring or too confusing)
 - Owner: Eduardo
 - Created: 2026-11-09
-- Last updated: 2026-11-09
+- Last updated: 2026-12-08 (removed from the app)
 - Builds on: [Games on Reachy](games.md) (the game host, the kids' recorded voice and sounds, "¿Otra vez?"), [La gallina loca](la-gallina-loca.md) (turns passed by a head pat)
 
 ## Goal

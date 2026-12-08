@@ -33,4 +33,3 @@ def test_the_kids_games_sit_on_the_little_ones_or_learning_shelf() -> None:
     """The kids' games (the ones "¿Otra vez?" switches between) are on "For little ones" or "Learning games"."""
     cards = _cards()
     assert all(cards.get(key) in ("little", "learning") for key in KIDS_GAMES)
-    assert cards["numbers"] == "learning"  # learning games are their own category (Eduardo, 2026-11-09)

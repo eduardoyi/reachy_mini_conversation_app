@@ -1,7 +1,7 @@
 # Feature: Games
 
 - Status: `in-progress` (built and tested on the MacBook; not deployed or played on the robot yet)
-- Last updated: 2026-12-02 (the kids' story limit: 3 before noon, 3 after)
+- Last updated: 2026-12-08 (removed la gallina loca and the number race)
 - Plan: [games.md](../plans/games.md)
 
 ## Overview
@@ -25,25 +25,12 @@ Two finding games on one engine (`games/hunt.py`):
 And **Simón dice** ("juguemos a Simón dice", "let's play Simon says"): Reachy names a still pose ("Simón dice:
 ¡tócate la nariz!"), the screen shows a child doing it, and the camera checks they do it and hold still.
 
-And **la gallina loca** ("juguemos a la gallina loca", "let's play crazy hen"; plan:
-[la-gallina-loca.md](../plans/la-gallina-loca.md)): a hot-potato game with no camera. Richie, a crazy hen with a
-secret timer, calls each child in turn with something silly to do; a pat or "¡listo!" passes the hen to the
-next child, and when he crows "¡COCOROCÓ!", whoever has it lays an egg.
-
-And **la carrera de números** ("juguemos a la carrera de números", "let's play the number race"; plan:
-[number-race.md](../plans/number-race.md)), the first **learning game**: a counting race on straight tracks of
-squares 1 to 10, after Siegler and Ramani's number board games. The kids drive Tito, Richie drives Flecha (the
-cars from the story *La gran carrera*); a pat spins a wheel of 1 or 2 and the kids count Tito's squares out loud.
-Learning games are a category of their own in the admin app ("Learning games"), and kids' games all the same:
-"¿Otra vez?" switches between them.
-
 **Game lights** (`games/lights.py`, since 2026-11-15): the home's color lights (today only the TV strip; the
 white ceiling lights and the plugs never take part) light up at a game's big moments, then go back as they were:
 
 | Game | Moment | Effect |
 |------|--------|--------|
 | Color hunt, treasure hunt | Found it | three green flashes |
-| La gallina loca | The hen goes off (an egg) | three yellow flashes |
 | Big Brain | A bomb square is picked | 3 s red glow |
 | Big Brain | The bomb blows up (wrong or silent) | three red flashes |
 | Big Brain | A team buzzes in | 3 s glow in that team's color, so the room sees whose answer it is |
@@ -69,7 +56,7 @@ in the background, one at a time: a newer one waits for the current step of the 
 that fails is logged and skipped; the game never waits on the lights. The camera games flash only after a find,
 so the colored light never tints what the camera checks.
 
-Out of scope for now: lights in Scribble Rush, Sheeple, Ballpark, Simón dice and the number race, pausing camera
+Out of scope for now: lights in Scribble Rush, Sheeple, Ballpark and Simón dice, pausing camera
 games when nobody is in view, writing practice on the host, and every other game from the 2026-10-30 brainstorm.
 
 Big Brain, the team quiz show played on phones, runs on the same host and has its own page:
@@ -218,68 +205,6 @@ monedita de plata. The rhythm, the length (17–18 s) and the antennas stay the 
   bien!", "¡Eso!", "¡Chévere!", "¡Perfecto!"), a happy move, a star. Not done: "¡Así! Mira la pantalla." and on.
   Nobody loses; "¡Ocho estrellas!" and "¿Otra vez?" at the end. No trick rounds (without "Simón dice") yet.
 
-### La gallina loca
-
-- **Names first:** "¿Quién juega? ¡Díganme sus nombres!" Each answer may hold one or several names ("Enzo y
-  Sofía"); they are matched against the family's names from face recognition (the enrolled list read as words;
-  the camera is not used), first names only, close slips included ("Endzo" is Enzo), and any other name is taken
-  as heard ("me llamo Valentina"). Richie greets each one live ("¡Hola, Enzo!") and asks "¿Quién más?" until "ya",
-  "nadie más", silence or six names. Then he says the order ("Vamos en este orden: Enzo, Sofía y Papá."), shown
-  on the screen too. With no names he calls "¡Siguiente!" instead, and the children go round the circle.
-- **The rules, said once in kid words:** do the silly thing, pat his head or shout "¡listo!", and it is the next
-  one's turn; when he crows "¡COCOROCÓ!", whoever has the hen lays an egg. (Before 2026-11-03 it said "when the
-  hen clucks, penitencia", which meant nothing: he clucks every turn, and "penitencia" is a grown-up word.)
-- **A round:** a secret 45–90 s of playing time and a bouncy hen tune that switches to a faster one between 55%
-  and 75% of it ("¡La gallina se está poniendo loca!"). Turns go strictly in the order the names were said, so
-  everyone plays (before, a random child was picked each turn and some never played). Each turn: a cluck, the
-  name and one of 30 quick challenges, none repeated until all have been played, with its drawing and short
-  words on the screen:
-  - silly moves: shake your chicken butt, write your name with your butt, an armpit toot, wobble like jelly,
-    noodle dance, penguin, zombie, frog ("¡croac!"), hop on one foot ("¡pío, pío!"), monkey, a statue that
-    can't laugh;
-  - silly voices: "pollito" in a monster voice, a witch's laugh, cry like a baby, sing your name like opera,
-    hello like a robot, a giant sneeze, a pretend burp, your favorite food with your tongue out;
-  - quick thinking: three yellow things, an animal that flies, count down from five and blast off;
-  - runs: touch something red, something soft, and come back;
-  - Richie: "¡Copia a Richie!" (he plays one of his recorded moves: a dance, an electric shake, scared,
-    surprised; pats are ignored for its first 4 s so his own move is not taken for one), tickle Richie;
-  - "¡Inventa algo loco!".
-  Mild butt and fart jokes are on purpose (Eduardo, 2026-11-03: the original's spirit, and what 4–8 year olds
-  laugh at most). A pat on his head or "¡listo!" / "¡ya!" (heard without his name, not in the turn's first
-  1.5 s) passes the hen on; about a third of the turns before the faster tune get a quick "¡Bien!", none after,
-  so the pace picks up. After 20 s, "¡La gallina sigue!". Nothing is checked: children are trusted.
-- **The egg:** when the timer runs out, even mid-turn: a squawk, "¡COCOROCÓ!", the name of whoever has the hen
-  (if the turn was just done, the next child: the hen was already passed), "¡Te toca poner un huevo!" and one of
-  six ways to lay it (squat and wiggle, "¡plop!"; push out a giant egg; flap and cluck; spin; crow like a
-  rooster; peck around), with its drawing. A pat or "¡listo!" (or 15 s), a pop and a cheer, and the screen shows
-  everyone's eggs. Then "¿Otra vez?", which keeps the names and starts with the child after the one who laid.
-- **The golden hen:** when nobody wants another round, whoever laid the most eggs is "la gallina de oro" (all of
-  them on a tie), with the eggs on the screen. Eduardo chose eggs over "becomes the hen" or a plain forfeit.
-- The head is held still the whole game (`Game.holds_head`), so pats count while playing.
-- In the admin app it is "Crazy Hen" on the "For little ones" shelf, with its own card art
-  (`static/admin/games/gallina.webp`).
-
-### La carrera de números (a learning game)
-
-- **The screen:** two straight roads of squares 1 to 10, Tito's (a little light-grey pickup) over Flecha's (a
-  low black sports car), lined up so the car farther along is on the bigger number; each car stands over its
-  square, with a checkered finish after 10. The cars are drawn as shapes, so no drawing is made.
-- **The kids' turn:** "¡Te toca!" (the first time, how to spin), then a pat on his head, or "¡gira!", "¡ya!",
-  "spin" heard without his name, spins the wheel (pats in the first 0.8 s are the last turn's). After 12 s he
-  reminds them once; after 30 s he spins for them. A spinning sound, the squares to count turn grey, and "¡Dos! A
-  contar las casillas…". The answer (heard by Scribe, the number words as hints) counts as right when the number
-  Tito reaches is in it, in Spanish, English or digits ("cinco, seis", "seis", "five six", "5 6"): "¡Muy bien!"
-  and the number again ("¡Seis!"), so the last word is the total. Anything else, or nothing: "¡Contemos juntos!"
-  and he counts the squares ("cinco… seis"); never a correction. Tito moves on the screen with a putt-putt.
-- **Flecha's turn:** he spins, says what came out and counts Flecha's squares himself, counting on from where
-  Flecha is ("¡Turno de Flecha! Salió dos… cuatro… cinco"), with a zoom.
-- **The end:** the first car to 10 (a spin past 10 stops there). Tito: "¡Tito llegó al diez! ¡Ganaron!" and a
-  celebration; Flecha: "¡Flecha llegó primero al diez! Pero Tito contó muy bien… ¡la próxima le ganamos!". Then
-  "¿Otra vez?". About 6–8 kids' turns, 3–4 minutes.
-- The head is held still the whole game (`Game.holds_head`), so pats count. No camera.
-- Spanish and English (the kids' voice's languages). In the admin app it is "Number Race" on the "Learning
-  games" shelf (`static/admin/games/numbers.webp`).
-
 ### Recorded voice, sounds and music (the three kids' games)
 
 Built 2026-11-02 so the games stop sounding flat after a few rounds, while staying easy on adults nearby.
@@ -312,7 +237,7 @@ Built 2026-11-02 so the games stop sounding flat after a few rounds, while stayi
 - Each game tells the speech model which words to expect (`GameServices.hint_answers`), sent as Scribe
   keyterms: Big Brain the whole board's answers (each clue's answer, then the forms it accepts; never one clue
   alone, so a wrong answer is not pulled toward the right one), Sheeple each board's answers in both languages,
-  Detectives the characters' names and the evidence, la gallina loca the family's names. At most 100 are sent:
+  Detectives the characters' names and the evidence. At most 100 are sent:
   more would bill each answer as at least 20 s. The host clears them when a game starts and ends.
 - Only game answers go to the cloud (Eduardo agreed on 2026-11-03: they are game words, not conversation).
   Everything else Reachy hears stays on the Mac mini. `GAME_ANSWERS_SCRIBE=false` turns it off; without
@@ -383,8 +308,6 @@ flowchart LR
 | Game interface | `games/base.py` | `GameServices` (wired in `main._build_games`), `GameContext` (`next_game`: set by a game as it ends, the host starts it), `Game` (`phrases`, `play`, `heard`, `paused`) |
 | Finding engine | `games/hunt.py` | `Hunt` (rounds, tune, frame loop, two-of-three, already in view, wrong line), `ask_again(context, audio) -> next game or None` (all three kids' games; asked twice at most, `AGAIN_LISTEN_S` 12 s to start answering), `Check`, `HELD_QUESTION`, thresholds from the 2026-10-31 spike |
 | Color hunt | `games/color_hunt.py` | `ColorHunt`, `TARGETS` (accepted Jev answers per color), `color_hunt_phrases()` |
-| La gallina loca | `games/gallina_loca.py` | `GallinaLoca(audio, speech=, known_names=)`, `CHALLENGES`, `FORFEITS`, `heard_names(text, known) -> (names, done)`; names said live in the kids' voice (`Speech`, `game-data/kids/speech`); registered without the camera |
-| Number race | `games/number_race.py`, `games/number_race_screens.py`, `static/eink/race_*.png` (from `scripts/race_cars.py`) | `NumberRace(audio, rng=)`, `heard_numbers(text) -> set[int]`, `NUMBER_WORDS` (es, en; the `num_N` lines and the answer hints), `SPINS`; `render_number_race(tito, flecha, caption, counting)`; registered without the camera |
 | Simón dice | `games/simon_says.py` | `SimonSays`, `POSES` (words, Jev question, drawing, whole body, head gesture), `pose_drawings()`, `simon_says_phrases()` |
 | Kids' audio | `games/kids_audio.py`, `games/kids_lines.py` | `KidsAudio(folder, LINES)`: `say(context, *moments, sounds, after)` (one recorded line with sounds, or Richie's voice), `ask(context, moment, seconds, listen_s=)` (the answer's text), `play_music(context, pick, until)`, `leveled`, `loopable`; `LINES[moment][language]` takes with tags, `TAGS`. Data in `game-data/kids/voice/<moment>/<lang>-NN.wav` and `game-data/kids/sounds/` (`chosen.json`). Made by `scripts/big_brain_voice.py --set kids --voice ID` and `scripts/big_brain_sounds.py --set kids` (convert the mp3s with ffmpeg on the laptop: the mini has none) |
 | Treasure hunt | `games/treasure_hunt.py` | `TreasureHunt`, `TREASURES` (names, what Jev is asked, drawing subject), `treasure_drawings()`, `treasure_hunt_phrases()` |
@@ -419,24 +342,19 @@ flowchart LR
   the camera returns nothing, so nothing is found. Starting a game from the phone is refused while privacy is on.
 - A Jev failure skips that frame. A game line not heard within 20 s (Reachy busy) is skipped.
 - Head pats only register while the head is held still: while asking and while paused, and while playing a
-  game with `holds_head` (la gallina loca). Otherwise, while playing, voice and the antennas are the controls.
-- La gallina loca sends the children's names to ElevenLabs to say them in the kids' voice (kept by text, so
-  each name once); without a key Richie's everyday voice says them.
+  game with `holds_head` (stories). Otherwise, while playing, voice and the antennas are the controls.
 - Reachy's own tune reaches the room transcription; game words must be heard over it (to check live).
 
 ## Testing
 
 `tests/games/` (catalog, host with a waiting game and a fake clock, color and treasure hunts with a fake camera,
 Jev and drawings; "¿Otra vez?" read loosely, asked again when unclear, and switching to another kids' game from
-the color hunt and Simón dice; `test_gallina_loca.py` for names heard, a whole game with pats and "¡listo!",
-no names, the head held still, and switching to and from it; `test_kids_audio.py` for recorded lines, the fallback voice, levelling, the music bed, a
+the color hunt and Simón dice; `test_kids_audio.py` for recorded lines, the fallback voice, levelling, the music bed, a
 recorded color hunt, and that every moment the games use is written in both languages),
-`test_number_race.py` for numbers heard, a whole race with pats and right counts, nobody spinning or counting,
-a wrong count counted together, "¡gira!", the names and switching, the screen and every count's line),
 `tests/tools/test_play_game.py`, the runtime hooks in `tests/test_hybrid_runtime.py`, quick-command routing in
 `tests/test_quick_commands.py`, `tests/games/test_lights.py` (only color lights, bright-dim flashes, the strip
 put back color-first then off, no-color lights back on/off only, a newer effect replacing a running one, restore
-last, unknown colors, no color lights and failing lights), the lights asserted in the color hunt, gallina loca,
+last, unknown colors, no color lights and failing lights), the lights asserted in the color hunt,
 Big Brain bomb, Detectives whole-game and host pause/end tests, the strip's color read in
 `tests/test_tuya_devices.py`, the screens in `tests/test_eink_display.py`, `tests/test_control_api.py` and
 `tests/admin/test_server.py`. The story limit is covered in `tests/games/test_story_limit.py`: mornings and
@@ -451,6 +369,9 @@ their lines. Jev thresholds come from the 2026-10-31 spike on 258 frames from Re
 (see the plan).
 
 ## Changelog
+
+- 2026-12-08: Removed la gallina loca (Crazy Hen) and la carrera de números (Number Race), their assets, lines,
+  sounds, admin cards and tests after they didn't work out in play.
 
 - 2026-12-02: The kids' story limit: 3 stories before noon and 3 after. Eduardo, Adriana (by voice or face) and
   the admin app start stories past it, uncounted. There is a "last story" line, "¿Otro cuento?" is skipped after

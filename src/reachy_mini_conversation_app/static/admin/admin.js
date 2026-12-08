@@ -923,8 +923,6 @@ const GAME_CARDS = {
   treasure: { name: "Treasure Hunt", shelf: "little", facts: ["Camera"] },
   simon: { name: "Simon Says", shelf: "little", facts: ["Camera"] },
   freeze: { name: "Freeze Dance", shelf: "little", facts: ["Camera", "Music"] },
-  gallina: { name: "Crazy Hen", shelf: "little", facts: ["Any number of kids", "No camera"] },
-  numbers: { name: "Number Race", shelf: "learning", facts: ["Ages 2–6", "Counting 1 to 10", "No camera"] },
   tres_cerditos: { name: "Three Little Pigs", shelf: "stories", facts: ["About 6 minutes", "Kids knock, blow and pick"] },
   nabo_gigante: { name: "The Enormous Turnip", shelf: "stories", facts: ["About 5 minutes", "Kids pull, call and make animal noises"] },
   ricitos_de_oro: { name: "Goldilocks", shelf: "stories", facts: ["About 6 minutes", "Kids blow, snore and wake her up"] },

@@ -196,92 +196,6 @@ FREEZE_DANCE: Final[GameInfo] = GameInfo(
     ),
 )
 
-GALLINA_LOCA: Final[GameInfo] = GameInfo(
-    key="gallina",
-    names=frozenset(
-        {
-            "la gallina loca",
-            "gallina loca",
-            "la gallina",
-            "gallina",
-            "la gallinita loca",
-            "gallinita loca",
-            "la gallinita",
-            "gallinita",
-            "el juego de la gallina",
-            "el juego de la gallina loca",
-            "la gaina loca",
-            "gaina loca",
-            "la gallina local",
-            "papa caliente",
-            "la papa caliente",
-            "crazy hen",
-            "the crazy hen",
-            "crazy chicken",
-            "the crazy chicken",
-            "the chicken game",
-            "chicken game",
-            "hot potato",
-        }
-    ),  # fmt: skip
-    title={"es": "a la gallina loca", "en": "crazy hen"},
-    pitch={
-        "es": "La gallina dice tu nombre y algo loco que hacer, y cuando cacarea... ¡penitencia!",
-        "en": "The hen calls your name and something silly to do, and when she squawks... a forfeit!",
-    },
-    rules=(
-        "A hot-potato game for small children with no camera: each child says their name at the start, then "
-        "Reachy, a crazy hen with a secret timer, calls one by name with something silly to do (walk like a duck, "
-        "touch your nose, roar like a lion) and a drawing of it; a pat on his head or '¡listo!' passes the turn. "
-        "The music speeds up, and when the hen squawks '¡COCOROCÓ!' whoever's turn it is does a silly forfeit. "
-        "Nobody loses. 'Pausa' pauses, 'se acabó el juego' ends it."
-    ),
-)
-
-NUMBER_RACE: Final[GameInfo] = GameInfo(
-    key="numbers",
-    names=frozenset(
-        {
-            "la carrera de numeros",
-            "carrera de numeros",
-            "la carrera de los numeros",
-            "carrera de los numeros",
-            "los numeros",
-            "numeros",
-            "el juego de los numeros",
-            "juego de los numeros",
-            "juego de numeros",
-            "a contar",
-            "contar",
-            "los numero",
-            "carrera de numero",
-            "number race",
-            "the number race",
-            "numbers race",
-            "number racing",
-            "numbers",
-            "number game",
-            "the number game",
-            "the numbers game",
-            "counting game",
-            "the counting game",
-        }
-    ),  # fmt: skip
-    title={"es": "a la carrera de números", "en": "number race"},
-    pitch={
-        "es": "Tito y Flecha echan una carrera: tú giras la rueda y cuentas las casillas.",
-        "en": "Tito and Flecha have a race: you spin the wheel and count the squares.",
-    },
-    rules=(
-        "A counting race on a straight track of squares 1 to 10, shown on the e-ink screen, with the cars from the "
-        "story La gran carrera: the children drive Tito, Reachy drives Flecha. On the children's turn a pat on his "
-        "head (or '¡gira!') spins a wheel of 1 or 2 and they count the squares out loud from Tito's square; he "
-        "cheers the number they reach or counts with them. On his turn he counts Flecha's squares. The first car to "
-        "10 wins; nobody is told they lost. No camera. A learning game for children of 2 to 6. 'Pausa' pauses, "
-        "'se acabó el juego' ends it."
-    ),
-)
-
 BIG_BRAIN: Final[GameInfo] = GameInfo(
     key="bigbrain",
     names=frozenset(
@@ -648,8 +562,6 @@ GAMES: Final[dict[str, GameInfo]] = {
         TREASURE_HUNT,
         SIMON_SAYS,
         FREEZE_DANCE,
-        GALLINA_LOCA,
-        NUMBER_RACE,
         BIG_BRAIN,
         BIG_BRAIN_HP,
         BIG_BRAIN_LOTR,
@@ -751,7 +663,7 @@ def words(text: str) -> str:
 
 
 # The kids' games: "¿Otra vez?" at the end of one can go on to another by name ("no, ¡el tesoro!").
-KIDS_GAMES: Final[tuple[str, ...]] = ("colors", "treasure", "simon", "freeze", "gallina", "numbers")
+KIDS_GAMES: Final[tuple[str, ...]] = ("colors", "treasure", "simon", "freeze")
 # again_answer's other answers: stop playing, or another game without saying which.
 STOP: Final[str] = "stop"
 ANOTHER_GAME: Final[str] = "another game"

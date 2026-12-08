@@ -1,9 +1,9 @@
 # Plan: La gallina loca (a hot-potato game for the kids)
 
-- Status: `in-progress` (designed 2026-11-03 with Eduardo; being built)
+- Status: `superseded` (removed 2026-12-08: did not work out in play, too boring or too confusing)
 - Owner: Eduardo
 - Created: 2026-11-03
-- Last updated: 2026-11-03 (redone after the first game with the kids)
+- Last updated: 2026-12-08 (removed from the app)
 - Builds on: [Games on Reachy](games.md) (the game host, the kids' recorded voice, sounds and music, "¿Otra vez?")
 
 ## Goal
