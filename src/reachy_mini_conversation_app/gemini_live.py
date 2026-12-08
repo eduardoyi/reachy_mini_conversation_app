@@ -300,6 +300,7 @@ class GeminiLiveHandler(ConversationHandler):
         self._final_input_transcript_observed = False
         self._ignore_late_activity_end = False
         self._startup_greeting_sent = False
+        self.eager_camera = False
         self._client_closed = False
         self._shutdown_requested = False
         self._reconnect_requested = False
@@ -1153,12 +1154,16 @@ class GeminiLiveHandler(ConversationHandler):
         streaming = False
         failure_logged = False
         while self._is_current_session(session, generation):
-            await asyncio.sleep(_VIDEO_FRAME_INTERVAL_S)
-            if not self._video_engaged():
-                if streaming:
-                    streaming = False
-                    logger.info("Gemini camera stream paused after %.0f s without user speech", _VIDEO_ENGAGED_S)
-                continue
+            eager = self.eager_camera
+            if eager:
+                self.eager_camera = False
+            else:
+                await asyncio.sleep(_VIDEO_FRAME_INTERVAL_S)
+                if not self._video_engaged():
+                    if streaming:
+                        streaming = False
+                        logger.info("Gemini camera stream paused after %.0f s without user speech", _VIDEO_ENGAGED_S)
+                    continue
             if not streaming:
                 streaming = True
                 logger.info("Gemini camera stream started")

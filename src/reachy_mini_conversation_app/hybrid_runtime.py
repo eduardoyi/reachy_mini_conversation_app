@@ -43,6 +43,7 @@ from reachy_mini_conversation_app.local_processing import (
     LocalProcessingBackend,
     NullLocalProcessingBackend,
 )
+from reachy_mini_conversation_app.activation_router import ActivationRouter, format_routing_note
 from reachy_mini_conversation_app.conversation_recap import RESUMED_HEADER, ConversationRecap
 from reachy_mini_conversation_app.conversation_record import ConversationRecord, ConversationRecorder
 from reachy_mini_conversation_app.local_intent_router import LocalIntent, LocalIntentRouter, IntentDecisionReason
@@ -617,6 +618,7 @@ class HybridRuntime:
         follow_up_window_s: float = 0.0,
         follow_up_window_for: Callable[[], float] | None = None,
         addressee_check: AddresseeChecker | None = None,
+        activation_router: ActivationRouter | None = None,
         quick_commands: QuickCommandHandler | None = None,
         reply_speaker: ReplySpeaker | None = None,
         speaking_callback: Callable[[bool], None] | None = None,
@@ -745,6 +747,7 @@ class HybridRuntime:
         # detections and mid-sentence mentions do not wake him (they fire on ordinary conversation).
         self._asleep = bool(start_asleep)
         self._addressee_check = addressee_check
+        self._activation_router = activation_router
         self._addressee_task: asyncio.Task[None] | None = None
         self._reply_parts: list[str] = []
         self._last_assistant_text_at = -math.inf
@@ -1854,6 +1857,13 @@ class HybridRuntime:
             note = self._context_note() if self._context_note is not None else ""
             if note:
                 hint = f"{note}\n\n{hint}".strip()
+            eager_camera = False
+            if self._activation_router is not None:
+                routing = await self._activation_router.route(addressed_text or quick_text or "")
+                eager_camera = routing.needs_camera
+                routing_note = format_routing_note(routing)
+                if routing_note:
+                    hint = f"{hint}\n\n{routing_note}".strip()
             resumed = self._resumed_recap(config.LOCAL_CONTEXT_MAX_CHARS // 2)
             # Gemini cuts the context at LOCAL_CONTEXT_MAX_CHARS; keep room for the hint at its end.
             initial_context = frame_activation_context(
@@ -1882,6 +1892,8 @@ class HybridRuntime:
                     ):
                         raise asyncio.CancelledError
                 self._configure_handler(handler, generation)
+                if eager_camera and hasattr(handler, "eager_camera"):
+                    handler.eager_camera = True
                 handler.set_initial_context(initial_context)
                 self._start_conversation_record(
                     handler,

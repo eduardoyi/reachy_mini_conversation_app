@@ -1157,14 +1157,43 @@ def run(
         else:
             logger.info("Local STT endpoint not configured; keyboard/acoustic activation needs no STT")
 
-        addressee_check = None
-        if config.HYBRID_ADDRESSEE_CHECK_ENABLED and (config.OPENAI_API_KEY or "").strip():
+        from reachy_mini_conversation_app.hybrid_runtime import AddresseeChecker
+
+        addressee_check: AddresseeChecker | None = None
+        gemini_key = (config.GEMINI_API_KEY or "").strip()
+        recent_audio_fn = (
+            (
+                lambda seconds: (
+                    deps.voice_identity.recent_audio_wav(seconds) if deps.voice_identity is not None else None
+                )
+            )
+            if deps.voice_identity is not None
+            else None
+        )
+        if config.HYBRID_ADDRESSEE_CHECK_ENABLED and gemini_key:
+            from reachy_mini_conversation_app.camera_frames import capture_jpeg
+            from reachy_mini_conversation_app.addressee_check import GeminiAddresseeCheck
+
+            addressee_check = GeminiAddresseeCheck(
+                api_key=gemini_key,
+                recent_audio=recent_audio_fn,
+                camera=(lambda: capture_jpeg(deps.reachy_mini.media)) if deps.camera_enabled else None,
+            )
+            logger.info("Gemini multimodal addressee check enabled: side conversations and TV close early")
+        elif config.HYBRID_ADDRESSEE_CHECK_ENABLED and (config.OPENAI_API_KEY or "").strip():
             from reachy_mini_conversation_app.addressee_check import AddresseeCheck
 
             addressee_check = AddresseeCheck(
                 api_key=(config.OPENAI_API_KEY or "").strip(), model=config.OPENAI_LIVE_BACKEND_MODEL
             )
             logger.info("Addressee check enabled: side conversations close the conversation early")
+
+        activation_router = None
+        if config.ACTIVATION_ROUTER_ENABLED and gemini_key:
+            from reachy_mini_conversation_app.activation_router import ActivationRouter
+
+            activation_router = ActivationRouter(api_key=gemini_key, recent_audio=recent_audio_fn)
+            logger.info("Gemini activation pre-router enabled: pre-loads skills, eager camera, child tone")
 
         quick, reply_speaker = _build_quick_commands(deps)
 
@@ -1195,6 +1224,7 @@ def run(
             follow_up_window_s=config.HYBRID_FOLLOW_UP_SECONDS,
             follow_up_window_for=follow_up_window_for,
             addressee_check=addressee_check,
+            activation_router=activation_router,
             quick_commands=quick.handle if quick is not None else None,
             reply_speaker=reply_speaker,
             speaking_callback=getattr(movement_manager, "set_speaking", None),

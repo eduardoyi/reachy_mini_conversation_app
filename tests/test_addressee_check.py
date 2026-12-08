@@ -3,9 +3,10 @@ import asyncio
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 
-from reachy_mini_conversation_app.addressee_check import AddresseeCheck
+from reachy_mini_conversation_app.addressee_check import AddresseeCheck, GeminiAddresseeCheck
 
 
 class _FakeResponses:
@@ -71,3 +72,62 @@ async def test_cancellation_propagates() -> None:
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
+
+
+def _gemini_transport(answers: dict[str, Any], seen: list[dict[str, Any]]) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={"answers": answers, "usage": {"total_input_tokens": 120}})
+
+    return httpx.MockTransport(handler)
+
+
+@pytest.mark.asyncio
+async def test_gemini_addressee_check_sends_multimodal_parts_and_closes_on_side_talk() -> None:
+    """GeminiAddresseeCheck sends text, audio, and camera frame and returns False on confident 'no'."""
+    seen: list[dict[str, Any]] = []
+    answers = {
+        "to_reachy": {"type": "choice", "choice": "no", "probabilities": {"yes": 0.08, "no": 0.86, "unsure": 0.06}},
+        "tv_or_background": {"type": "noul", "noul": 0.10},
+        "wrapping_up": {"type": "noul", "noul": 0.05},
+    }
+    async with httpx.AsyncClient(transport=_gemini_transport(answers, seen)) as client:
+        check = GeminiAddresseeCheck(
+            api_key="test-key",
+            recent_audio=lambda seconds: b"wav-bytes",
+            camera=lambda: b"jpg-bytes",
+            client=client,
+        )
+        assert await check("It is 22 degrees.", "Hey Adriana did you pack Enzo's lunch?") is False
+
+    part_types = [p["type"] for p in seen[0]["input"]]
+    assert part_types == ["text", "audio", "image"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("tv_p", "wrap_p", "expected"),
+    [(0.82, 0.05, False), (0.10, 0.85, False), (0.10, 0.10, True)],
+)
+async def test_gemini_addressee_check_closes_on_tv_or_goodbye(
+    tv_p: float, wrap_p: float, expected: bool | None
+) -> None:
+    """TV/background audio or a clear goodbye closes the session even if text looks ambiguous."""
+    seen: list[dict[str, Any]] = []
+    answers = {
+        "to_reachy": {"type": "choice", "choice": "yes", "probabilities": {"yes": 0.70, "no": 0.15, "unsure": 0.15}},
+        "tv_or_background": {"type": "noul", "noul": tv_p},
+        "wrapping_up": {"type": "noul", "noul": wrap_p},
+    }
+    async with httpx.AsyncClient(transport=_gemini_transport(answers, seen)) as client:
+        check = GeminiAddresseeCheck(api_key="test-key", client=client)
+        assert await check("Done!", "ok thanks bye") is expected
+
+
+@pytest.mark.asyncio
+async def test_gemini_addressee_check_errors_return_none() -> None:
+    """Network/API failures count as unsure (None) and never close the conversation."""
+    transport = httpx.MockTransport(lambda _: httpx.Response(500, text="err"))
+    async with httpx.AsyncClient(transport=transport) as client:
+        check = GeminiAddresseeCheck(api_key="test-key", client=client)
+        assert await check("Hi!", "hello") is None
