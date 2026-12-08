@@ -88,5 +88,27 @@ async def test_a_loud_phone_voice_never_overdrives_the_speaker(caplog: pytest.Lo
     for piece in played[:5]:
         assert int(np.abs(piece.astype(np.int32)).max()) <= TALK_PEAK * 32768 + 1
     assert np.array_equal(played[-1], quiet)  # eased back up to the phone's own level between loud moments
-    report = next(record.getMessage() for record in caplog.records if record.getMessage().startswith("Intercom talk:"))
+    report = next(
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("Intercom talk (normal voice):")
+    )
     assert "45 pieces" in report and "loudest -0 dBFS" in report and "turned down" in report
+
+
+@pytest.mark.asyncio
+async def test_a_fun_voice_is_still_capped_and_plays_its_tail(caplog: pytest.LogCaptureFixture) -> None:
+    """The effect comes before the cap (an echo adds up past full scale), and its last repeats play after letting go."""
+    loop = asyncio.get_running_loop()
+    talk = Talk(loop, "echo")
+    time_s = np.arange(1600) / INTERCOM_SAMPLE_RATE
+    loud = (np.sin(2 * np.pi * 220 * time_s) * 32000).astype(np.int16)
+    for _ in range(5):
+        talk.say(loud)
+    talk.end()
+    with caplog.at_level("INFO", logger="reachy_mini_conversation_app.intercom"):
+        played = [piece async for piece in talk.pieces()]
+    assert len(played) == 6 and len(played[-1]) > INTERCOM_SAMPLE_RATE // 2  # five pieces, then the echo's tail
+    for piece in played:
+        assert int(np.abs(piece.astype(np.int32)).max()) <= TALK_PEAK * 32768 + 1
+    assert any("(echo voice)" in record.getMessage() for record in caplog.records)

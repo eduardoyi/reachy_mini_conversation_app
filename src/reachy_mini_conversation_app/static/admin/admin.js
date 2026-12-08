@@ -2531,7 +2531,60 @@ class IntercomMic extends AudioWorkletProcessor {
 registerProcessor("intercom-mic", IntercomMic);
 `;
 
-const intercom = { socket: null, context: null, gain: null, playAt: 0, ready: false, talking: false, heard: true, mutedUntil: 0, mic: null, pending: [] };
+// Fun voices Reachy says your words in (made on Reachy, see intercom_voices.py). Remembered on this phone.
+const VOICES = [
+  ["normal", "Normal"],
+  ["robot", "Robot"],
+  ["mouse", "Mouse"],
+  ["giant", "Giant"],
+  ["alien", "Alien"],
+  ["echo", "Echo"],
+];
+
+function savedVoice() {
+  try {
+    const name = localStorage.getItem("reachy-intercom-voice");
+    return VOICES.some(([key]) => key === name) ? name : "normal";
+  } catch (error) {
+    return "normal";
+  }
+}
+
+const intercom = { socket: null, context: null, gain: null, playAt: 0, ready: false, talking: false, heard: true, mutedUntil: 0, mic: null, pending: [], voice: savedVoice() };
+
+function chooseVoice(name) {
+  intercom.voice = name;
+  try {
+    localStorage.setItem("reachy-intercom-voice", name);
+  } catch (error) {
+    // private mode: it just isn't remembered
+  }
+  voicesShown();
+}
+
+function voicesShown() {
+  for (const chip of document.querySelectorAll("#voices .chip")) chip.setAttribute("aria-checked", String(chip.dataset.voice === intercom.voice));
+  const cycle = $("#be-reachy-voice");
+  const label = VOICES.find(([key]) => key === intercom.voice)[1];
+  cycle.textContent = label;
+  cycle.setAttribute("aria-label", `Your voice: ${label}. Tap to change.`);
+  cycle.classList.toggle("on", intercom.voice !== "normal");
+}
+
+$("#voices").append(
+  ...VOICES.map(([key, label]) => {
+    const chip = el("button", { className: "chip", type: "button", role: "radio" }, label);
+    chip.dataset.voice = key;
+    chip.addEventListener("click", () => chooseVoice(key));
+    return chip;
+  })
+);
+$("#be-reachy-voice").addEventListener("click", () => {
+  const at = VOICES.findIndex(([key]) => key === intercom.voice);
+  chooseVoice(VOICES[(at + 1) % VOICES.length][0]);
+  if (navigator.vibrate) navigator.vibrate(10);
+});
+voicesShown();
 
 function intercomShown() {
   const listening = Boolean(intercom.socket);
@@ -2539,6 +2592,7 @@ function intercomShown() {
   button.setAttribute("aria-pressed", String(listening));
   button.querySelector("span").textContent = !listening ? "Listen" : intercom.ready ? "Listening" : "Connecting…";
   $("#talk").hidden = !listening;
+  $("#voices").hidden = !listening;
   for (const talk of document.querySelectorAll(".talk")) {
     talk.disabled = !intercom.ready;
     talk.classList.toggle("on", intercom.talking);
@@ -2662,7 +2716,7 @@ async function startTalking() {
   if (!intercom.ready) return;
   intercom.talking = true;
   intercom.pending = [];
-  intercom.socket.send(JSON.stringify({ talk: true }));
+  intercom.socket.send(JSON.stringify({ talk: true, voice: intercom.voice }));
   if (navigator.vibrate) navigator.vibrate(20);
   intercomShown();
 }

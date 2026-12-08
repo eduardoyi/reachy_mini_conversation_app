@@ -430,6 +430,24 @@ def test_the_intercom_carries_the_room_to_the_phone_and_its_voice_to_reachy(
     assert runtime.talks == 1 and int(runtime.played[0][0]) == 7
 
 
+def test_the_phone_chooses_the_voice_reachy_talks_in(switch: PrivacySwitch, runtime_loop: Any) -> None:
+    """A talk carries the fun voice picked on the phone; the next talk can pick another."""
+    runtime = _IntercomRuntime(runtime_loop)
+    hum = (np.sin(2 * np.pi * 200 * np.arange(1600) / 16_000) * 8000).astype("<i2")
+    with _client(_intercom_api(runtime)).websocket_connect("/intercom", headers=AUTH) as socket:
+        assert socket.receive_json() == {"ready": True}
+        socket.send_json({"talk": True, "voice": "robot"})
+        socket.send_bytes(hum.tobytes())
+        socket.send_json({"talk": False})
+        assert _eventually(lambda: len(runtime.played) == 2)  # the voice, then the robot's short tail
+        socket.send_json({"talk": True, "voice": 3})  # not a name: his own voice
+        socket.send_bytes(hum.tobytes())
+        socket.send_json({"talk": False})
+        assert _eventually(lambda: len(runtime.played) == 3)
+    assert not np.array_equal(runtime.played[0], hum)
+    assert np.array_equal(runtime.played[2], hum)
+
+
 @pytest.mark.parametrize("why", ["token", "privacy", "busy", "game"])
 def test_the_intercom_is_refused(switch: PrivacySwitch, runtime_loop: Any, why: str) -> None:
     """No token, privacy on, Reachy busy or a game on: the phone is told why and nothing opens."""

@@ -30,6 +30,7 @@ from reachy_mini_conversation_app.camera_frames import capture_jpeg
 from reachy_mini_conversation_app.home_controls import HomeControls
 from reachy_mini_conversation_app.memory_routes import register_memory_routes
 from reachy_mini_conversation_app.hybrid_runtime import HybridRuntime
+from reachy_mini_conversation_app.intercom_voices import NORMAL
 from reachy_mini_conversation_app.tools.move_head import MoveHead
 from reachy_mini_conversation_app.tools.core_tools import ToolDependencies
 from reachy_mini_conversation_app.wake_learning.store import WakeLearningStore
@@ -544,13 +545,15 @@ class ControlApi:
                         talk.say(samples)
                     continue
                 try:
-                    wants = json.loads(message.get("text") or "").get("talk")
+                    request = json.loads(message.get("text") or "")
+                    wants = request.get("talk")
                 except (ValueError, AttributeError):
                     continue
                 if wants is True and talk is None:
-                    talk = Talk(runtime_loop)
+                    voice = request.get("voice")
+                    talk = Talk(runtime_loop, voice if isinstance(voice, str) else NORMAL)
                     asyncio.run_coroutine_threadsafe(runtime.play_intercom(tap, talk.pieces()), runtime_loop)
-                    logger.info("Intercom: talking through Reachy")
+                    logger.info("Intercom: talking through Reachy (%s voice)", talk.voice.name)
                 elif wants is False and talk is not None:
                     talk.end()
                     talk = None

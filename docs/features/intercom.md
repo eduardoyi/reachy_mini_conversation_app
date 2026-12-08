@@ -2,7 +2,7 @@
 
 - Status: `in-progress` (built 2026-11-10; first tried on the robot and a Pixel 9a 2026-11-22, when the voice came
   out distorted: fixed the same day, see "Voice level")
-- Last updated: 2026-11-22
+- Last updated: 2026-12-08 (fun voices)
 - Plan: none (decisions below, from Eduardo on 2026-11-10)
 
 ## Overview
@@ -25,6 +25,10 @@ recording, real 3D (one camera).
   wobbles with it, as when he speaks). While held, and 0.6 s after letting go, the phone does not play the
   room, so you do not hear your own voice back. Tapping Listen again, leaving the tab or locking the phone
   disconnects.
+- **Fun voices**: under Hold to talk, chips pick the voice Reachy says your words in: Normal, Robot, Mouse
+  (pitch up), Giant (pitch down), Alien (higher, wobbly and a bit metallic) or Echo. In Be Reachy the button
+  bottom right shows the voice and taps through them. The choice is remembered on the phone and applies from
+  the next hold; the chime stays the same. An echo's repeats finish after letting go.
 - **Be Reachy**: full screen (landscape when the phone allows it), the camera at about 12 frames a second,
   the intercom on (sound toggle bottom left, hold to talk bottom centre). The direction the phone points
   when it opens is straight ahead; the target button makes the current direction straight ahead again.
@@ -77,6 +81,11 @@ flowchart LR
   -9 dBFS; the chime peaks at 0.3), turned down at once and eased back up between words
   (`whatsapp_calls.Limiter` with `instant=True`). Each talk logs its length, piece count, loudest level, how
   many pieces were turned down and the longest wait between pieces (numbers only, no audio).
+- **Fun voices** (`intercom_voices.py`): `Voice(name)` is a chain of streaming effects made fresh for each
+  talk (`VOICES`): `PitchShift` (two crossfaded read heads in a 50 ms delay line), `RingMod`, `Echo`
+  (feed-forward taps) and `Wobble` (vibrato). Each keeps its own history so 100 ms pieces join exactly as if
+  processed whole; `tail()` plays what still sounds after the end. `Talk.pieces` runs the voice before the
+  `TALK_PEAK` cap. About 1 ms of CPU per second of voice on the mini. Unknown names play the voice as it is.
 - **Admin server** (`admin/server.py`): `relay_socket` carries `/api/intercom` and `/api/look` both ways.
   The HTTP guard does not run for sockets, so it checks `refusal_reason` itself; a socket counts as a change
   (the Origin must match the host). `AppLink.connect` opens the app's socket with the token.
@@ -91,7 +100,7 @@ flowchart LR
 | Socket | Direction | Messages |
 |---|---|---|
 | `/intercom` | app → phone | `{"ready": true}` once open, or `{"error": "…"}` then close; binary: the room, 16 kHz mono 16-bit little-endian PCM (one mic frame each) |
-| `/intercom` | phone → app | `{"talk": true}` / `{"talk": false}`; binary while talking: the same PCM, at most 1 s per message (`MAX_TALK_CHUNK_BYTES`); malformed pieces are dropped; a talk ends after 2 s without a piece (`TALK_GAP_S`) |
+| `/intercom` | phone → app | `{"talk": true, "voice": "robot"}` (`voice` optional, one of `VOICES`, else normal) / `{"talk": false}`; binary while talking: the same PCM, at most 1 s per message (`MAX_TALK_CHUNK_BYTES`); malformed pieces are dropped; a talk ends after 2 s without a piece (`TALK_GAP_S`) |
 | `/look` | phone → app | `{"yaw": degrees, "pitch": degrees}`, +yaw left, +pitch down; anything else is ignored |
 | `/look` | app → phone | `{"error": "…"}` only (the admin relay, when the app is down) |
 
@@ -111,19 +120,22 @@ flowchart LR
   small speaker overdrives near full scale (shouting on a WhatsApp call cut it out on 2026-10-30, which is
   why calls are capped at 0.35). The intercom now has the same cap, and unlike the call limiter it is below
   the cap from a talk's first sample, since auto-gain makes every talk start loud. If it still sounds wrong,
-  the "Intercom talk:" log line says how loud the phone was and whether pieces arrived late (a long wait
+  the "Intercom talk (… voice):" log line says how loud the phone was and whether pieces arrived late (a long wait
   between pieces means gaps, not distortion).
 
 ## Tests
 
 - `tests/test_intercom.py`: the chime (short, soft, no click), the phone's PCM validated, a slow phone hears
   the latest frames, a talk ends on let-go or silence, a full-scale voice never plays above `TALK_PEAK`
-  (from its first sample) and a soft one comes back to its own level, with the talk's level log.
+  (from its first sample) and a soft one comes back to its own level, with the talk's level log; a fun
+  voice is still capped and plays its tail. `tests/test_intercom_voices.py`: normal leaves the voice alone,
+  every voice is identical whole or in pieces, mouse/giant/alien move the pitch, the echo's tail fades.
 - `tests/test_hybrid_runtime.py`: `test_the_intercom_takes_the_room_and_holds_every_activation`,
   `test_opening_the_intercom_ends_the_conversation`, `test_talking_through_the_intercom_chimes_then_plays_the_voice`.
 - `tests/test_moves.py`: Be Reachy asleep (follows, clamped, body still, lowers on leaving or silence), awake
   (head then body, tracking paused and resumed, faces forward), non-finite angles ignored.
-- `tests/test_control_api.py`: the fast camera, the intercom both ways and closed on leaving, refusals (token,
+- `tests/test_control_api.py`: the fast camera, the intercom both ways and closed on leaving, the
+  phone's voice choice per talk, refusals (token,
   privacy, busy, game), the look socket.
 - `tests/admin/test_server.py`: the relay both ways with its audit entries, sockets from another page
   refused, the app down. `tests/admin/test_app_link.py`: `connect` with the token, refused and unreachable.

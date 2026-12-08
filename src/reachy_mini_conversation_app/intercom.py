@@ -14,6 +14,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from reachy_mini_conversation_app.whatsapp_calls import CALL_SAMPLE_RATE, Limiter, call_pcm
+from reachy_mini_conversation_app.intercom_voices import NORMAL, Voice
 
 
 logger = logging.getLogger(__name__)
@@ -81,9 +82,10 @@ class IntercomSession:
 class Talk:
     """The phone's voice for one hold of the talk button, played on the runtime's ``loop``."""
 
-    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
-        """Queue pieces onto ``loop``, where the runtime plays them."""
+    def __init__(self, loop: asyncio.AbstractEventLoop, voice: str = NORMAL) -> None:
+        """Queue pieces onto ``loop``, where the runtime plays them, in the fun ``voice`` the phone chose."""
         self._loop = loop
+        self.voice = Voice(voice)
         self._pieces: asyncio.Queue[NDArray[np.int16] | None] = asyncio.Queue()
 
     def say(self, samples: NDArray[np.int16]) -> None:
@@ -100,6 +102,7 @@ class Talk:
     async def pieces(self) -> AsyncIterator[NDArray[np.int16]]:
         """Yield the voice, kept below ``TALK_PEAK``, until the talk ends or goes quiet for ``TALK_GAP_S``.
 
+        The chosen voice effect comes before the cap (an echo adds up), and its tail plays after the end.
         Runs on the runtime loop. Logs the talk's levels (numbers only) when it ends.
         """
         limiter = Limiter(TALK_PEAK, instant=True)
@@ -112,8 +115,11 @@ class Talk:
                     piece = await asyncio.wait_for(self._pieces.get(), TALK_GAP_S)
                 except TimeoutError:
                     logger.info("Intercom talk ended: nothing came for %.0fs", TALK_GAP_S)
-                    return
+                    piece = None
                 if piece is None:
+                    tail = self.voice.tail()
+                    if count and tail.size:
+                        yield limiter.process(tail)
                     return
                 now = self._loop.time()
                 if count:
@@ -123,15 +129,17 @@ class Talk:
                 samples += piece.size
                 peak = int(np.abs(piece.astype(np.int32)).max()) if piece.size else 0
                 loudest = max(loudest, peak)
-                played = limiter.process(piece)
-                if played is not piece:
+                voiced = self.voice.process(piece)
+                played = limiter.process(voiced)
+                if played is not voiced:
                     turned_down += 1
                 yield played
         finally:
             if count:
                 logger.info(
-                    "Intercom talk: %.1fs in %d pieces, loudest %.0f dBFS, %d turned down to %.0f dBFS, "
+                    "Intercom talk (%s voice): %.1fs in %d pieces, loudest %.0f dBFS, %d turned down to %.0f dBFS, "
                     "longest wait between pieces %.2fs",
+                    self.voice.name,
                     samples / INTERCOM_SAMPLE_RATE,
                     count,
                     20 * np.log10(max(loudest, 1) / 32768),
