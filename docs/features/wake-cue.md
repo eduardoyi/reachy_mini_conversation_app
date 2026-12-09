@@ -25,10 +25,13 @@ audio (about 0.4 s, up to about 2 s); asleep, the name must come first (see
   Pollen's `attentive` emotion), overshoot to about ±40° and settle in about
   0.35 s. The head lifts 8° and returns over 0.35 s.
 - **Listening:** the antennas stay still in the alert pose while the user talks.
-- **Thinking:** once the user stops, the left antenna holds the alert pose and,
-  after 0.6 s, the right one twirls ±22° around it at 0.6 Hz until he answers,
-  the user talks again or the hold runs out. A quick answer shows no twirl. The
-  recorded `thoughtful` move Gemini Live queues 2 s into a silence plays under it.
+- **Thinking:** once the user stops, the antennas hold the alert pose and, after
+  0.6 s, the head eases over 0.6 s into an 8° sideways tilt, looking 4° up, until
+  he answers, the user talks again or the hold runs out; then it eases back over
+  0.4 s. A quick answer shows nothing. With face tracking on, tracking pauses on
+  the face meanwhile (it owns the head, so the tilt would not show) and the answer
+  keeps that hold, as speaking does. The recorded `thoughtful` move Gemini Live
+  queues 2 s into a silence plays on top of it.
   After a wake, "once the user stops" is when the local request clip closes
   (`start_thinking`), not when Gemini hears the request again from the queue:
   that came about 3 s later, under 1 s before the answer (2026-12-09).
@@ -68,8 +71,12 @@ flowchart LR
 Attentive means `_is_listening` or a live `_attentive_until` deadline. The
 listening-end edge re-arms the deadline so the pose holds through the pause
 before the answer, and sets `_thinking_since`; while attentive and not listening,
-`thinking_twirl(now - _thinking_since)` is added to the right antenna. Listening,
-speaking, `drop_attention` and the end of the hold clear it. The perk starts from the last commanded antennas, follows
+the head is tilted by `thinking_tilt(now - _thinking_since)` of `thinking_tilt_offset`,
+in the head's own frame, after the antennas are computed (`_apply_thinking_tilt`).
+Listening, speaking, `drop_attention` and the end of the hold clear it, and the tilt
+eases out. With tracking on, the first tilted tick pauses it on the measured head with
+the last sent tilt removed (`_pause_tracking_to_think`); `set_speaking(True)` keeps that
+hold, otherwise tracking resumes once the tilt is out. The perk starts from the last commanded antennas, follows
 `1 - exp(-t/0.1) cos(2π·3t)` toward the alert pose, and each tick's change is
 clipped to `PERK_MAX_SPEED_RAD_S × dt`. While attentive, `_listening_antennas`
 tracks the perk output so the release blend starts from where the antennas
@@ -80,7 +87,7 @@ actually are.
 | Area | File or interface | Responsibility / contract |
 |------|-------------------|---------------------------|
 | Constants | `moves.py`: `ATTENTIVE_ANTENNAS`, `ATTENTIVE_HOLD_S`, `PERK_DECAY_S`, `PERK_FREQUENCY_HZ`, `PERK_MAX_SPEED_RAD_S` | Alert pose (radians, `[left, right]`), hold timeout, spring shape and speed cap |
-| Thinking twirl | `moves.py`: `thinking_twirl`, `THINKING_TWIRL_*` | Right-antenna offset from the alert pose after the user stops; 0 for the first 0.6 s |
+| Thinking tilt | `moves.py`: `thinking_tilt`, `thinking_tilt_offset`, `THINKING_*`, `MovementManager._apply_thinking_tilt` | Head tilt (8° roll, 4° up) after the user stops; 0 for the first 0.6 s; pauses tracking on the face meanwhile |
 | Thinking after a wake | `HybridRuntime(thinking_observer=...)`, `MovementManager.start_thinking` / `stop_thinking`, `GeminiLiveHandler.request_replay` | The clip's speech end starts the twirl; an activation that opens no conversation stops it; Gemini hearing the replayed request does not perk the antennas back to listening, and its speech end re-arms the hold |
 | Miss | `GeminiLiveHandler._show_missed`, `MovementManager.drop_attention` | A silent turn with no tool call and no interruption: release the hold, queue `uncertain` |
 | Head lift | `ActivationAcknowledgementMove` | 0.35 s relative lift of −8° pitch (negative looks up); antennas and body untouched; returns to the captured pose |
@@ -139,11 +146,13 @@ tracking handoff that follows is unchanged.
 | File | Scenarios |
 |------|-----------|
 | `tests/test_moves.py::test_wake_springs_the_antennas_to_the_alert_pose_and_holds_it` | Overshoot past the alert pose, settle, hold through listening; the left antenna holds through the pause before an answer |
-| `tests/test_moves.py::test_the_right_antenna_twirls_while_he_works_out_an_answer` | No twirl for 0.6 s, then ±22°; talking again stops it; speaking releases |
-| `tests/test_moves.py::test_a_wake_request_starts_the_twirl_when_the_speaker_stops` | `start_thinking` twirls after 0.6 s without a listening edge; `stop_thinking` keeps the alert pose |
-| `tests/test_gemini_live.py::test_hearing_the_replayed_request_does_not_stop_the_thinking_twirl` | The replayed request perks nothing; its end re-arms the hold; later speech perks again |
+| `tests/test_moves.py::test_the_head_tilts_while_he_works_out_an_answer` | No tilt for 0.6 s, then full; antennas still; talking again or speaking eases it out |
+| `tests/test_moves.py::test_a_wake_request_starts_the_tilt_when_the_speaker_stops` | `start_thinking` tilts after 0.6 s without a listening edge; `stop_thinking` keeps the alert pose |
+| `tests/test_moves.py::test_the_thinking_tilt_holds_the_tracked_face_and_hands_the_hold_to_the_answer` | Tracking pauses on the face; the answer keeps the hold; no answer resumes tracking |
+| `tests/test_moves.py::test_tracking_that_starts_mid_tilt_holds_the_head_level_not_tilted_twice` | Tracking starting mid-tilt holds the level head |
+| `tests/test_gemini_live.py::test_hearing_the_replayed_request_does_not_stop_the_thinking_tilt` | The replayed request perks nothing; its end re-arms the hold; later speech perks again |
 | `tests/test_moves.py::test_dropping_attention_relaxes_the_antennas_at_once` | `drop_attention` releases before the 8 s hold ends |
-| `tests/test_moves.py::test_antenna_sway_perk_and_twirl_are_not_touches` | The twirl, measured 0.1 s late, never reads as a bent antenna |
+| `tests/test_moves.py::test_antenna_sway_and_perk_are_not_touches` | Sway and perk, measured 0.1 s late, never read as a bent antenna |
 | `tests/test_gemini_live.py::test_a_turn_with_no_answer_and_nothing_done_looks_unsure` | Spoken, interrupted and tool turns show nothing; a silent empty turn plays `uncertain` once |
 | `tests/test_moves.py::test_answering_releases_the_alert_antennas_smoothly` | Speaking releases; no snap; back to move antennas in 0.5 s |
 | `tests/test_moves.py::test_alert_antennas_release_without_an_answer` | Timeout, conversation close and sleep each release |
@@ -156,7 +165,7 @@ tracking handoff that follows is unchanged.
 | Command or artifact | Scenarios |
 |---------------------|-----------|
 | Pending: on the robot | Say "Reachy": antennas flick out and hold; they drop when he answers; check the motion is clearly visible from across the room and not noisy in the mic |
-| Pending: on the robot | Ask something slow (a web picture): the right antenna twirls until he answers; the twirl is not heard in the mic |
+| Pending: on the robot | Ask something slow (a web picture): the head tilts until he answers and eases back as he speaks; with someone in view he stays on their face |
 
 ### Test commands
 
@@ -177,4 +186,5 @@ skips, 2 expected warnings; ruff, ruff format and mypy clean.
 | 2026-10-28 | Waking from sleep: no head lift after the rise (it dipped the head back down); `test_sleep_holds_the_pose_until_an_activation_wakes_him`. |
 | 2026-10-28 | Bending an antenna wakes him too (same cue); see [antenna-touch-wake.md](../plans/antenna-touch-wake.md). |
 | 2026-11-15 | Thinking twirl on the right antenna while he works out an answer; a silent, empty Gemini turn relaxes the antennas and plays `uncertain`. Silent turns with no tool were 13 in the week of logs to 2026-11-15. |
-| 2026-12-09 | After a wake the twirl starts when the request clip closes. Before, it waited for Gemini's voice detection on the replayed request: 2 questions on 2026-12-09 showed under 1 s of twirl after 5–6 s of silence. |
+| 2026-12-09 | After a wake the thinking cue starts when the request clip closes. Before, it waited for Gemini's voice detection on the replayed request: 2 questions on 2026-12-09 showed under 1 s of twirl after 5–6 s of silence. |
+| 2026-12-09 | The thinking twirl (right antenna ±22°) is replaced by a head tilt, 8° sideways and 4° up, eased in and out; Eduardo found the twirl odd. Tracking pauses on the face while he tilts. |

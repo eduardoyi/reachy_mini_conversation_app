@@ -1674,7 +1674,7 @@ class GeminiLiveHandler(ConversationHandler):
                 self._mark_user_turn_end("voice_activity_end")
                 self._start_interaction_deadline_if_needed(session, generation)
                 if self.request_replay:
-                    # Gemini has the whole request: the twirl started locally keeps going for the full hold.
+                    # Gemini has the whole request: the thinking tilt started locally keeps going for the full hold.
                     self.request_replay = False  # whatever Gemini hears from now on is new speech
                     start_thinking = getattr(self.deps.movement_manager, "start_thinking", None)
                     if callable(start_thinking):

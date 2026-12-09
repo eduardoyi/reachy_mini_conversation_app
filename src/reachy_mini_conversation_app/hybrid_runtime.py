@@ -1938,7 +1938,7 @@ class HybridRuntime:
                 if eager_camera and hasattr(handler, "eager_camera"):
                     handler.eager_camera = True
                 if request_in_audio and hasattr(handler, "request_replay"):
-                    handler.request_replay = True  # hearing the request again must not stop the thinking twirl
+                    handler.request_replay = True  # hearing the request again must not stop the thinking tilt
                 handler.set_initial_context(initial_context)
                 self._start_conversation_record(
                     handler,

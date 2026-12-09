@@ -19,7 +19,7 @@ Units and frames
 
 Safety
 - A wake or listening springs the antennas to an alert pose and holds it until he answers,
-  then blends them back. While he works out an answer the right antenna twirls slowly.
+  then blends them back. While he works out an answer the head tilts to one side, looking slightly up.
 - Interpolations and blends are used to avoid jumps at all times.
 - `set_target` errors are rate-limited in logs.
 """
@@ -30,7 +30,7 @@ import time
 import logging
 import threading
 from queue import Empty, Queue
-from typing import Any, Dict, Tuple, Callable
+from typing import Any, Dict, Tuple, Callable, cast
 from collections import deque
 from dataclasses import dataclass
 
@@ -69,12 +69,14 @@ PERK_DECAY_S = 0.1
 PERK_FREQUENCY_HZ = 3.0
 # Caps the perk's swing, e.g. out of the folded sleep pose; recorded emotions peak near 8 rad/s.
 PERK_MAX_SPEED_RAD_S = 6.0
-# Thinking: once the user stops talking, the right antenna twirls slowly around the alert pose until he answers,
-# so the wait reads as working on it. It waits a moment first, so a quick answer shows no twirl.
-THINKING_TWIRL_DELAY_S = 0.6
-THINKING_TWIRL_EASE_S = 0.5
-THINKING_TWIRL_RAD = float(np.deg2rad(22.0))
-THINKING_TWIRL_HZ = 0.6
+# Thinking: once the user stops talking, the head tilts to one side and looks slightly up, the antennas still in the
+# alert pose, until he answers, so the wait reads as pondering. It waits a moment first, so a quick answer shows
+# nothing. (Until 2026-12-09 the right antenna twirled ±22° instead; Eduardo found it odd.)
+THINKING_DELAY_S = 0.6
+THINKING_TILT_EASE_S = 0.6
+THINKING_TILT_RELEASE_S = 0.4
+THINKING_TILT_ROLL_DEG = 8.0
+THINKING_TILT_PITCH_DEG = -4.0  # negative looks up
 # A WhatsApp call ringing, awake or asleep: two quick flutters of the antennas toward each other, then a rest,
 # like a phone's ring-ring. Toward each other, as the sleep pose has them folded near their limits.
 RING_FLUTTER_RAD = float(np.deg2rad(20.0))
@@ -96,13 +98,17 @@ def ring_offset(t: float) -> float:
     return 0.0
 
 
-def thinking_twirl(t: float) -> float:
-    """Return the right antenna's offset (radians) from the alert pose ``t`` seconds after the user stopped."""
-    u = t - THINKING_TWIRL_DELAY_S
-    if u <= 0.0:
-        return 0.0
-    return float(
-        THINKING_TWIRL_RAD * min(1.0, u / THINKING_TWIRL_EASE_S) * np.sin(2.0 * np.pi * THINKING_TWIRL_HZ * u)
+def thinking_tilt(t: float) -> float:
+    """Return how far into the thinking tilt the head is (0 to 1) ``t`` seconds after the user stopped."""
+    u = min(1.0, max(0.0, (t - THINKING_DELAY_S) / THINKING_TILT_EASE_S))
+    return float(u * u * (3.0 - 2.0 * u))
+
+
+def thinking_tilt_offset(amount: float) -> NDArray[np.float64]:
+    """Return the head offset, in the head's own frame, for a thinking tilt ``amount`` (0 to 1) of the way in."""
+    return np.asarray(
+        create_head_pose(0, 0, 0, THINKING_TILT_ROLL_DEG * amount, THINKING_TILT_PITCH_DEG * amount, 0, degrees=True),
+        dtype=np.float64,
     )
 
 
@@ -703,8 +709,12 @@ class MovementManager:
         self._attentive_until: float | None = None
         self._perk_started_at: float | None = None  # when the antennas began springing to the alert pose
         self._perk_from: Tuple[float, float] = self._last_commanded_pose[1]
-        # The user stopped talking then and no answer has started: the alert antennas twirl (``thinking_twirl``).
+        # The user stopped talking then and no answer has started: the head tilts (``thinking_tilt``).
         self._thinking_since: float | None = None
+        self._tilt_amount = 0.0  # how far the thinking tilt is in (0 to 1); eases out once he answers
+        self._tilt_updated_at = self._now()
+        # Tracking paused so the tilt shows (tracking owns the head), to resume once the tilt has eased out.
+        self._think_paused_tracking = False
         self._breathing_active = False  # true when breathing move is running or queued
         self._listening_debounce_s = 0.15
         self._last_listening_toggle_time = self._now()
@@ -848,15 +858,15 @@ class MovementManager:
         return rows or []
 
     def start_thinking(self) -> None:
-        """Hold the alert pose and twirl the right antenna now: the user's request is in; thread-safe.
+        """Hold the alert pose and start the thinking tilt now: the user's request is in; thread-safe.
 
-        A wake request is heard locally, so the twirl starts as soon as the speaker stops rather than when the
+        A wake request is heard locally, so the tilt starts as soon as the speaker stops rather than when the
         conversation's own voice detection hears the request again, moments before the answer.
         """
         self._command_queue.put(("start_thinking", None))
 
     def stop_thinking(self) -> None:
-        """Stop the thinking twirl, leaving the alert pose to its own hold; thread-safe."""
+        """Stop the thinking tilt (it eases out), leaving the alert pose to its own hold; thread-safe."""
         self._command_queue.put(("stop_thinking", None))
 
     def drop_attention(self) -> None:
@@ -1099,6 +1109,10 @@ class MovementManager:
             if self._is_speaking == speaking:
                 return
             self._is_speaking = speaking
+            if speaking and self._think_paused_tracking:
+                # The thinking tilt already holds the head on the face: the answer keeps that hold, untilted.
+                self._think_paused_tracking = False
+                return
             try:
                 if speaking and self.current_robot.get_tracked_face(wait=False).detected:
                     # Pause only once a face is locked, else speech blocks acquisition.
@@ -1222,6 +1236,7 @@ class MovementManager:
         self._turn_paused_tracking = False
         self._aim_paused_tracking = False
         self._look_paused_tracking = False
+        self._think_paused_tracking = False
         # set_speaking is gated off while disabled, so its state would go stale across a toggle.
         self._is_speaking = False
         try:
@@ -1391,7 +1406,7 @@ class MovementManager:
         """Clean up after a move finishes or is cleared."""
         if isinstance(move, GazeTurnMove) and self._turn_paused_tracking:
             self._turn_paused_tracking = False
-            if self._head_tracking and not self._aim_paused_tracking:
+            if self._head_tracking and not self._aim_paused_tracking and not self._think_paused_tracking:
                 try:
                     self.current_robot.start_head_tracking(weight=1.0)
                 except Exception as e:
@@ -1533,6 +1548,69 @@ class MovementManager:
         self._manage_move_queue(current_time)
         self._manage_breathing(current_time)
 
+    def _apply_thinking_tilt(self, head: NDArray[np.float32], now: float) -> NDArray[np.float32]:
+        """Tilt the head while he works out an answer, easing out once he answers (worker thread only)."""
+        dt = max(0.0, now - self._tilt_updated_at)
+        self._tilt_updated_at = now
+        thinking = (
+            self._thinking_since is not None
+            and not self._is_listening
+            and not self._sleeping
+            and not self._aim_paused_tracking
+            and not self._look_paused_tracking
+            and now >= self._holding_still_until
+        )
+        target = thinking_tilt(now - self._thinking_since) if thinking and self._thinking_since is not None else 0.0
+        sent = self._tilt_amount  # what the head was last told, so where it is now
+        if target >= self._tilt_amount:
+            self._tilt_amount = target
+        else:
+            self._tilt_amount = max(target, self._tilt_amount - dt / THINKING_TILT_RELEASE_S)
+        if thinking and self._tilt_amount > 0.0:
+            self._pause_tracking_to_think(sent)
+        elif self._tilt_amount <= 0.0 and self._think_paused_tracking:
+            self._resume_tracking_after_thinking()
+        if self._tilt_amount <= 0.0:
+            return head
+        # In the head's own frame: turned toward someone, he still tilts sideways rather than askew.
+        tilted = np.asarray(head, dtype=np.float64) @ thinking_tilt_offset(self._tilt_amount)
+        return cast(NDArray[np.float32], tilted)  # poses are float64 throughout, whatever FullBodyPose says
+
+    def _pause_tracking_to_think(self, sent: float) -> None:
+        """Hold the head where tracking had it, so the tilt shows; tracking owns the head otherwise.
+
+        ``sent`` is the tilt last commanded, which the measured head may already carry.
+        """
+        if (
+            self._think_paused_tracking
+            or not self._head_tracking
+            or self._track_anchor is not None
+            or self._turn_paused_tracking
+        ):
+            return
+        anchor_head, _, anchor_body_yaw = self._present_pose()
+        try:
+            self.current_robot.start_head_tracking(weight=0.0)
+        except Exception as e:
+            logger.warning("Head-tracking pause for the thinking tilt failed: %s", e)
+            return
+        # Tracking that started mid-tilt (a conversation opening) found the head already part tilted: hold it level.
+        level = np.asarray(anchor_head, dtype=np.float64) @ np.linalg.inv(thinking_tilt_offset(sent))
+        self._track_anchor = level
+        self._track_anchor_body_yaw = anchor_body_yaw
+        self._think_paused_tracking = True
+
+    def _resume_tracking_after_thinking(self) -> None:
+        """Give the head back to tracking once the tilt has eased out (unless his answer took the hold over)."""
+        self._think_paused_tracking = False
+        self._track_anchor = None
+        if not self._head_tracking or self._aim_paused_tracking or self._look_paused_tracking:
+            return
+        try:
+            self.current_robot.start_head_tracking(weight=1.0)
+        except Exception as e:
+            logger.warning("Head-tracking resume after the thinking tilt failed: %s", e)
+
     def _calculate_blended_antennas(self, target_antennas: Tuple[float, float]) -> Tuple[float, float]:
         """Hold the alert antennas while attentive, else blend back to the target antennas."""
         now = self._now()
@@ -1547,8 +1625,6 @@ class MovementManager:
 
         if listening:
             antennas_cmd = self._perk_antennas(now, max(0.0, now - last_update))
-            if self._thinking_since is not None and not self._is_listening:
-                antennas_cmd = (antennas_cmd[0], antennas_cmd[1] + thinking_twirl(now - self._thinking_since))
             self._listening_antennas = antennas_cmd  # releasing blends back from wherever the perk is
             new_blend = 0.0
         else:
@@ -1917,8 +1993,9 @@ class MovementManager:
             # 3) Build the primary full-body pose for this tick
             head, antennas, body_yaw = self._get_primary_pose(loop_start)
 
-            # 4) Apply listening antenna freeze or blend-back
+            # 4) Apply listening antenna freeze or blend-back, then the thinking tilt (after: it ends with them)
             antennas_cmd = self._ring(self._calculate_blended_antennas(antennas), loop_start)
+            head = self._apply_thinking_tilt(head, loop_start)
 
             # 5) Single set_target call - the only control point
             self._issue_control_command(head, antennas_cmd, body_yaw)

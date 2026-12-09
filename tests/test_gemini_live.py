@@ -3565,7 +3565,7 @@ async def test_shutdown_ends_a_connection_still_waiting_for_its_context(gemini_c
 
 
 @pytest.mark.asyncio
-async def test_hearing_the_replayed_request_does_not_stop_the_thinking_twirl(gemini_config, deps) -> None:
+async def test_hearing_the_replayed_request_does_not_stop_the_thinking_tilt(gemini_config, deps) -> None:
     """The request already heard locally perks nothing when Gemini hears it again; later speech does."""
     session = FakeSession()
     handler = build_handler(deps)

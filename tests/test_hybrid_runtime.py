@@ -6477,8 +6477,8 @@ async def test_the_conversation_connects_while_the_request_is_transcribed_and_se
         assert "Audience note" in seeded, "the pre-router's hint still reaches the context"
         assert 'heard the request as: "is Taiwan in the UN"' in seeded
         assert handler.events.count("start") == 1, "the early connection is the conversation's"
-        assert handler.request_replay, "Gemini hearing the request again keeps the thinking twirl going"
-        assert thinking == [True], "the twirl starts when the speaker stops"
+        assert handler.request_replay, "Gemini hearing the request again keeps the thinking tilt going"
+        assert thinking == [True], "the tilt starts when the speaker stops"
     finally:
         await runtime.close()
 

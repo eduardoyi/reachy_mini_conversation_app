@@ -19,13 +19,12 @@ from reachy_mini_conversation_app.moves import (
     HEAD_HOLD_MAX_S,
     ATTENTIVE_HOLD_S,
     RING_FLUTTER_RAD,
+    THINKING_DELAY_S,
     ATTENTIVE_ANTENNAS,
     REMOTE_LOOK_IDLE_S,
-    THINKING_TWIRL_RAD,
     HEAD_RECORDING_MAX_S,
     PERK_MAX_SPEED_RAD_S,
     HEAD_RECORDING_COLUMNS,
-    THINKING_TWIRL_DELAY_S,
     ANTENNA_TOUCH_PRESS_RAD,
     GazeTurnMove,
     PhotoAimMove,
@@ -36,7 +35,7 @@ from reachy_mini_conversation_app.moves import (
     AntennaTouchDetector,
     ActivationAcknowledgementMove,
     head_world_yaw,
-    thinking_twirl,
+    thinking_tilt_offset,
 )
 from reachy_mini_conversation_app.privacy import PrivacySwitch
 from reachy_mini_conversation_app.dance_emotion_moves import GotoQueueMove, EmotionQueueMove
@@ -189,6 +188,8 @@ class _AntennaClock:
         manager._now = lambda: self.now
         manager._last_listening_blend_time = self.now
         manager._last_listening_toggle_time = self.now - 1.0  # past the listening debounce
+        manager._tilt_updated_at = self.now
+        self.head = np.eye(4)
         manager._last_commanded_pose = (np.eye(4), antennas, 0.0)
         manager._listening_antennas = antennas
 
@@ -196,7 +197,8 @@ class _AntennaClock:
         self.now += dt
         self.manager._poll_signals(self.now)
         antennas = self.manager._calculate_blended_antennas(target)
-        self.manager._issue_control_command(np.eye(4), antennas, 0.0)
+        self.head = self.manager._apply_thinking_tilt(np.eye(4), self.now)
+        self.manager._issue_control_command(self.head, antennas, 0.0)
         self.manager._publish_shared_state()
         return antennas
 
@@ -224,45 +226,108 @@ def test_wake_springs_the_antennas_to_the_alert_pose_and_holds_it() -> None:
     np.testing.assert_allclose([left for left, _ in thinking], ATTENTIVE_ANTENNAS[0], atol=1e-3)
 
 
-def test_the_right_antenna_twirls_while_he_works_out_an_answer() -> None:
-    """After a short pause the right antenna swings around the alert pose, until he answers or the user talks."""
+def _tilted(clock: _AntennaClock, amount: float, atol: float = 1e-3) -> bool:
+    return bool(np.allclose(clock.head, thinking_tilt_offset(amount), atol=atol))
+
+
+def test_the_head_tilts_while_he_works_out_an_answer() -> None:
+    """After a short pause the head tilts and looks up, antennas still alert, until he answers or the user talks."""
     manager = MovementManager(MagicMock())
     clock = _AntennaClock(manager)
     manager.set_listening(True)
     clock.run(1.0)
     manager.set_listening(False)
 
-    early = clock.run(THINKING_TWIRL_DELAY_S - 0.05)
-    np.testing.assert_allclose([right for _, right in early], ATTENTIVE_ANTENNAS[1], atol=1e-3)
-    swing = [right - ATTENTIVE_ANTENNAS[1] for _, right in clock.run(2.0)]
-    assert max(swing) > THINKING_TWIRL_RAD * 0.8 and min(swing) < -THINKING_TWIRL_RAD * 0.8
+    clock.run(THINKING_DELAY_S - 0.05)
+    assert _tilted(clock, 0.0), "a quick answer shows nothing"
+    antennas = clock.run(2.0)
+    assert _tilted(clock, 1.0)
+    np.testing.assert_allclose(
+        antennas[-1], ATTENTIVE_ANTENNAS, atol=1e-2
+    )  # the antennas hold still (no twirl any more)
 
     manager._last_listening_toggle_time = clock.now - 1.0
-    manager.set_listening(True)
-    np.testing.assert_allclose(clock.run(1.0)[-1], ATTENTIVE_ANTENNAS, atol=1e-2)
+    manager.set_listening(True)  # the user talks again: the head comes back
+    clock.run(0.5)
+    assert _tilted(clock, 0.0)
 
     manager._last_listening_toggle_time = clock.now - 1.0
     manager.set_listening(False)
     clock.run(1.5)
     manager.set_speaking(True)
+    clock.run(0.2)
+    assert not _tilted(clock, 0.0) and not _tilted(clock, 1.0), "the tilt eases out, no snap"
     np.testing.assert_allclose(clock.run(0.6)[-1], (-0.1745, 0.1745), atol=1e-6)
+    assert _tilted(clock, 0.0)
 
 
-def test_a_wake_request_starts_the_twirl_when_the_speaker_stops() -> None:
-    """The request is heard locally: the twirl starts then, not when Gemini hears it again (2026-12-09)."""
+def test_a_wake_request_starts_the_tilt_when_the_speaker_stops() -> None:
+    """The request is heard locally: the tilt starts then, not when Gemini hears it again (2026-12-09)."""
     manager = MovementManager(MagicMock())
     clock = _AntennaClock(manager)
     manager.acknowledge_activation()
     clock.run(1.0)
     manager.start_thinking()
 
-    early = clock.run(THINKING_TWIRL_DELAY_S - 0.05)
-    np.testing.assert_allclose([right for _, right in early], ATTENTIVE_ANTENNAS[1], atol=1e-2)
-    swing = [right - ATTENTIVE_ANTENNAS[1] for _, right in clock.run(2.0)]
-    assert max(swing) > THINKING_TWIRL_RAD * 0.8 and min(swing) < -THINKING_TWIRL_RAD * 0.8
+    clock.run(THINKING_DELAY_S - 0.05)
+    assert _tilted(clock, 0.0)
+    clock.run(2.0)
+    assert _tilted(clock, 1.0)
 
-    manager.stop_thinking()  # handled locally, no answer coming: the alert pose stays, the twirl stops
+    manager.stop_thinking()  # handled locally, no answer coming: the alert pose stays, the head comes back
     np.testing.assert_allclose(clock.run(1.0)[-1], ATTENTIVE_ANTENNAS, atol=1e-2)
+    assert _tilted(clock, 0.0)
+
+
+def test_tracking_that_starts_mid_tilt_holds_the_head_level_not_tilted_twice() -> None:
+    """A conversation opening while he already tilts: the held pose is the level head, tilted once."""
+    robot = MagicMock()
+    manager = MovementManager(robot)
+    clock = _AntennaClock(manager)
+    manager.start_thinking()
+    clock.run(THINKING_DELAY_S + 0.3)
+    part = manager._tilt_amount
+    assert 0.0 < part < 1.0
+    robot.get_current_head_pose.return_value = thinking_tilt_offset(part)  # the head is where it was sent
+    robot.get_current_joint_positions.return_value = ([0.0] * 7, [0.0, 0.0])
+
+    manager.set_head_tracking(True)
+    clock.run(1 / 60)
+
+    np.testing.assert_allclose(manager._track_anchor, np.eye(4), atol=1e-9)
+
+
+def test_the_thinking_tilt_holds_the_tracked_face_and_hands_the_hold_to_the_answer() -> None:
+    """Tracking owns the head, so thinking pauses it on the face; the answer keeps that hold, a miss resumes it."""
+    robot = _robot_facing(30.0)
+    robot.get_tracked_face.return_value.detected = True
+    manager = MovementManager(robot)
+    clock = _AntennaClock(manager)
+    manager.set_head_tracking(True)
+    clock.run(0.1)
+    robot.start_head_tracking.reset_mock()
+
+    manager.start_thinking()
+    clock.run(THINKING_DELAY_S + 0.1)
+    assert robot.start_head_tracking.call_args_list == [call(weight=0.0)]
+    assert manager._track_anchor is not None and head_world_yaw(manager._track_anchor) == pytest.approx(
+        np.radians(30.0)
+    )
+
+    manager.set_speaking(True)
+    clock.run(1.0)
+    assert robot.start_head_tracking.call_args_list == [call(weight=0.0)], "the answer keeps the hold"
+    assert manager._track_anchor is not None
+
+    manager.set_speaking(False)
+    clock.run(0.1)
+    manager.start_thinking()
+    clock.run(THINKING_DELAY_S + 0.1)
+    robot.start_head_tracking.reset_mock()
+    manager.stop_thinking()
+    clock.run(1.0)
+    assert robot.start_head_tracking.call_args_list == [call(weight=1.0)], "no answer: tracking resumes"
+    assert manager._track_anchor is None
 
 
 def test_dropping_attention_relaxes_the_antennas_at_once() -> None:
@@ -827,8 +892,8 @@ def _touch_ticks(
     return fired
 
 
-def test_antenna_sway_perk_and_twirl_are_not_touches() -> None:
-    """Breathing's sway, the perk and the thinking twirl: a measurement 0.1 s behind is not a touch."""
+def test_antenna_sway_and_perk_are_not_touches() -> None:
+    """Breathing's sway and the perk: a measurement 0.1 s behind is not a touch."""
 
     def sway(t: float) -> tuple[float, float]:
         angle = np.deg2rad(15) * np.sin(2 * np.pi * 0.5 * t)
@@ -838,10 +903,7 @@ def test_antenna_sway_perk_and_twirl_are_not_touches() -> None:
         angle = min(0.61, 6.0 * (t % 2.0))
         return (-angle, angle)
 
-    def twirl(t: float) -> tuple[float, float]:
-        return (ATTENTIVE_ANTENNAS[0], ATTENTIVE_ANTENNAS[1] + thinking_twirl(t))
-
-    for target in (sway, perk, twirl):
+    for target in (sway, perk):
         detector = AntennaTouchDetector()
         assert _touch_ticks(detector, 10.0, target, lambda t, target=target: target(t - 0.1)) == []
         assert detector.peak_deviation < ANTENNA_TOUCH_PRESS_RAD
