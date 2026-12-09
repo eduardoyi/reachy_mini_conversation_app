@@ -847,6 +847,18 @@ class MovementManager:
             rows, self._head_recording = self._head_recording, None
         return rows or []
 
+    def start_thinking(self) -> None:
+        """Hold the alert pose and twirl the right antenna now: the user's request is in; thread-safe.
+
+        A wake request is heard locally, so the twirl starts as soon as the speaker stops rather than when the
+        conversation's own voice detection hears the request again, moments before the answer.
+        """
+        self._command_queue.put(("start_thinking", None))
+
+    def stop_thinking(self) -> None:
+        """Stop the thinking twirl, leaving the alert pose to its own hold; thread-safe."""
+        self._command_queue.put(("stop_thinking", None))
+
     def drop_attention(self) -> None:
         """Let the alert antennas relax now, e.g. when a turn ended without an answer; thread-safe."""
         self._command_queue.put(("drop_attention", None))
@@ -1010,6 +1022,15 @@ class MovementManager:
                 self._thinking_since = now
             self._antenna_unfreeze_blend = 0.0
             self.state.update_activity()
+        elif command == "start_thinking":
+            if not self._is_listening:
+                now = self._now()
+                self._attentive_until = now + ATTENTIVE_HOLD_S
+                if self._thinking_since is None:
+                    self._thinking_since = now
+                self.state.update_activity()
+        elif command == "stop_thinking":
+            self._thinking_since = None
         elif command == "drop_attention":
             self._attentive_until = None
             self._thinking_since = None
@@ -1143,6 +1164,7 @@ class MovementManager:
             "cancel_gesture",
             "turn_toward_speaker",
             "set_listening",
+            "start_thinking",
             "set_head_tracking",
             "go_to_sleep",
             "aim_head",

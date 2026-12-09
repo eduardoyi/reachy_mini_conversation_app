@@ -1228,6 +1228,11 @@ def run(
                 else None
             ),
             listening_observer=on_listening,
+            # The antenna twirl starts when the speaker stops, not when Gemini hears the request again.
+            thinking_observer=lambda thinking: (
+                movement_manager.start_thinking() if thinking else movement_manager.stop_thinking()
+            ),
+            prewarm_connection=config.HYBRID_EARLY_CONNECT_ENABLED,
             wake_followup_timeout_s=config.LOCAL_WAKE_FOLLOWUP_TIMEOUT_SECONDS,
         )
         runtime_for_tools = hybrid_runtime

@@ -248,6 +248,23 @@ def test_the_right_antenna_twirls_while_he_works_out_an_answer() -> None:
     np.testing.assert_allclose(clock.run(0.6)[-1], (-0.1745, 0.1745), atol=1e-6)
 
 
+def test_a_wake_request_starts_the_twirl_when_the_speaker_stops() -> None:
+    """The request is heard locally: the twirl starts then, not when Gemini hears it again (2026-12-09)."""
+    manager = MovementManager(MagicMock())
+    clock = _AntennaClock(manager)
+    manager.acknowledge_activation()
+    clock.run(1.0)
+    manager.start_thinking()
+
+    early = clock.run(THINKING_TWIRL_DELAY_S - 0.05)
+    np.testing.assert_allclose([right for _, right in early], ATTENTIVE_ANTENNAS[1], atol=1e-2)
+    swing = [right - ATTENTIVE_ANTENNAS[1] for _, right in clock.run(2.0)]
+    assert max(swing) > THINKING_TWIRL_RAD * 0.8 and min(swing) < -THINKING_TWIRL_RAD * 0.8
+
+    manager.stop_thinking()  # handled locally, no answer coming: the alert pose stays, the twirl stops
+    np.testing.assert_allclose(clock.run(1.0)[-1], ATTENTIVE_ANTENNAS, atol=1e-2)
+
+
 def test_dropping_attention_relaxes_the_antennas_at_once() -> None:
     """A turn that ended without an answer lets the alert antennas go before the 8 s hold runs out."""
     manager = MovementManager(MagicMock())

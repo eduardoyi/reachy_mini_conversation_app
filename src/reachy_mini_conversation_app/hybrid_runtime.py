@@ -43,7 +43,7 @@ from reachy_mini_conversation_app.local_processing import (
     LocalProcessingBackend,
     NullLocalProcessingBackend,
 )
-from reachy_mini_conversation_app.activation_router import ActivationRouter, format_routing_note
+from reachy_mini_conversation_app.activation_router import ActivationRouter, ActivationDecision, format_routing_note
 from reachy_mini_conversation_app.conversation_recap import RESUMED_HEADER, ConversationRecap
 from reachy_mini_conversation_app.conversation_record import ConversationRecord, ConversationRecorder
 from reachy_mini_conversation_app.local_intent_router import LocalIntent, LocalIntentRouter, IntentDecisionReason
@@ -434,6 +434,14 @@ class _PendingTurn:
     listen_until: float | None = None
 
 
+@dataclass(frozen=True)
+class _Prewarm:
+    """A provider built (and, when ``task`` is set, connecting) before the conversation opens."""
+
+    handler: ConversationHandler
+    task: asyncio.Task[None] | None
+
+
 class HybridRuntime:
     """Coordinate local ambient capture with one on-demand cloud handler."""
 
@@ -626,6 +634,8 @@ class HybridRuntime:
         name_check_transcriber: Callable[[AudioFrame], Awaitable[str]] | None = None,
         game_transcriber: GameTranscriber | None = None,
         listening_observer: Callable[[bool], Awaitable[None]] | None = None,
+        thinking_observer: Callable[[bool], None] | None = None,
+        prewarm_connection: bool = False,
         wake_followup_timeout_s: float = DEFAULT_LOCAL_WAKE_FOLLOWUP_TIMEOUT_SECONDS,
         start_asleep: bool = False,
         clock: Clock = time.monotonic,
@@ -724,6 +734,13 @@ class HybridRuntime:
         # Told True when Reachy starts listening to a request (e.g. lower the music) and False when he is done
         # without a conversation; a conversation reports through cloud_session_observer instead.
         self._listening_observer = listening_observer
+        # Told True when the speaker stops and the request is in (Reachy shows he is working on it) and False
+        # when the activation ends without a conversation; Gemini's own turns drive it inside a conversation.
+        self._thinking_observer = thinking_observer
+        # Connect to the provider while the request is still being transcribed (handlers with hold_context).
+        self._prewarm_connection = prewarm_connection
+        self._prewarm_tasks: set[asyncio.Task[None]] = set()
+        self._thinking_generation: int | None = None
         self._observer_tasks: set[asyncio.Task[None]] = set()
         # Spoken replies to quick commands, played while no cloud handler exists.
         self._local_output: deque[AudioFrame | AdditionalOutputs] = deque()
@@ -1489,6 +1506,10 @@ class HybridRuntime:
         listening_notified = False
         # Gemini hears the request itself (the clip's audio) with the local text only as a hint.
         request_in_audio = False
+        # A provider connecting while the request is transcribed, and the pre-router asked meanwhile.
+        prewarm: _Prewarm | None = None
+        prewarm_committed = False
+        routing_task: asyncio.Task[ActivationDecision] | None = None
         turn, self._next_turn = self._next_turn, None
         try:
             async with self._state_lock:
@@ -1574,6 +1595,9 @@ class HybridRuntime:
                         ),
                         language=turn.language if reason == "awaited_answer" and turn is not None else "",
                         game=reason == "awaited_answer" and turn is not None and turn.game,
+                        on_speech_end=(
+                            (lambda: self._notify_thinking(True, generation)) if reason != "awaited_answer" else None
+                        ),
                     ),
                     name=f"hybrid-request-clip-{generation}",
                 )
@@ -1692,6 +1716,9 @@ class HybridRuntime:
             name_in_request = False  # the name in the fast transcript or the request clip
             if reason in _LISTENING_WAKES and self._context_processor is not None:
                 quick_text = ""
+                if reason != "awaited_answer" and self._cloud_gate is None:
+                    # The name is confirmed: connect now, while the request is still said and transcribed.
+                    prewarm = await self._start_prewarm(generation)
                 await self._settle_local_transcript()
                 wake_text = self._segment_text(wake_segment_sequence)
                 wake_word_found = _WAKE_WORD_TRANSCRIPT_PATTERN.search(wake_text) is not None
@@ -1745,6 +1772,10 @@ class HybridRuntime:
                     wake_word_found,
                     len(followup_text),
                 )
+                if prewarm is not None:
+                    # Ask the pre-router now, from the fast transcript and the room audio, while the clip is
+                    # transcribed: its answer is in before the conversation opens instead of delaying it.
+                    routing_task = self._start_routing(addressed_text)
                 clip_text = await self._await_request_clip(clip_task)
                 clip_task = None
                 name_in_request = wake_word_found or bool(
@@ -1857,9 +1888,14 @@ class HybridRuntime:
             note = self._context_note() if self._context_note is not None else ""
             if note:
                 hint = f"{note}\n\n{hint}".strip()
+            if prewarm is None:
+                prewarm = await self._start_prewarm(generation)  # connect while the pre-router answers
+            if routing_task is None:
+                routing_task = self._start_routing(addressed_text or quick_text or "")
             eager_camera = False
-            if self._activation_router is not None:
-                routing = await self._activation_router.route(addressed_text or quick_text or "")
+            if routing_task is not None:
+                task, routing_task = routing_task, None
+                routing = await self._routing_result(task)
                 eager_camera = routing.needs_camera
                 routing_note = format_routing_note(routing)
                 if routing_note:
@@ -1875,8 +1911,15 @@ class HybridRuntime:
             if hint:
                 initial_context = f"{initial_context}\n\n{hint}".strip()
 
-            produced_handler = self._handler_factory()
-            handler = await produced_handler if inspect.isawaitable(produced_handler) else produced_handler
+            if prewarm is not None and prewarm.task is not None and prewarm.task.done():
+                # The early connection failed (it logged why): open the conversation the usual way.
+                self._discard_prewarm(prewarm)
+                prewarm = None
+            if prewarm is not None:
+                handler = prewarm.handler
+            else:
+                produced_handler = self._handler_factory()
+                handler = await produced_handler if inspect.isawaitable(produced_handler) else produced_handler
             with self._lifecycle_lock:
                 closed = self._closed
             if closed:
@@ -1894,6 +1937,8 @@ class HybridRuntime:
                 self._configure_handler(handler, generation)
                 if eager_camera and hasattr(handler, "eager_camera"):
                     handler.eager_camera = True
+                if request_in_audio and hasattr(handler, "request_replay"):
+                    handler.request_replay = True  # hearing the request again must not stop the thinking twirl
                 handler.set_initial_context(initial_context)
                 self._start_conversation_record(
                     handler,
@@ -1930,9 +1975,13 @@ class HybridRuntime:
                     )
                 self._transition(RuntimeMode.CLOUD_CONVERSATION, "activation_ready")
                 self._notify_cloud_session(True)
-                provider_task = asyncio.create_task(
-                    self._run_provider(handler, generation), name=f"hybrid-provider-{generation}"
-                )
+                if prewarm is not None and prewarm.task is not None:
+                    provider_task = prewarm.task
+                else:
+                    provider_task = asyncio.create_task(
+                        self._run_provider(handler, generation), name=f"hybrid-provider-{generation}"
+                    )
+                prewarm_committed = True
                 with self._lifecycle_lock:
                     self._provider_task = provider_task
                     # Always monitored: closes Reachy asks for (goodbye, sleep) need it even without timeouts.
@@ -1940,6 +1989,9 @@ class HybridRuntime:
                         self._monitor_inactivity(handler, generation),
                         name=f"hybrid-inactivity-{generation}",
                     )
+                release_context = getattr(handler, "release_context", None)
+                if prewarm is not None and callable(release_context):
+                    release_context()  # the connection opened early sends this context now
 
             await asyncio.sleep(0)
             return True
@@ -1991,6 +2043,12 @@ class HybridRuntime:
                 conversation_open = self._mode is RuntimeMode.CLOUD_CONVERSATION and self._generation == generation
             if listening_notified and not conversation_open:
                 self._notify_listening(False)
+            if not conversation_open:
+                self._notify_thinking(False, generation)
+            if routing_task is not None and not routing_task.done():
+                routing_task.cancel()
+            if prewarm is not None and not prewarm_committed:
+                self._discard_prewarm(prewarm)
             with self._lifecycle_lock:
                 activation_is_current = self._activation_task is asyncio.current_task()
             if activation_is_current:
@@ -2034,6 +2092,7 @@ class HybridRuntime:
         wake_event: str | None = None,
         language: str = "",
         game: bool = False,
+        on_speech_end: Callable[[], None] | None = None,
     ) -> str:
         """Record what is said after an acoustic wake until the speaker stops, and transcribe it as one clip.
 
@@ -2046,6 +2105,8 @@ class HybridRuntime:
         script ("Familia Yi" as "फैमिलिया जी" on 2026-10-31) is transcribed again in that language.
 
         A ``game``'s answer is heard by the cloud game model first, when there is one (scribe_stt.py).
+
+        ``on_speech_end`` is called once the speaker has stopped, before transcription: the request is in.
         """
         transcriber = self._request_transcriber
         self._request_clip_cut_off = False
@@ -2094,6 +2155,8 @@ class HybridRuntime:
         if not frames:
             return ""
         self._request_clip_spoke = True
+        if on_speech_end is not None:
+            on_speech_end()
         sample_rate = frames[0][0]
         parts = [audio_to_mono_int16(frame[1]) for frame in frames if frame[0] == sample_rate]
         if lead_in is not None and lead_in[0] == sample_rate and lead_in[1].size:
@@ -3592,6 +3655,81 @@ class HybridRuntime:
         else:
             return 0.0
         return sample_count / sample_rate
+
+    def _notify_thinking(self, thinking: bool, generation: int) -> None:
+        """Show (or stop showing) that Reachy is working on the request; once per activation."""
+        observer = self._thinking_observer
+        if observer is None:
+            return
+        with self._lifecycle_lock:
+            if thinking:
+                if self._thinking_generation == generation or self._generation != generation:
+                    return
+                self._thinking_generation = generation
+            else:
+                if self._thinking_generation != generation:
+                    return
+                self._thinking_generation = None
+        try:
+            observer(thinking)
+        except Exception as error:
+            logger.warning("Thinking observer failed: %s", type(error).__name__)
+
+    async def _start_prewarm(self, generation: int) -> _Prewarm | None:
+        """Build the provider now and connect it, holding its context until the conversation opens.
+
+        On 2026-12-09 the Gemini handshake (0.6 s) and the pre-router (0.8 s) ran one after the other after the
+        request was transcribed; both now overlap the transcription. A handler that cannot hold its context is
+        only built here and started when the conversation opens.
+        """
+        if not self._prewarm_connection:
+            return None
+        produced_handler = self._handler_factory()
+        handler = await produced_handler if inspect.isawaitable(produced_handler) else produced_handler
+        hold_context = getattr(handler, "hold_context", None)
+        if not callable(hold_context):
+            return _Prewarm(handler, None)
+        handler.set_startup_greeting_enabled(False)
+        hold_context()
+        task = asyncio.create_task(self._run_provider(handler, generation), name=f"hybrid-provider-{generation}")
+        logger.info("Connecting to the conversation early, while the request is heard")
+        return _Prewarm(handler, task)
+
+    def _discard_prewarm(self, prewarm: _Prewarm) -> None:
+        """Close a provider connected for a request that never reached the conversation, in the background."""
+        logger.info("Early connection not needed; closing it")
+
+        async def discard() -> None:
+            task = prewarm.task
+            if task is not None and not task.done():
+                task.cancel()
+                await asyncio.wait({task})
+            try:
+                await self._shutdown_handler_strict(prewarm.handler, "prewarm_unused")
+            except Exception as error:
+                logger.warning("Unused early connection failed to close: %s", type(error).__name__)
+
+        discard_task = asyncio.create_task(discard(), name="hybrid-prewarm-discard")
+        self._prewarm_tasks.add(discard_task)
+        discard_task.add_done_callback(self._prewarm_tasks.discard)
+
+    def _start_routing(self, text: str) -> asyncio.Task[ActivationDecision] | None:
+        """Ask the activation pre-router in the background, if there is one."""
+        router = self._activation_router
+        if router is None:
+            return None
+        return asyncio.create_task(router.route(text), name="hybrid-activation-router")
+
+    @staticmethod
+    async def _routing_result(task: asyncio.Task[ActivationDecision]) -> ActivationDecision:
+        """Wait for the pre-router (it bounds itself); no hints when it failed."""
+        try:
+            return await task
+        except asyncio.CancelledError:
+            raise  # only the activation itself cancels it, and then this wait too
+        except Exception as error:
+            logger.warning("Activation router failed: %s", type(error).__name__)
+            return ActivationDecision()
 
     async def _run_provider(self, handler: ConversationHandler, generation: int) -> None:
         try:

@@ -6,7 +6,7 @@ import asyncio
 import logging
 import contextlib
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 from collections.abc import Callable
 
 import numpy as np
@@ -3495,3 +3495,96 @@ def test_no_gestures_while_a_game_runs(gemini_config, deps) -> None:
     assert not handler._game_running()
     deps.games = MagicMock(active=True)
     assert handler._game_running()
+
+
+@pytest.mark.asyncio
+async def test_a_held_context_connects_first_and_is_sent_once_released(gemini_config, deps) -> None:
+    """The runtime connects while it transcribes the request; the context goes out only when it is released."""
+    session = FakeSession()
+    session.events.put_nowait(types.LiveServerMessage(go_away=types.LiveServerGoAway(time_left="0s")))
+    client = FakeClient(session)
+    handler = build_handler(deps, client)
+    connection_states: list[bool] = []
+    handler.set_connection_observer(connection_states.append)
+    handler.hold_context()
+    startup = asyncio.create_task(handler.start_up())
+
+    await wait_for(lambda: client.aio.live.config is not None)
+    await asyncio.sleep(0.01)
+    assert session.client_contents == [] and connection_states == []
+    config_sent = client.aio.live.config
+    assert isinstance(config_sent, types.LiveConnectConfig)
+    assert config_sent.history_config is not None, "set up for the history that follows"
+    assert config_sent.history_config.initial_history_in_client_content is True
+
+    handler.set_initial_context("Earlier: talking about the UN.")
+    handler.release_context()
+    await asyncio.wait_for(startup, timeout=2.0)
+
+    content = session.client_contents[0]["turns"]
+    assert isinstance(content, types.Content) and content.parts is not None
+    assert [part.text for part in content.parts] == ["Earlier: talking about the UN."]
+    assert connection_states == [True, False]
+
+
+@pytest.mark.asyncio
+async def test_a_held_context_released_empty_still_sends_the_history_slot(gemini_config, deps) -> None:
+    """A session set up expecting history gets a neutral one when there turned out to be no context."""
+    session = FakeSession()
+    session.events.put_nowait(types.LiveServerMessage(go_away=types.LiveServerGoAway(time_left="0s")))
+    handler = build_handler(deps, FakeClient(session))
+    handler.hold_context()
+    handler.release_context()
+
+    await asyncio.wait_for(handler.start_up(), timeout=2.0)
+
+    content = session.client_contents[0]["turns"]
+    assert isinstance(content, types.Content) and content.parts is not None
+    assert [part.text for part in content.parts] == [gemini_live._EMPTY_INITIAL_CONTEXT]
+
+
+@pytest.mark.asyncio
+async def test_shutdown_ends_a_connection_still_waiting_for_its_context(gemini_config, deps) -> None:
+    """An early connection the request never needed closes without sending anything."""
+    session = FakeSession()
+    client = FakeClient(session)
+    handler = build_handler(deps, client)
+    connection_states: list[bool] = []
+    handler.set_connection_observer(connection_states.append)
+    handler.hold_context()
+    startup = asyncio.create_task(handler.start_up())
+    await wait_for(lambda: client.aio.live.config is not None)
+
+    await handler.shutdown()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(startup, timeout=2.0)
+
+    assert session.client_contents == []
+    assert connection_states == []
+    assert client.aio.live.exit_count == 1
+
+
+@pytest.mark.asyncio
+async def test_hearing_the_replayed_request_does_not_stop_the_thinking_twirl(gemini_config, deps) -> None:
+    """The request already heard locally perks nothing when Gemini hears it again; later speech does."""
+    session = FakeSession()
+    handler = build_handler(deps)
+    activate_session(handler, session)
+    handler.request_replay = True
+    movement = handler.deps.movement_manager
+
+    async def voice(activity: types.VoiceActivityType) -> None:
+        await handler._handle_server_message(
+            types.LiveServerMessage(voice_activity=types.VoiceActivity(voice_activity_type=activity)), session, 1
+        )
+
+    movement.reset_mock()
+    await voice(types.VoiceActivityType.ACTIVITY_START)
+    assert call(True) not in movement.set_listening.call_args_list
+    await voice(types.VoiceActivityType.ACTIVITY_END)
+    assert handler.request_replay is False
+    movement.start_thinking.assert_called_once_with()  # the alert hold runs again from here
+
+    await voice(types.VoiceActivityType.ACTIVITY_START)
+    assert movement.set_listening.call_args_list[-1] == call(True)
+    await handler.shutdown()

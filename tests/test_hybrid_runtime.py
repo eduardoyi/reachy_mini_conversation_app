@@ -37,6 +37,7 @@ from reachy_mini_conversation_app.ambient_context import (
     AmbientContextProcessor,
 )
 from reachy_mini_conversation_app.tools.core_tools import ToolDependencies
+from reachy_mini_conversation_app.activation_router import ActivationRouter, ActivationDecision
 from reachy_mini_conversation_app.acoustic_wake_word import OpenWakeWordDetector
 from reachy_mini_conversation_app.conversation_recap import RESUMED_HEADER
 from reachy_mini_conversation_app.local_intent_router import LocalIntentRouter, IntentDecisionReason
@@ -6349,5 +6350,208 @@ async def test_talking_through_the_intercom_chimes_then_plays_the_voice() -> Non
         runtime.close_intercom(tap)
         await runtime.play_intercom(tap, voice())
         assert not runtime._local_output, "a closed intercom plays nothing"
+    finally:
+        await runtime.close()
+
+
+class GatedHandler(FakeHandler):
+    """A provider that, like Gemini Live, can connect first and send its context once released."""
+
+    def __init__(self) -> None:
+        """Initialize a provider fake that records when its context is sent."""
+        super().__init__()
+        self.gate: asyncio.Event | None = None
+        self.request_replay = False
+
+    def hold_context(self) -> None:
+        """Connect now, send the context later."""
+        self.gate = asyncio.Event()
+
+    def release_context(self) -> None:
+        """Let the context go."""
+        if self.gate is not None:
+            self.gate.set()
+
+    async def start_up(self) -> None:
+        """Connect, wait for the context, send it, then stay alive."""
+        self.events.append("start")
+        self.started.set()
+        if self.gate is not None:
+            await self.gate.wait()
+        self.events.append(f"seeded:{self.get_initial_context()}")
+        await self.stop_requested.wait()
+
+    async def shutdown(self) -> None:
+        """Wake a start_up still waiting for its context, as Gemini Live does."""
+        self.release_context()
+        await super().shutdown()
+
+
+class RecordingRouter(ActivationRouter):
+    """A pre-router that answers at once and records when it was asked."""
+
+    def __init__(self, decision: ActivationDecision, log: list[str]) -> None:
+        """Keep the canned decision and the shared log."""
+        super().__init__(api_key="test", client=MagicMock())
+        self._decision = decision
+        self._log = log
+
+    async def route(self, addressed_text: str) -> ActivationDecision:
+        """Record the call and return the canned decision."""
+        self._log.append("route")
+        return self._decision
+
+
+def _wake_request_runtime(
+    handler: FakeHandler,
+    *,
+    quick: Callable[[str], Awaitable[_QuickReply | None]],
+    log: list[str],
+    thinking: list[bool],
+    router: ActivationRouter | None = None,
+) -> HybridRuntime:
+    async def transcribe_request(_frame: AudioFrame) -> str:
+        # The connection is opened (but its context held) while the request is still being transcribed.
+        await asyncio.wait_for(handler.started.wait(), timeout=2.0)
+        if router is not None:
+            for _ in range(200):  # and the pre-router is asked meanwhile
+                if "route" in log:
+                    break
+                await asyncio.sleep(0.01)
+        log.append("transcribed")
+        return "is Taiwan in the UN"
+
+    processor = _processor_with_open_wake_segment("Reachy")
+    factory_calls: list[int] = []
+
+    def factory() -> FakeHandler:
+        factory_calls.append(1)
+        log.append("factory")
+        return handler
+
+    runtime = HybridRuntime(
+        factory,
+        context_processor=processor,
+        local_processing_close_callback=processor.close,
+        quick_commands=quick,
+        request_transcriber=transcribe_request,
+        activation_router=router,
+        thinking_observer=thinking.append,
+        prewarm_connection=True,
+        wake_followup_timeout_s=0.2,
+    )
+    runtime.set_capture_barrier_provider(lambda: 1)
+    return runtime
+
+
+async def _say_request(runtime: HybridRuntime) -> asyncio.Task[bool]:
+    activation = asyncio.create_task(runtime.activate("acoustic_wake"))
+    await wait_until(lambda: runtime.mode is RuntimeMode.LOCAL_COMMAND)
+    speech = np.full(1_600, 3_000, dtype=np.int16)
+    silence = np.zeros(1_600, dtype=np.int16)
+    for sequence, audio in enumerate([speech] * 10 + [silence] * 10, start=2):
+        await runtime.handle_frame((16_000, audio), capture_sequence=sequence)
+    return activation
+
+
+@pytest.mark.asyncio
+async def test_the_conversation_connects_while_the_request_is_transcribed_and_sends_its_context_once_open() -> None:
+    """2026-12-09: the handshake and the pre-router waited for the transcription; now they overlap it."""
+    log: list[str] = []
+    thinking: list[bool] = []
+
+    async def quick(_text: str) -> _QuickReply | None:
+        return None  # for the conversation
+
+    handler = GatedHandler()
+    router = RecordingRouter(ActivationDecision(young_child=True), log)
+    runtime = _wake_request_runtime(handler, quick=quick, log=log, thinking=thinking, router=router)
+    try:
+        activation = await _say_request(runtime)
+        assert await asyncio.wait_for(activation, timeout=5.0)
+        await wait_until(lambda: any(event.startswith("seeded:") for event in handler.events))
+
+        assert log == ["factory", "route", "transcribed"], "connecting and routing both start before the text"
+        assert runtime.mode is RuntimeMode.CLOUD_CONVERSATION
+        seeded = next(event for event in handler.events if event.startswith("seeded:"))
+        assert "Audience note" in seeded, "the pre-router's hint still reaches the context"
+        assert 'heard the request as: "is Taiwan in the UN"' in seeded
+        assert handler.events.count("start") == 1, "the early connection is the conversation's"
+        assert handler.request_replay, "Gemini hearing the request again keeps the thinking twirl going"
+        assert thinking == [True], "the twirl starts when the speaker stops"
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_an_early_connection_is_closed_when_a_quick_command_handles_the_request() -> None:
+    """A request that never reaches the conversation closes the connection opened for it, context unsent."""
+    log: list[str] = []
+    thinking: list[bool] = []
+
+    async def quick(_text: str) -> _QuickReply | None:
+        return _QuickReply(None)
+
+    handler = GatedHandler()
+    runtime = _wake_request_runtime(handler, quick=quick, log=log, thinking=thinking)
+    try:
+        activation = await _say_request(runtime)
+        assert await asyncio.wait_for(activation, timeout=5.0)
+        await wait_until(lambda: handler.shutdown_calls == 1)
+
+        assert runtime.mode is RuntimeMode.LOCAL_AMBIENT
+        assert not any(event.startswith("seeded:") for event in handler.events)
+        assert handler._clear_queue is None, "an unused connection never flushes the quick command's reply"
+        assert thinking == [True, False]
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_a_failed_early_connection_opens_the_conversation_the_usual_way() -> None:
+    """When the early connection fails before the conversation opens, a fresh provider takes its place."""
+    handlers: list[GatedHandler] = []
+
+    async def quick(_text: str) -> _QuickReply | None:
+        return None
+
+    async def transcribe_request(_frame: AudioFrame) -> str:
+        await wait_until(lambda: bool(handlers) and handlers[0].started.is_set())
+        await asyncio.sleep(0.01)
+        return "is Taiwan in the UN"
+
+    def factory() -> FakeHandler:
+        handler = GatedHandler()
+        handler.fail_start = not handlers  # only the early connection fails
+
+        async def failing_start() -> None:
+            handler.events.append("start")
+            handler.started.set()
+            raise RuntimeError("provider setup sentinel")
+
+        if handler.fail_start:
+            handler.start_up = failing_start  # type: ignore[method-assign]
+        handlers.append(handler)
+        return handler
+
+    processor = _processor_with_open_wake_segment("Reachy")
+    runtime = HybridRuntime(
+        factory,
+        context_processor=processor,
+        local_processing_close_callback=processor.close,
+        quick_commands=quick,
+        request_transcriber=transcribe_request,
+        prewarm_connection=True,
+        wake_followup_timeout_s=0.2,
+    )
+    runtime.set_capture_barrier_provider(lambda: 1)
+    try:
+        activation = await _say_request(runtime)
+        assert await asyncio.wait_for(activation, timeout=5.0)
+        assert len(handlers) == 2
+        await wait_until(lambda: any(event.startswith("seeded:") for event in handlers[1].events))
+        assert runtime.mode is RuntimeMode.CLOUD_CONVERSATION
+        assert runtime._active_handler is handlers[1]
+        await wait_until(lambda: handlers[0].shutdown_calls == 1)
     finally:
         await runtime.close()

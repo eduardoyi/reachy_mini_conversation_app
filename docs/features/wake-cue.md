@@ -29,6 +29,9 @@ audio (about 0.4 s, up to about 2 s); asleep, the name must come first (see
   after 0.6 s, the right one twirls ±22° around it at 0.6 Hz until he answers,
   the user talks again or the hold runs out. A quick answer shows no twirl. The
   recorded `thoughtful` move Gemini Live queues 2 s into a silence plays under it.
+  After a wake, "once the user stops" is when the local request clip closes
+  (`start_thinking`), not when Gemini hears the request again from the queue:
+  that came about 3 s later, under 1 s before the answer (2026-12-09).
 - **No answer:** a Gemini Live turn that ends with no speech, no tool call and no
   interruption relaxes the antennas at once (`drop_attention`) and plays the
   recorded `uncertain` move, so a miss looks like "¿perdón?" rather than nothing.
@@ -78,6 +81,7 @@ actually are.
 |------|-------------------|---------------------------|
 | Constants | `moves.py`: `ATTENTIVE_ANTENNAS`, `ATTENTIVE_HOLD_S`, `PERK_DECAY_S`, `PERK_FREQUENCY_HZ`, `PERK_MAX_SPEED_RAD_S` | Alert pose (radians, `[left, right]`), hold timeout, spring shape and speed cap |
 | Thinking twirl | `moves.py`: `thinking_twirl`, `THINKING_TWIRL_*` | Right-antenna offset from the alert pose after the user stops; 0 for the first 0.6 s |
+| Thinking after a wake | `HybridRuntime(thinking_observer=...)`, `MovementManager.start_thinking` / `stop_thinking`, `GeminiLiveHandler.request_replay` | The clip's speech end starts the twirl; an activation that opens no conversation stops it; Gemini hearing the replayed request does not perk the antennas back to listening, and its speech end re-arms the hold |
 | Miss | `GeminiLiveHandler._show_missed`, `MovementManager.drop_attention` | A silent turn with no tool call and no interruption: release the hold, queue `uncertain` |
 | Head lift | `ActivationAcknowledgementMove` | 0.35 s relative lift of −8° pitch (negative looks up); antennas and body untouched; returns to the captured pose |
 | Antenna layer | `MovementManager._calculate_blended_antennas`, `_perk_antennas` | Worker-thread only; the one place antenna commands are finalized |
@@ -136,6 +140,8 @@ tracking handoff that follows is unchanged.
 |------|-----------|
 | `tests/test_moves.py::test_wake_springs_the_antennas_to_the_alert_pose_and_holds_it` | Overshoot past the alert pose, settle, hold through listening; the left antenna holds through the pause before an answer |
 | `tests/test_moves.py::test_the_right_antenna_twirls_while_he_works_out_an_answer` | No twirl for 0.6 s, then ±22°; talking again stops it; speaking releases |
+| `tests/test_moves.py::test_a_wake_request_starts_the_twirl_when_the_speaker_stops` | `start_thinking` twirls after 0.6 s without a listening edge; `stop_thinking` keeps the alert pose |
+| `tests/test_gemini_live.py::test_hearing_the_replayed_request_does_not_stop_the_thinking_twirl` | The replayed request perks nothing; its end re-arms the hold; later speech perks again |
 | `tests/test_moves.py::test_dropping_attention_relaxes_the_antennas_at_once` | `drop_attention` releases before the 8 s hold ends |
 | `tests/test_moves.py::test_antenna_sway_perk_and_twirl_are_not_touches` | The twirl, measured 0.1 s late, never reads as a bent antenna |
 | `tests/test_gemini_live.py::test_a_turn_with_no_answer_and_nothing_done_looks_unsure` | Spoken, interrupted and tool turns show nothing; a silent empty turn plays `uncertain` once |
@@ -171,3 +177,4 @@ skips, 2 expected warnings; ruff, ruff format and mypy clean.
 | 2026-10-28 | Waking from sleep: no head lift after the rise (it dipped the head back down); `test_sleep_holds_the_pose_until_an_activation_wakes_him`. |
 | 2026-10-28 | Bending an antenna wakes him too (same cue); see [antenna-touch-wake.md](../plans/antenna-touch-wake.md). |
 | 2026-11-15 | Thinking twirl on the right antenna while he works out an answer; a silent, empty Gemini turn relaxes the antennas and plays `uncertain`. Silent turns with no tool were 13 in the week of logs to 2026-11-15. |
+| 2026-12-09 | After a wake the twirl starts when the request clip closes. Before, it waited for Gemini's voice detection on the replayed request: 2 questions on 2026-12-09 showed under 1 s of twirl after 5–6 s of silence. |

@@ -112,6 +112,8 @@ _LOCAL_BARGE_IN_OUTPUT_RMS_THRESHOLD: Final[float] = 104.0
 # If Reachy stays silent this long after the user stops talking (thinking or running a tool),
 # a thinking gesture shows that he heard; ordinary replies start well within it.
 _THINKING_CUE_DELAY_S: Final[float] = 2.0
+# Seeded when a session connected ahead of its context ends up with none.
+_EMPTY_INITIAL_CONTEXT: Final[str] = "(No room context.)"
 _MEMORY_REVISION_POLL_S: Final[float] = 0.25
 _MEMORY_CAPTURE_CLOSE_TIMEOUT_S: Final[float] = 2.0
 _MEMORY_REVIEW_CLOSE_TIMEOUT_S: Final[float] = 2.0
@@ -301,6 +303,11 @@ class GeminiLiveHandler(ConversationHandler):
         self._ignore_late_activity_end = False
         self._startup_greeting_sent = False
         self.eager_camera = False
+        # Set by the runtime when the request reaches Gemini as replayed audio: Reachy already shows he is
+        # thinking about it, so Gemini hearing it again must not perk the antennas back to listening.
+        self.request_replay = False
+        # Connect early, seed the context later: start_up waits here until release_context().
+        self._context_gate: asyncio.Event | None = None
         self._client_closed = False
         self._shutdown_requested = False
         self._reconnect_requested = False
@@ -531,6 +538,20 @@ class GeminiLiveHandler(ConversationHandler):
             turns,
             " ".join(f"{kind}={count}" for kind, count in sorted(tokens.items())),
         )
+
+    def hold_context(self) -> None:
+        """Let ``start_up`` connect now but wait for ``release_context`` before it sends the initial context.
+
+        The runtime connects while it is still transcribing the request and asking the pre-router, then sets the
+        context and releases it: the websocket handshake no longer adds to the wait for the answer.
+        """
+        self._context_gate = asyncio.Event()
+
+    def release_context(self) -> None:
+        """Send the initial context now (or as soon as the connection is up) and start the conversation."""
+        gate = self._context_gate
+        if gate is not None:
+            gate.set()
 
     def _arm_thinking_cue(self, generation: int) -> None:
         """Show a thinking gesture if no reply audio starts soon after the user stops talking."""
@@ -950,7 +971,8 @@ class GeminiLiveHandler(ConversationHandler):
         session_instructions = get_session_instructions(self.instance_path)
         if self._video_enabled and self.deps.camera_enabled:
             session_instructions = f"{session_instructions}\n\n{_VIDEO_GUIDANCE}"
-        has_initial_context = self._build_initial_context_content() is not None
+        # Connected early, the context is not known yet but always follows.
+        has_initial_context = self._context_gate is not None or self._build_initial_context_content() is not None
         if has_initial_context:
             session_instructions = f"{session_instructions}\n\n{_INITIAL_CONTEXT_SECURITY_GUIDANCE}"
         session_options: dict[str, object] = {
@@ -1429,6 +1451,15 @@ class GeminiLiveHandler(ConversationHandler):
                     raise asyncio.CancelledError
                 if self._reconnect_requested:
                     return
+                gate = self._context_gate
+                if gate is not None:
+                    await gate.wait()
+                    self._context_gate = None
+                    if self._shutdown_requested:
+                        raise asyncio.CancelledError
+                    if not self.get_initial_context():
+                        # The session was set up expecting history first; never leave that slot empty.
+                        self.set_initial_context(_EMPTY_INITIAL_CONTEXT)
                 if not rotated:
                     await self._seed_initial_context(session, generation)
                 self._spoken_turns.reset()
@@ -1636,11 +1667,18 @@ class GeminiLiveHandler(ConversationHandler):
                     self._accepted_input_at = time.perf_counter()
                 self._cancel_thinking_cue()
                 await self._clear_playback_for_interrupt()
-                self.deps.movement_manager.set_listening(True)
+                if not self.request_replay:
+                    self.deps.movement_manager.set_listening(True)
             elif activity_type == types.VoiceActivityType.ACTIVITY_END:
                 self._mark_activity("user_speech_stopped")
                 self._mark_user_turn_end("voice_activity_end")
                 self._start_interaction_deadline_if_needed(session, generation)
+                if self.request_replay:
+                    # Gemini has the whole request: the twirl started locally keeps going for the full hold.
+                    self.request_replay = False  # whatever Gemini hears from now on is new speech
+                    start_thinking = getattr(self.deps.movement_manager, "start_thinking", None)
+                    if callable(start_thinking):
+                        start_thinking()
                 self.deps.movement_manager.set_listening(False)
                 self._arm_thinking_cue(generation)
 
@@ -1724,6 +1762,7 @@ class GeminiLiveHandler(ConversationHandler):
                         if output_rms >= _LOCAL_BARGE_IN_OUTPUT_RMS_THRESHOLD:
                             self._last_barge_in_output_at = time.monotonic()
                             self._barge_in_output_generation = generation
+                    self.request_replay = False  # he is answering: speech from here on is new
                     if self._user_turn_active:
                         first_audio_at = time.perf_counter()
                         if self._first_audio_received_at is None:
@@ -2483,6 +2522,7 @@ class GeminiLiveHandler(ConversationHandler):
         ):
             return
         self._shutdown_requested = True
+        self.release_context()  # a start_up still waiting for its context ends now
         self._close_failed = False
         self._memory_invalidated = True
         self._memory_session.invalidate()
