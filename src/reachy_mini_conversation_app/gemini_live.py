@@ -1926,7 +1926,9 @@ class GeminiLiveHandler(ConversationHandler):
 
         self._mark_activity(f"{role}_transcription")
         self.output_queue.put_nowait(AdditionalOutputs({"role": role, "content": text}))
-        self._emit_transcript(role, text, bool(transcription.finished))
+        # Gemini Live never marks these pieces finished; revisable text comes only as interim transcription,
+        # so a piece here is settled. Calling it final keeps the user's side in the recap of a resumed chat.
+        self._emit_transcript(role, text, True)
 
     @property
     def tools_running(self) -> bool:

@@ -1270,6 +1270,27 @@ async def test_transcripts_emit_interim_and_final_updates(gemini_config, deps) -
 
 
 @pytest.mark.asyncio
+async def test_unfinished_transcript_pieces_still_reach_the_recap(gemini_config, deps) -> None:
+    """Gemini never marks pieces finished: the user's side of a chat must still be recapped."""
+    from reachy_mini_conversation_app.conversation_recap import ConversationRecap
+
+    session = FakeSession()
+    handler = build_handler(deps)
+    activate_session(handler, session)
+    recap = ConversationRecap()
+    handler.set_transcript_observer(recap.observe)
+    for content in (
+        types.LiveServerContent(interim_input_transcription=types.Transcription(text="¿A qué")),
+        types.LiveServerContent(input_transcription=types.Transcription(text="¿A qué hora")),
+        types.LiveServerContent(input_transcription=types.Transcription(text=" abre el consulado?")),
+        types.LiveServerContent(output_transcription=types.Transcription(text="A las nueve.")),
+    ):
+        await handler._handle_server_message(types.LiveServerMessage(server_content=content), session, 1)
+
+    assert recap.render(500, "Recap:") == "Recap:\nUser: ¿A qué hora abre el consulado?\nYou: A las nueve."
+
+
+@pytest.mark.asyncio
 async def test_extended_thinking_status_tracks_busy_until_authoritative_idle(gemini_config, deps, monkeypatch) -> None:
     """Nested IN_PROGRESS and IDLE statuses drive the shared busy signal."""
     monkeypatch.setattr(config, "GEMINI_LIVE_MODEL", "gemini-3.8-live-extended-thinking", raising=False)
