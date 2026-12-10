@@ -460,6 +460,23 @@ def resolve_hybrid_cloud_inactivity_seconds() -> float | None:
     return None if value == 0 else value
 
 
+REST_AFTER_IDLE_MINUTES_ENV = "REACHY_REST_AFTER_IDLE_MINUTES"
+DEFAULT_REST_AFTER_IDLE_MINUTES = 30.0
+
+
+def resolve_rest_after_idle_minutes() -> float | None:
+    """Read how long Reachy stays up with nobody talking to him before he sleeps; zero disables it."""
+    raw_value = os.getenv(REST_AFTER_IDLE_MINUTES_ENV, "").strip()
+    if not raw_value:
+        return DEFAULT_REST_AFTER_IDLE_MINUTES
+    try:
+        minutes = float(raw_value)
+    except ValueError:
+        logger.warning("Ignoring invalid %s=%r; using default.", REST_AFTER_IDLE_MINUTES_ENV, raw_value)
+        return DEFAULT_REST_AFTER_IDLE_MINUTES
+    return minutes if minutes > 0 and math.isfinite(minutes) else None
+
+
 def resolve_hybrid_follow_up_seconds() -> float:
     """Read how long a conversation stays open after Reachy's last reply; zero disables the window."""
     return _resolve_non_negative_seconds(HYBRID_FOLLOW_UP_SECONDS_ENV, DEFAULT_HYBRID_FOLLOW_UP_SECONDS) or 0.0

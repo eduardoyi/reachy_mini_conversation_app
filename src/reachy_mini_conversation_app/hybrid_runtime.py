@@ -802,6 +802,7 @@ class HybridRuntime:
         self._lifecycle_lock = threading.RLock()
         self._owner_loop: asyncio.AbstractEventLoop | None = None
         self._mode: RuntimeMode = RuntimeMode.LOCAL_AMBIENT
+        self._last_transition_at = -math.inf  # clock time of the last mode change (rest_timer.py)
         self._generation = 0
         self._active_handler: ConversationHandler | None = None
         self._provider_task: asyncio.Task[None] | None = None
@@ -879,6 +880,12 @@ class HybridRuntime:
         """Return the current runtime mode."""
         with self._lifecycle_lock:
             return self._mode
+
+    @property
+    def last_transition_at(self) -> float:
+        """Return the clock time of the last mode change (a wake, a quick command, a conversation ending)."""
+        with self._lifecycle_lock:
+            return self._last_transition_at
 
     @property
     def asleep(self) -> bool:
@@ -1276,6 +1283,7 @@ class HybridRuntime:
             if new_mode not in self._VALID_TRANSITIONS[old_mode]:
                 raise ValueError(f"Invalid runtime transition: {old_mode.value} -> {new_mode.value}")
             self._mode = new_mode
+            self._last_transition_at = self._clock()
             self._acoustic_epoch += 1
             generation = self._generation
             self._output_wakeup_event.set()

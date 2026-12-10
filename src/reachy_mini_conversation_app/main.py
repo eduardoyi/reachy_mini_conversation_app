@@ -781,6 +781,7 @@ def run(
         get_hf_connection_selection,
         resolve_app_timeout_minutes,
         refresh_runtime_config_from_env,
+        resolve_rest_after_idle_minutes,
     )
     from reachy_mini_conversation_app.startup_settings import (
         StartupSettings,
@@ -1495,6 +1496,23 @@ def run(
             deps.display.set_resting_card(render_text(["Privacy on"]) if on else None)
             if on:
                 deps.display.show_home()
+
+    rest_minutes = resolve_rest_after_idle_minutes()
+    if hybrid_runtime is not None and rest_minutes is not None:
+        from reachy_mini_conversation_app.rest_timer import RestTimer
+
+        def kept_up() -> bool:
+            """Return whether a game (playing or paused) or a WhatsApp call keeps him up."""
+            games, calls = deps.games, deps.calls
+            return bool((games is not None and games.active) or (calls is not None and calls.busy))
+
+        RestTimer(
+            rest_minutes * 60.0,
+            runtime=hybrid_runtime,
+            movement_manager=movement_manager,
+            go_to_sleep=control.go_to_sleep,
+            busy=kept_up,
+        ).start()
 
     PRIVACY.add_listener(privacy_changed)
     if PRIVACY.on:

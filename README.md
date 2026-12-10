@@ -148,6 +148,7 @@ values. This keeps one-off commands such as
 | `HF_REALTIME_WS_URL` | Direct websocket endpoint for your own Hugging Face backend. Accepts either a base URL like `ws://127.0.0.1:8765/v1` or the full websocket URL `ws://127.0.0.1:8765/v1/realtime`. Used when `HF_REALTIME_CONNECTION_MODE=local`. |
 | `HF_TOKEN` | Optional token for Hugging Face access. Local endpoints receive only this explicitly configured token. |
 | `REACHY_MINI_APP_TIMEOUT_MINUTES` | Minutes of inactivity before Reachy goes to sleep and the app stops. Defaults to `1440` (one day); set to `0` to disable. |
+| `REACHY_REST_AFTER_IDLE_MINUTES` | Hybrid runtime only: minutes with nobody talking to Reachy (no wake, conversation, game or call) before he goes to sleep to rest his motors. The app keeps running and his name wakes him. Defaults to `30`; `0` disables. |
 | `HYBRID_RUNTIME_ENABLED` | Opt into local ambient mode. Defaults to `0`, preserving the direct provider path. |
 | `HYBRID_CLOUD_INACTIVITY_SECONDS` | Seconds without cloud conversation activity before the provider closes and ambient mode resumes. Defaults to `60`; `0` disables this close. |
 | `HYBRID_AMBIENT_BUFFER_SECONDS` | RAM-only ambient PCM ring duration, capped at 20 seconds and defaulting to `20`. |
