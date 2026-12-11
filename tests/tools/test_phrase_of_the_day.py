@@ -28,4 +28,6 @@ async def test_reachy_says_the_phrase_the_morning_screen_shows(monkeypatch: pyte
 
     said = await PhraseOfTheDay()(ToolDependencies(reachy_mini=MagicMock(), movement_manager=MagicMock()))
 
-    assert said == {"spanish": shown.call_args.args[2], "italian": shown.call_args.args[3]}
+    assert said["spanish"] == shown.call_args.args[2]
+    assert said["italian"] == shown.call_args.args[3]
+    assert "slowly" in said["how_to_say"] and "y en italiano se dice:" in said["how_to_say"]
