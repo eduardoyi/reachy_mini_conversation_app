@@ -472,7 +472,7 @@ async def test_output_audio_handles_split_pcm_and_flushes_on_shutdown(monkeypatc
     first_rate, first_audio = await handler.output_queue.get()
     second_rate, second_audio = await handler.output_queue.get()
     assert first_rate == second_rate == 24_000
-    assert first_audio.tolist() == [513]
+    assert first_audio.tolist() == [912]  # +5 dB
     assert second_audio.tolist() == [0]
     clearer = MagicMock()
     handler._clear_queue = clearer
@@ -481,10 +481,28 @@ async def test_output_audio_handles_split_pcm_and_flushes_on_shutdown(monkeypatc
 
 
 @pytest.mark.asyncio
+async def test_output_speech_is_raised_to_gemini_level_without_clipping(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GPT Live speech plays 5 dB louder, and peaks bend under full scale instead of clipping."""
+    socket = FakeSocket()
+    handler = _handler(socket, monkeypatch=monkeypatch)
+    handler.connection = socket
+    handler._session_ready = True
+    speech = np.array([10_000, -10_000, 18_000, 30_000, 32_767, -32_768], dtype="<i2")
+    await handler._handle_event(
+        {"type": "session.output_audio.delta", "delta": base64.b64encode(speech.tobytes()).decode("ascii")}
+    )
+    _, queued_audio = await handler.output_queue.get()
+    assert queued_audio[:2].tolist() == [17_782, -17_782]
+    assert 20 * np.log10(17_782 / 10_000) == pytest.approx(5.0, abs=0.01)
+    assert queued_audio[2:].tolist() == [30_857, 32_764, 32_766, -32_766]
+    await handler.shutdown()
+
+
+@pytest.mark.asyncio
 async def test_quiet_output_does_not_refresh_activity_or_speaking_motion(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Queue quiet PCM unchanged while ignoring it for idle and speaking state."""
+    """Queue quiet PCM while ignoring it for idle and speaking state."""
     socket = FakeSocket()
     handler = _handler(socket, monkeypatch=monkeypatch)
     handler.connection = socket
@@ -502,7 +520,7 @@ async def test_quiet_output_does_not_refresh_activity_or_speaking_motion(
     assert activities == []
     handler.deps.movement_manager.set_speaking.assert_not_called()
     _, queued_audio = await handler.output_queue.get()
-    assert queued_audio.tobytes() == quiet_audio.tobytes()
+    assert queued_audio.tolist() == [82, -82, 82, -82]
 
     meaningful_audio = np.array([1_000, -1_000], dtype="<i2")
     await handler._handle_event(
@@ -514,7 +532,7 @@ async def test_quiet_output_does_not_refresh_activity_or_speaking_motion(
     assert activities == ["assistant_audio_delta"]
     handler.deps.movement_manager.set_speaking.assert_called_once_with(True)
     _, queued_audio = await handler.output_queue.get()
-    assert queued_audio.tobytes() == meaningful_audio.tobytes()
+    assert queued_audio.tolist() == [1_778, -1_778]
     await handler.shutdown()
 
 
@@ -778,7 +796,7 @@ async def test_webrtc_media_delegation_and_usage(monkeypatch: pytest.MonkeyPatch
     options["on_audio"](quiet)  # inside 250 ms speech hangover: kept so pauses don't clip
     clock.monotonic.return_value = 25.5
     options["on_audio"](quiet)  # past hangover: dropped so playback clock expires
-    for expected in (loud, quiet):
+    for expected in (np.full(480, 3556, dtype=np.int16), quiet):
         rate, samples = handler.output_queue.get_nowait()
         assert rate == 24_000
         np.testing.assert_array_equal(samples, expected)

@@ -98,4 +98,11 @@ Add `gpt-live-1.2` with native full-duplex WebRTC audio + continuous live camera
   - Focused + admin tests (`REACHY_MINI_SKIP_DOTENV=1 .venv/bin/pytest tests/test_openai_live_webrtc.py tests/test_openai_live.py tests/test_openai_live_hybrid.py tests/test_openai_live_backend.py tests/test_config.py tests/test_usage_costs.py tests/admin/ -q`): **604 passed** (0 failures).
   - Full repository suite (`REACHY_MINI_SKIP_DOTENV=1 .venv/bin/pytest tests/ -q`): 3,792 passed, 4 skipped, 2 expected synthetic Gemini SDK warnings; our two post-review test assertions were subsequently fixed and re-passed above. One unrelated pre-existing test (`tests/test_phone_story.py::test_the_stream_places_lines_in_order_with_silence_between_and_stops_while_paused`) failed on a 1-sample `int((first - 0.5) * RATE)` rounding off-by-one and was left untouched.
   - Bounded live WebRTC handshake probe against `POST https://api.openai.com/v1/live/sessions` (`gpt-live-1.2`, voice `lino`, `speech_eagerness=medium`, `delegation=client`, synthetic solid-red 640×480 BGR frame + silence, zero household media): **passed** (`session.started` received over `oai-events`, 64 remote Opus→PCM audio chunks received, 3 H.264 video frames streamed, `session.close` → `session.closed`, closed cleanly).
+- *2026-12-19 (later):* Eduardo heard Reachy much quieter on GPT-Live than on Gemini Live. Measured three
+  synthetic Spanish sentences per provider on the Mac mini: GPT-Live 1.2 speech RMS -20.6 dBFS vs Gemini Live
+  -16.7 dBFS. GPT Live output is now raised 5 dB with a soft knee at 0.8 of full scale (see the feature doc).
+  `tests/test_openai_live.py tests/test_openai_live_hybrid.py tests/test_openai_live_webrtc.py`: 44 passed.
+  Full suite: 3,794 passed, 4 skipped, 5 failed; the same 5 (`tests/test_console.py` hybrid capture tests and
+  `tests/test_phone_story.py` ordering) fail on the unchanged code too. Loudness on the real speaker still
+  needs Eduardo's ear.
 - *Remaining for household acceptance:* deploy to the Mac mini, toggle on **Voice model (Experimental)** in the Phone Admin App, verify video-encoding CPU load, live conversation + Luna tool delegation, and speaker echo on physical Reachy hardware.

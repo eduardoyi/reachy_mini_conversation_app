@@ -322,7 +322,7 @@ data-collection review are in the plan). `gpt-live-1` keeps the WebSocket path u
 SDK microphone (24 kHz PCM16) ─→ RTCPeerConnection audio track ─┐
 Reachy camera (~2 fps, ≤768 px) ─→ send-only video track (H.264)├─→ POST /v1/live/sessions
 oai-events data channel ←─ session/delegation events ───────────┘     (SDP offer → answer)
-remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ speaker, movement, barge-in
+remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ +5 dB ─→ speaker, movement, barge-in
 ```
 
 - **Signaling.** The session configuration travels in the `POST /v1/live/sessions` body with the SDP
@@ -342,6 +342,13 @@ remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ speaker,
   room where local VAD never sees silence, full-duplex WebRTC caps the request clip at 3.5 s (vs 8 s) and
   hands the opening transcript to GPT-Live via `seed_live_utterance()` while streaming live mic audio so
   GPT-Live can fire a tool in the background or keep listening for the rest of the sentence.
+- **Output level.** GPT-Live speaks about 5 dB below Gemini Live, so Reachy sounded quieter after the
+  switch. Measured 2026-12-19 with one synthetic Spanish sentence, three runs each, on the Mac mini: speech RMS
+  -20.6 dBFS (`gpt-live-1.2`, voice `meridian`, WebRTC) against -16.7 dBFS (Gemini Live), peaks -3 vs -1 dBFS.
+  `_handle_pcm_output` raises every queued packet (both transports) by 5 dB after the quiet-packet guard, so
+  the guard still sees the original level; peaks over 0.8 of full scale bend smoothly toward full scale with a
+  tanh knee instead of clipping (about 0.07% of samples in the measured speech). The stereo-to-mono downmix of
+  the WebRTC track was checked and keeps the level.
 - **Speech eagerness.** `OPENAI_LIVE_SPEECH_EAGERNESS` (`low` | `medium` | `high`) sets how soon GPT-Live
   answers after a pause; unset leaves it to OpenAI.
 - **Costs.** Each session records one `conversation` entry with `session_audio_s` (billed from session

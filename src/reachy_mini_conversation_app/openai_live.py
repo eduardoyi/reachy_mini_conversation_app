@@ -94,6 +94,11 @@ _MEMORY_REVIEW_CLOSE_TIMEOUT_S: Final[float] = 2.0
 _OUTPUT_ACTIVITY_RMS_THRESHOLD: Final[float] = 104.0
 # Keep queueing quiet WebRTC packets briefly after speech so intra-word pauses never clip.
 _OUTPUT_SILENCE_HANGOVER_S: Final[float] = 0.25
+# GPT Live speaks about 5 dB below Gemini Live (speech RMS -21 vs -16 dBFS, measured 2026-12-19), so Reachy
+# sounded quieter after the switch; raise it to match.
+_OUTPUT_GAIN: Final[float] = 10 ** (5.0 / 20)
+# Boosted peaks past this fraction of full scale bend smoothly toward it instead of clipping.
+_OUTPUT_SOFT_KNEE: Final[float] = 0.8
 _FATAL_ERROR_CODES: Final[frozenset[str]] = frozenset(
     {
         "authentication_error",
@@ -769,7 +774,13 @@ class OpenAILiveHandler(ConversationHandler):
             # WebRTC delivers a continuous 50 fps RTP stream even during silence; dropping idle
             # packets keeps playback clocks from pinning follow-up, music wind-down, and addressee checks.
             return
-        self._queue_output((self.SAMPLE_RATE, audio_data))
+        boosted = audio_data.astype(np.float32) * (_OUTPUT_GAIN / 32768.0)
+        over = np.abs(boosted) > _OUTPUT_SOFT_KNEE
+        if over.any():
+            headroom = 1.0 - _OUTPUT_SOFT_KNEE
+            excess = (np.abs(boosted[over]) - _OUTPUT_SOFT_KNEE) / headroom
+            boosted[over] = np.sign(boosted[over]) * (_OUTPUT_SOFT_KNEE + headroom * np.tanh(excess))
+        self._queue_output((self.SAMPLE_RATE, np.round(boosted * 32767.0).astype(np.int16)))
 
     def _append_transcript_fragment(
         self,
