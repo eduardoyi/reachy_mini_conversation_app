@@ -3827,7 +3827,7 @@ for (const button of document.querySelectorAll("[data-close]")) {
 
 // Hats ------------------------------------------------------------------------------------------
 
-const HAT_NAMES = { captain_circuit: "Captain Circuit", chef_bot_appetit: "Chef Bot Appétit", queen_antennette: "Queen Antennette" };
+const HAT_NAMES = { captain_circuit: "Captain Circuit", chef_bot_appetit: "Chef Bot Appétit", queen_antennette: "King Antennón (crown)" };
 
 function hatName(profile) {
   const name = profile.split("/").pop();
