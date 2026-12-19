@@ -37,8 +37,9 @@ REMOVAL_GRACE_S: Final[float] = 2.0
 HAT_GREETING_INTERVAL_S: Final[float] = 30.0
 # The first turn of the conversation a hat opens: he speaks first, in character.
 HAT_ON_NOTE: Final[str] = (
-    "[Someone just put a hat on your head, so you are now the character under WEARING A HAT. Greet whoever did it "
-    "in character, in the language of the house, in one short playful sentence, then let them talk.]"
+    "[Someone just put a hat on your head: you are now the character under WEARING A HAT. Make a big, funny entrance "
+    "in character, with the voice, accent and attitude turned all the way up, in the language of the house, in one "
+    "or two short sentences, then let them talk.]"
 )
 _PROFILE_NAME = re.compile(r"[A-Za-z0-9_-]+")
 

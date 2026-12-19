@@ -27,7 +27,11 @@ comes off; the pack's three hats work as they come; the admin app gives a hat an
   ever fully replace him.
 - **Apply on the next conversation**, closing any open one, through the existing personality-change restart path,
   instead of switching voices mid-session.
-- **Gemini voices** for the bundled hats (Fenrir, Charon, Kore), the default provider; one voice per profile.
+- **A voice per provider** for each hat (`voice = { gemini = ..., openai_live = ... }`): the house switched to GPT-Live,
+  whose voice names differ from Gemini's.
+- **Hats override his tone** (2026-12-19, after the first try: "he still talks normally but says oh lala"): the
+  household profile keeps his character to one reply in four, so the hat section now replaces his usual voice and
+  personality in every reply, and the characters were rewritten as big comic acts for the kids.
 
 ## Implementation order
 
@@ -53,7 +57,7 @@ comes off; the pack's three hats work as they come; the admin app gives a hat an
 ## Risks
 
 - A hat greeting opens a cloud session; kids swapping hats could open many. Bounded to one greeting per 30 s.
-- On GPT-Live the bundled hats keep his voice (Gemini names).
+- The GPT-Live hat voices were chosen by name without hearing them; swap any that do not fit.
 - The amazed move may be too much if hats go on and off often; drop it if it is.
 
 ## Test strategy
@@ -73,3 +77,4 @@ Feature doc `docs/features/nfc-hats.md`, README "Hats" section, plans and featur
 | 2026-12-19 | 1–5 | Built on branch `feat/nfc-hats`. Daemon 1.16 source read: tags via `GET /api/nfc/tag`, no push events, absence declared after 3 missed 0.2 s polls. Lint and types clean; 3826 tests pass, 4 hybrid capture tests in `test_console.py` fail the same on `main`. Not tried on hardware: kit not installed yet. |
 | 2026-12-19 | 6 | Daemon on the Mac mini upgraded 1.11.0 → 1.16.0 in Reachy Mini Control's venv (winnie-nfc 1.1.0 added); motors found, `/api/nfc/status` answers `NO_BOARD` with no kit; hats deployed (446dcaf2) and `reachy-admin` restarted. |
 | 2026-12-19 | 7 | Hat greeting built on `feat/hat-greeting`. |
+| 2026-12-19 | 9 | Kit installed; hats work but the characters were tame and on GPT-Live the voice never changed (Gemini names). Hat framing overrides his tone, characters rewritten, voices per provider. |

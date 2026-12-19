@@ -768,7 +768,7 @@ default_tools = [
 You are a concise, friendly robot guide.
 ```
 
-`schema_version`, `default_tools`, and a non-empty Markdown body are required. `voice`, `greeting`, and `hidden` are optional. Set `hidden = true` to omit a profile from the UI. An empty `default_tools` list is valid and inherits nothing.
+`schema_version`, `default_tools`, and a non-empty Markdown body are required. `voice`, `greeting`, and `hidden` are optional; `voice` may also be a table of names by provider (`voice = { gemini = "Kore", openai_live = "calandria" }`). Set `hidden = true` to omit a profile from the UI. An empty `default_tools` list is valid and inherits nothing.
 
 `default_tools` is the authored baseline. Tools → Tool access stores overrides in instance-local `profile_toolsets.json` without changing bundled profiles. Restoring defaults removes the override. Active-profile changes reconnect the conversation; other changes apply when selected.
 

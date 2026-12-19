@@ -356,3 +356,34 @@ def test_wheel_file_paths_stay_within_windows_budget(tmp_path: Path) -> None:
             )
 
     assert not violations, "\n".join(violations)
+
+
+@pytest.mark.parametrize(
+    ("provider", "expected"), [("gemini", "Kore"), ("openai_live", "calandria"), ("huggingface", None)]
+)
+def test_a_voice_table_gives_each_provider_its_own_voice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: str, expected: str | None
+) -> None:
+    """Voice names differ by provider, so a profile can name one per provider; one not named gets the default."""
+    profile_dir = tmp_path / "queen"
+    profile_dir.mkdir()
+    (profile_dir / "profile.md").write_text(
+        '+++\nschema_version = 1\nvoice = { gemini = "Kore", openai_live = "calandria" }\ndefault_tools = []\n+++\n\n'
+        "Be a queen.\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(config, "REALTIME_PROVIDER", provider)
+
+    assert read_profile_from_directory("queen", profile_dir).voice == expected
+
+
+def test_a_voice_table_must_hold_names(tmp_path: Path) -> None:
+    """A voice table with something other than names is a broken profile, not a silent default."""
+    profile_dir = tmp_path / "queen"
+    profile_dir.mkdir()
+    (profile_dir / "profile.md").write_text(
+        "+++\nschema_version = 1\nvoice = { gemini = 3 }\ndefault_tools = []\n+++\n\nBe a queen.\n", encoding="utf-8"
+    )
+
+    with pytest.raises(profile_store_mod.ProfileFormatError):
+        read_profile_from_directory("queen", profile_dir)

@@ -12,8 +12,7 @@ He stays himself underneath: the household's instructions, tools, language rules
 character is added on top. Pollen's own app swaps the whole personality instead; that would drop the household
 profile (Spanish, the kids, stories, end of conversation), which is why this app layers the character.
 
-Out of scope for now: the "blank hat" conversation in which Reachy invents a character and writes it, and
-per-provider hat voices.
+Out of scope for now: the "blank hat" conversation in which Reachy invents a character and writes it.
 
 ## User-facing behavior
 
@@ -67,9 +66,10 @@ flowchart LR
 | Greeting | `nfc_hats.HatGreetings(may_wake)`, `HAT_ON_NOTE`, `HAT_GREETING_INTERVAL_S` (30 s) | `claim()` is true when he may wake and the last greeting is 30 s old; the note asks for one short greeting in character. |
 | Opening turn | `HybridRuntime.activate(reason, opening_note=)` | Sent as the first turn on readiness; not a request, never routed to commands. |
 | Worn hat | `nfc_hats.worn_hat()`, `hat_voice()` | Profile of the worn hat; its profile `voice`, or None. |
-| Instructions | `prompts.get_session_instructions` | Appends `## WEARING A HAT` and the hat's instructions (admin-edited copy first) unless the hat is the active profile. |
+| Instructions | `prompts.get_session_instructions`, `prompts.HAT_FRAMING` | Appends `## WEARING A HAT`, the framing (the character replaces his usual VOICE and low-key personality in every reply; family facts, language, children's rules and tools stay) and the hat's instructions (admin-edited copy first), unless the hat is the active profile. |
 | Voice | `LocalStream.get_startup_voice` | Hat voice, else the saved voice override. Providers normalize unknown names to their default. |
-| Hat characters | `profiles/captain_circuit`, `chef_bot_appetit`, `queen_antennette` | Written as a character played over the household profile. Gemini voices Fenrir, Charon, Kore. |
+| Hat characters | `profiles/captain_circuit`, `chef_bot_appetit`, `queen_antennette` | Exaggerated cartoon clichés for small kids (Eduardo, 2026-12-19): a thick accent on every word, the classic catchphrases and props (eye patch, baguette, royal wave), running gags, games to play with them, and moves to act out. Voices by provider: Gemini Fenrir, Charon, Kore; GPT-Live stone, bossa, calandria (picked by name, not yet heard). |
+| Voice by provider | `voice = { gemini = "...", openai_live = "..." }` in a profile | `profile_store` reads the selected provider's name; a provider not named gets its default voice. A plain string still works. |
 | Admin API | `GET /api/hats`, `POST /api/hats/link {profile}`, `POST /api/hats/clear` | `{reader, problem, hat: {profile, blank, unknown} or null, choices}`; failures are 409 with a sentence. Choices are every visible personality except his everyday one and `default`. |
 | Daemon | Reachy Mini daemon 1.15+ | `GET /api/nfc/tag` → `present, uid, content, blank, readable`; `POST /api/nfc/write {text}` waits for a tag. |
 
@@ -92,8 +92,6 @@ No new configuration: the daemon URL is the robot client's host and port (the ad
 
 - A tag's UID and text are not logged; only the profile name it resolves to.
 - Tag text comes from a tag anyone can write: it is only ever matched against existing profile names.
-- One `voice` per profile: on GPT-Live, the Gemini names of the bundled hats fall back to the default voice, so the
-  character changes but not the voice.
 - Local quick replies (Gemini TTS in `GEMINI_VOICE`) keep his everyday voice.
 - Putting a hat on mid-conversation ends that conversation and opens a new one in character (or, when he may not
   wake, the next one is in character).
@@ -104,6 +102,7 @@ No new configuration: the daemon URL is the robot client's host and port (the ad
 | File | Covers |
 |------|--------|
 | `tests/test_nfc_hats.py` | Tag format and rejects; hat on, removal grace, swaps, unreadable reads, blank and unknown tags, no reader, a failing reaction; instructions layering; the hat voice over a saved voice; when a new hat may wake him |
+| `tests/test_profile_paths.py::test_a_voice_table_*` | A voice per provider, a provider not named, a broken table |
 | `tests/test_hybrid_runtime.py::test_an_opening_note_has_reachy_speak_first_without_commands` | The opening note wakes him from sleep, is his first turn, and skips quick commands |
 | `tests/admin/test_hats.py` | Reading the hat and reader problems, linking and clearing, refused names, write errors |
 | `tests/admin/test_server.py::test_hats_with_the_daemon_down_show_no_reader` | Routes with the daemon down; nothing audited |
