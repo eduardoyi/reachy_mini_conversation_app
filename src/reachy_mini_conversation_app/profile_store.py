@@ -9,7 +9,7 @@ from pathlib import Path
 from dataclasses import dataclass
 from collections.abc import Iterable
 
-from reachy_mini_conversation_app.config import DEFAULT_PROFILES_DIRECTORY, config
+from reachy_mini_conversation_app.config import DEFAULT_PROFILES_DIRECTORY, config, get_realtime_provider
 
 
 logger = logging.getLogger(__name__)
@@ -73,6 +73,17 @@ def _optional_string(metadata: dict[str, object], field_name: str, source_path: 
     return value.strip() or None
 
 
+def _voice(metadata: dict[str, object], source_path: Path) -> str | None:
+    """Return the profile's voice: one name, or a table of names by provider read for the selected provider."""
+    value = metadata.get("voice")
+    if isinstance(value, dict):
+        if not all(isinstance(name, str) for name in value.values()):
+            raise ProfileFormatError(f"Invalid 'voice' in {source_path}: expected a voice name for each provider.")
+        chosen = str(value.get(get_realtime_provider(), "")).strip()
+        return chosen or None
+    return _optional_string(metadata, "voice", source_path)
+
+
 def _parse_profile_document(source_path: Path) -> ProfileDefinition:
     try:
         content = source_path.read_text(encoding="utf-8")
@@ -123,7 +134,7 @@ def _parse_profile_document(source_path: Path) -> ProfileDefinition:
     return ProfileDefinition(
         instructions=instructions,
         default_tools=tuple(normalize_tool_names(raw_tools)),
-        voice=_optional_string(metadata, "voice", source_path),
+        voice=_voice(metadata, source_path),
         greeting=_optional_string(metadata, "greeting", source_path),
         hidden=hidden,
     )

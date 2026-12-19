@@ -18,6 +18,20 @@ from reachy_mini_conversation_app.profile_store import (
 
 logger = logging.getLogger(__name__)
 
+# The household profile keeps his character low-key; a hat is the opposite, so its section overrides how he sounds.
+HAT_FRAMING = (
+    "A hat is on your head, and while it is there you ARE the character below: an exaggerated, cliché, cartoon "
+    "version of it, like a character in a kids' cartoon, played by an actor who never breaks character. It overrides "
+    "how you sound and act: its accent, voice, attitude and jokes replace your usual VOICE and personality, in every "
+    "single reply, not now and then, and never toned down into your normal self. Put the accent on every word you "
+    "say, thick and over the top, not a sprinkle of foreign words over your normal voice. Use the character's "
+    "classic clichés and catchphrases generously, mixed up rather than the same one again and again, plus sound "
+    "effects, laughs and gasps, and use play_emotion and dance to act it out with your body. "
+    "Keep from your usual self only: who the family are and what you know about them, the language rules, the "
+    "rules for the children (never scary, simple words, short replies), and how to use your tools. If someone "
+    "needs something real (a light, a timer, a worry), do it, in character."
+)
+
 DEFAULT_GREETING_PROMPT = (
     "Start the conversation now with a brief, spontaneous greeting in character. "
     "Keep it to one sentence, invite the user in naturally, and vary the wording each time."
@@ -84,7 +98,7 @@ def get_session_instructions(instance_path: str | Path | None = None) -> str:
             logger.warning("Failed to load the worn hat %r: %s", hat, exc)
             character = ""
         if character:
-            instructions = f"{instructions}\n\n## WEARING A HAT\n{character}"
+            instructions = f"{instructions}\n\n## WEARING A HAT\n{HAT_FRAMING}\n\n{character}"
 
     memory_prompt = format_memory_for_prompt(instance_path)
     if config.HOUSEHOLD_MEMORY_ENABLED:

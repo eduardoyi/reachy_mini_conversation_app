@@ -225,7 +225,8 @@ def test_a_worn_hat_adds_its_character_to_his_own(monkeypatch: pytest.MonkeyPatc
 
     assert worn.startswith(own)
     assert "## WEARING A HAT" in worn
-    assert "Queen Antennette" in worn
+    assert "QUEEN ANTENNETTE" in worn
+    assert "replace your usual VOICE" in worn  # the hat overrides his low-key everyday tone
 
 
 def test_a_hat_of_his_own_personality_adds_nothing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -240,8 +241,10 @@ def test_a_hat_of_his_own_personality_adds_nothing(monkeypatch: pytest.MonkeyPat
     assert get_session_instructions(tmp_path) == own
 
 
-def test_a_worn_hat_speaks_in_its_own_voice() -> None:
-    """The next conversation uses the hat's voice over any saved voice, and his own again once it is off."""
+@pytest.mark.parametrize(("provider", "voice"), [("gemini", "Charon"), ("openai_live", "bossa")])
+def test_a_worn_hat_speaks_in_its_own_voice(monkeypatch: pytest.MonkeyPatch, provider: str, voice: str) -> None:
+    """The next conversation uses the hat's voice for the selected model over any saved voice, then his own again."""
+    monkeypatch.setattr(config, "REALTIME_PROVIDER", provider)
     handler = MagicMock()
     handler.output_queue = asyncio.Queue()
     robot = SimpleNamespace(media=SimpleNamespace(audio=SimpleNamespace(), backend=MediaBackend.WEBRTC))
@@ -250,8 +253,8 @@ def test_a_worn_hat_speaks_in_its_own_voice() -> None:
     assert stream.get_startup_voice() == "Puck"
 
     nfc_hats._worn = "chef_bot_appetit"
-    assert hat_voice() == "Charon"
-    assert stream.get_startup_voice() == "Charon"
+    assert hat_voice() == voice
+    assert stream.get_startup_voice() == voice
 
     nfc_hats._worn = None
     assert stream.get_startup_voice() == "Puck"
