@@ -1346,11 +1346,13 @@ class HybridRuntime:
         addressed_text: str = "",
         wake_sequence: int | None = None,
         opening_note: str = "",
+        opening_sound: AudioFrame | None = None,
     ) -> bool:
         """Acknowledge locally, then create and start one cloud generation.
 
         ``opening_note`` is sent as the first turn when the session is ready, so Reachy speaks first (a hat put on
-        him); unlike ``addressed_text`` it never goes to local or quick commands.
+        him); unlike ``addressed_text`` it never goes to local or quick commands. ``opening_sound`` plays while the
+        provider connects, and the conversation opens when it ends.
         """
         self._assert_owner_loop()
         addressed_text = addressed_text.strip()[: self._MAX_ADDRESSED_TEXT_CHARS]
@@ -1371,6 +1373,7 @@ class HybridRuntime:
                     addressed_text=addressed_text,
                     wake_sequence=wake_sequence,
                     opening_note=opening_note.strip(),
+                    opening_sound=opening_sound,
                 ),
                 name="hybrid-activation",
             )
@@ -1544,6 +1547,7 @@ class HybridRuntime:
         addressed_text: str,
         wake_sequence: int | None,
         opening_note: str = "",
+        opening_sound: AudioFrame | None = None,
     ) -> bool:
         handler: ConversationHandler | None = None
         generation = 0
@@ -1945,6 +1949,12 @@ class HybridRuntime:
                 self._notify_listening(True)
                 listening_notified = True
                 await self._invoke_acknowledgement(reason)
+            sound_ends_at = 0.0
+            if opening_sound is not None:
+                sample_rate, samples = opening_sound
+                self._local_output.append(opening_sound)
+                self._output_wakeup_event.set()
+                sound_ends_at = self._clock() + samples.shape[-1] / sample_rate
             # A game in progress answers whatever would open the conversation ("Richie" alone pauses it).
             gate = self._cloud_gate
             if gate is not None and await self._try_quick_command(quick_text or addressed_text, generation, gate):
@@ -1960,7 +1970,7 @@ class HybridRuntime:
                 hint = f"{note}\n\n{hint}".strip()
             if prewarm is None:
                 prewarm = await self._start_prewarm(generation)  # connect while the pre-router answers
-            if routing_task is None:
+            if routing_task is None and not opening_note:  # a note is no request to route
                 routing_task = self._start_routing(addressed_text or quick_text or "")
             eager_camera = False
             if routing_task is not None:
@@ -1980,6 +1990,11 @@ class HybridRuntime:
                 initial_context = f"{resumed}\n\n{initial_context}".strip()
             if hint:
                 initial_context = f"{initial_context}\n\n{hint}".strip()
+
+            if opening_sound is not None:
+                # Opening the conversation flushes playback, and the microphone has been hearing the sound.
+                await asyncio.sleep(max(0.0, sound_ends_at - self._clock()))
+                self._clear_postactivation_queue()
 
             if prewarm is not None and prewarm.task is not None and prewarm.task.done():
                 # The early connection failed (it logged why): open the conversation the usual way.

@@ -378,17 +378,22 @@ async def test_webrtc_activation_sends_text_immediately_without_blocking_mic(
     )
     assert await runtime.activate("keyboard", addressed_text="cuál es la frase del día?")
     peer.release_ready()
+    await wait_until(lambda: any("cuál es la frase del día?" in str(ev.get("content")) for ev in peer.sent_events))
+    assert backend_tasks == []
+    active = runtime.active_handler
+    assert isinstance(active, OpenAILiveHandler)
+    await active._handle_event(
+        {"type": "session.delegation.created", "offset_ms": 400, "delegation": {"id": "phrase", "target": "client"}}
+    )
     await asyncio.wait_for(say_started.wait(), 1.0)
     assert backend_tasks == ["cuál es la frase del día?"]
-    active = runtime.active_handler
-    assert active is not None
     assert not active.supports_burst_audio_replay
 
-    # Live mic frames must flow into WebRTC immediately while say() is still waiting on Luna.
+    # Live mic frames must flow into WebRTC immediately while Luna is still working.
     live_frame = (24_000, np.full(480, 1000, dtype=np.int16))
     await asyncio.wait_for(runtime.handle_frame(live_frame), 1.0)
     assert len(peer.pushed_audio) == 1
 
     release_say.set()
-    await wait_until(lambda: any(ev.get("type") == "session.commentary.append" for ev in peer.sent_events))
+    await wait_until(lambda: any(ev.get("content") == "today phrase" for ev in peer.sent_events))
     await runtime.close()

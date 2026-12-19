@@ -6817,6 +6817,7 @@ async def test_an_opening_note_has_reachy_speak_first_without_commands() -> None
     seen: list[str] = []
     runtime = _quick_runtime(_QuickReply("Hecho."), handler, spoken, seen)
     runtime.set_asleep(True)
+    runtime._activation_router = router = MagicMock()
 
     assert await runtime.activate("hat", opening_note="[Greet them in character.]")
     await handler.started.wait()
@@ -6827,4 +6828,32 @@ async def test_an_opening_note_has_reachy_speak_first_without_commands() -> None
     assert runtime.mode is RuntimeMode.CLOUD_CONVERSATION
     assert not runtime.asleep
     assert seen == [] and spoken == []
+    router.route.assert_not_called()
+    await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_an_opening_sound_plays_while_the_provider_connects() -> None:
+    """A hat's sting covers the connection; what the microphone heard of it never reaches the provider."""
+    handler = GatedHandler()
+    handler.say = AsyncMock()
+    runtime = _quick_runtime(None, handler, [], [])
+    runtime._prewarm_connection = True
+    runtime.set_capture_barrier_provider(lambda: 0)
+    sting = (16_000, np.full(4_800, 1_000, dtype=np.int16))  # 0.3 s
+
+    opening = asyncio.create_task(runtime.activate("hat", opening_note="[Greet them.]", opening_sound=sting))
+    await asyncio.wait_for(handler.started.wait(), 0.2)
+    played = await asyncio.wait_for(runtime.emit(), 0.2)
+    assert isinstance(played, tuple) and played[1] is sting[1]
+    assert runtime.mode is RuntimeMode.LOCAL_COMMAND
+    await runtime.handle_frame((16_000, np.full(320, 1_000, dtype=np.int16)), capture_sequence=1)
+    assert runtime._postactivation_frames
+
+    assert await asyncio.wait_for(opening, 2.0)
+    assert runtime.mode is RuntimeMode.CLOUD_CONVERSATION
+    assert not runtime._postactivation_frames
+    handler.set_connected(True)
+    await wait_until(lambda: handler.say.await_count == 1)
+    handler.say.assert_awaited_once_with("[Greet them.]")
     await runtime.close()

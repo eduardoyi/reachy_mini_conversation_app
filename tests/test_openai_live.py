@@ -995,3 +995,91 @@ async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utteranc
     _, second_context = backend.calls[1]
     assert any("Completed backend action" in turn.text and "phrase answer" in turn.text for turn in second_context)
     await _stop(handler, startup)
+
+
+@pytest.mark.asyncio
+async def test_webrtc_say_goes_straight_to_live_and_a_delegation_takes_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GPT-Live 1.2 gets an injected turn without waiting for the backend, which runs only when Live delegates."""
+    monkeypatch.setattr(openai_live, "_DELEGATION_TRANSCRIPT_WAIT_S", 0.0)
+    peer = FakePeer()
+    backend = FakeBackend("phrase answer")
+    handler = _handler(FakeSocket(), backend, monkeypatch=monkeypatch)
+    handler.connection = handler._peer = peer
+    handler._session_ready = True
+
+    def delegation(delegation_id: str, offset_ms: int) -> dict[str, object]:
+        return {
+            "type": "session.delegation.created",
+            "offset_ms": offset_ms,
+            "delegation": {"id": delegation_id, "target": "client"},
+        }
+
+    def answered(delegation_id: str) -> bool:
+        # Every delegation first gets an empty thinking acknowledgment.
+        return any(event.get("delegation_id") == delegation_id and event.get("content") for event in peer.sent)
+
+    await handler._handle_event(
+        {"type": "session.input_transcript.delta", "delta": "hola", "start_ms": 0, "end_ms": 9}
+    )
+    saying = asyncio.create_task(handler.say("¿cuál es la frase del día?"))
+    await _wait_until(lambda: bool(peer.sent))
+    assert backend.calls == []
+    [turn] = peer.sent
+    assert turn["type"] == "session.commentary.append"
+    assert '"¿cuál es la frase del día?"' in str(turn["content"])
+
+    await handler._handle_event(delegation("first", 400))
+    await _wait_until(lambda: answered("first"))
+    await saying
+    assert [call[0] for call in backend.calls] == ["¿cuál es la frase del día?"]
+
+    await handler._handle_event(delegation("stray", 900))
+    await _wait_until(lambda: answered("stray"))
+    assert len(backend.calls) == 1
+
+    sent = len(peer.sent)
+    saying = asyncio.create_task(handler.say("[A hat was put on you.]"))
+    await _wait_until(lambda: len(peer.sent) > sent)
+    await handler._handle_event(
+        {"type": "session.input_transcript.delta", "delta": "enciende la luz", "start_ms": 1000, "end_ms": 1500}
+    )
+    await handler._handle_event(delegation("spoken", 1600))
+    await _wait_until(lambda: answered("spoken"))
+    await saying
+    assert backend.calls[1][0] == "enciende la luz"
+
+    long_request = "ñ" * 500
+    sent = len(peer.sent)
+    saying = asyncio.create_task(handler.say(long_request))
+    await _wait_until(lambda: len(peer.sent) > sent)
+    long_turn = str(peer.sent[-1]["content"])
+    assert len(long_turn.encode("utf-8")) <= 500
+    assert long_turn.endswith("current information.")
+    await handler._handle_event(delegation("long", 2000))
+    await _wait_until(lambda: answered("long"))
+    await saying
+    assert backend.calls[2][0] == long_request
+    await handler.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_webrtc_say_falls_back_to_the_backend_when_live_stays_silent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A request Live ignores is still answered, and a late delegation does not run it twice."""
+    monkeypatch.setattr(openai_live, "_DELEGATION_TRANSCRIPT_WAIT_S", 0.0)
+    monkeypatch.setattr(openai_live, "_DIRECT_TURN_WAIT_S", 0.01)
+    peer = FakePeer()
+    backend = FakeBackend("The lights are on.")
+    handler = _handler(FakeSocket(), backend, monkeypatch=monkeypatch)
+    handler.connection = handler._peer = peer
+    handler._session_ready = True
+
+    await handler.say("enciende la luz")
+    assert [call[0] for call in backend.calls] == ["enciende la luz"]
+    assert peer.sent[-1]["content"] == "The lights are on."
+
+    await handler._handle_event(
+        {"type": "session.delegation.created", "offset_ms": 400, "delegation": {"id": "late", "target": "client"}}
+    )
+    await _wait_until(lambda: "Do not retry" in str(peer.sent[-1].get("content")))
+    assert len(backend.calls) == 1
+    await handler.shutdown()

@@ -118,9 +118,10 @@ complete household budget. Native web search has its own per-request tool limit.
 Stateless continuation resends earlier relevant tool/image context to Responses;
 traffic accounting includes each successful image resend.
 
-Locally recognized addressed text uses `say()` to run a backend task and return
-its result through Live commentary. Sending the request itself as commentary
-would make Live repeat the request. Cancellation also covers these injected
+Over WebSocket (`gpt-live-1`), locally recognized addressed text uses `say()` to run
+a backend task and return its result through Live commentary: sent the request
+itself, that model repeats it. GPT-Live 1.2 gets the turn directly (see
+[below](#gpt-live-12-webrtc-audio-and-live-video-experimental-2026-12-19)). Cancellation also covers these injected
 tasks. Initial local history is supplied to Live at startup; Luna gets bounded,
 explicitly marked background context alongside relevant transcript groups.
 
@@ -342,6 +343,14 @@ remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ +5 dB �
   room where local VAD never sees silence, full-duplex WebRTC caps the request clip at 3.5 s (vs 8 s) and
   hands the opening transcript to GPT-Live via `seed_live_utterance()` while streaming live mic audio so
   GPT-Live can fire a tool in the background or keep listening for the rest of the sentence.
+- **Direct turns.** `say()` over WebRTC (requests heard locally, hat entrances, timer notes) sends the turn to
+  GPT-Live as framed commentary instead of through Luna. Live answers by itself or delegates; a delegation with no
+  newer speech takes that turn as its task. Probed 2026-12-19 with synthetic text, from send to first audio:
+  greetings and a hat entrance 1.1–1.3 s without Luna, tool requests delegated after 1.1–1.6 s with a short
+  spoken lead-in at 1.5–2.1 s. `gpt-live-1` read a request back instead of delegating, so it keeps the Luna route.
+  The turn must come before the directions: with the directions first, 3 of 8 tool requests got silence or a
+  made-up answer; with the turn first, 7 of 50 got silence. So when Live neither speaks nor delegates within
+  2.5 s, the turn runs through Luna as before.
 - **Output level.** GPT-Live speaks about 5 dB below Gemini Live, so Reachy sounded quieter after the
   switch. Measured 2026-12-19 with one synthetic Spanish sentence, three runs each, on the Mac mini: speech RMS
   -20.6 dBFS (`gpt-live-1.2`, voice `meridian`, WebRTC) against -16.7 dBFS (Gemini Live), peaks -3 vs -1 dBFS.

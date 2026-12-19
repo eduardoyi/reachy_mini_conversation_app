@@ -105,4 +105,13 @@ Add `gpt-live-1.2` with native full-duplex WebRTC audio + continuous live camera
   Full suite: 3,794 passed, 4 skipped, 5 failed; the same 5 (`tests/test_console.py` hybrid capture tests and
   `tests/test_phone_story.py` ordering) fail on the unchanged code too. Loudness on the real speaker still
   needs Eduardo's ear.
+- *2026-12-19 (later):* A hat swap took about 7 s to speak: 1.5 s of sting, 1.8 s connecting and routing an empty
+  request, then 3.7 s of three Luna calls before GPT-Live got the turn. `say()` over WebRTC now gives GPT-Live the
+  turn directly, with Luna as the fallback when it neither speaks nor delegates within 2.5 s; the sting plays while
+  the session connects; opening notes skip the pre-router.
+  - Live probes with synthetic text (no household data): 12 of 12 hat entrances and every greeting answered without
+    Luna, first audio 1.1–1.6 s after the turn. Of 50 tool requests, 43 were delegated and 7 got silence, so the
+    fallback is needed; 32 of those went through the real handler, and each ran the backend exactly once.
+  - `.venv/bin/pytest tests/ -q`: 3,842 passed, 4 skipped, 4 failed; the same 4 hybrid capture tests in
+    `tests/test_console.py` fail on the unchanged code. Ruff and strict mypy clean.
 - *Remaining for household acceptance:* deploy to the Mac mini, toggle on **Voice model (Experimental)** in the Phone Admin App, verify video-encoding CPU load, live conversation + Luna tool delegation, and speaker echo on physical Reachy hardware.

@@ -1607,9 +1607,8 @@ def run(
         """Close any open conversation so the next is in the hat's character and voice; taking a hat off is silent.
 
         A new hat gets a gasp, and Reachy wakes to greet in character when ``hat_greetings`` allows it; while he
-        is still starting there is no loop yet and nothing to greet with. The hat's sting plays first, at once:
-        the greeting takes a few seconds to come, and a new session flushes what is playing, so it waits for the
-        sting to end.
+        is still starting there is no loop yet and nothing to greet with. The hat's sting plays at once,
+        while the conversation connects.
         """
         runtime = hybrid_runtime
         loop = runtime.loop if runtime is not None else None
@@ -1619,9 +1618,11 @@ def run(
             async def greet_in_character() -> None:
                 await stream_manager.request_backend_restart("hat_changed")
                 sting = hat_stings.get(hat)
-                if sting is not None and greeter.play_ambient_audio(STING_RATE, sting):
-                    await asyncio.sleep(len(sting) / STING_RATE)
-                await greeter.activate("hat", opening_note=HAT_ON_NOTE)
+                await greeter.activate(
+                    "hat",
+                    opening_note=HAT_ON_NOTE,
+                    opening_sound=(STING_RATE, sting) if sting is not None else None,
+                )
 
             asyncio.run_coroutine_threadsafe(greet_in_character(), loop)
         else:

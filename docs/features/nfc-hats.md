@@ -65,8 +65,8 @@ flowchart LR
 | Tag format | `nfc_hats.hat_token`, `hat_profile` | `hf_<profile>` for a bundled profile, `usr_<name>` for `user_personalities/<name>`; same as Pollen's conversation app. Names must match `[A-Za-z0-9_-]+` and exist here. |
 | Watcher | `nfc_hats.HatWatcher(daemon_url, on_change, fetch=, clock=)` | `on_change(profile or None)` on each change, from the watcher thread; exceptions are logged. |
 | Greeting | `nfc_hats.HatGreetings(may_wake)`, `HAT_ON_NOTE`, `HAT_GREETING_INTERVAL_S` (5 s) | `claim()` is true when he may wake and the last greeting is 5 s old; the note asks for one short greeting in character. |
-| Sting | `nfc_hats.HatStings`, `STING_RATE`; `scripts/big_brain_sounds.py --set hats` | A 1.5 s sound per hat (`<GAME_DATA_DIR>/hats/sounds/<profile>/`, `chosen.json`), played through `play_ambient_audio` right after the restart; the greeting's activation waits for it to end, because a new session flushes playback. A hat without one greets without it. |
-| Opening turn | `HybridRuntime.activate(reason, opening_note=)` | Sent as the first turn on readiness; not a request, never routed to commands. |
+| Sting | `nfc_hats.HatStings`, `STING_RATE`; `scripts/big_brain_sounds.py --set hats` | A 1.5 s sound per hat (`<GAME_DATA_DIR>/hats/sounds/<profile>/`, `chosen.json`), passed as `activate(opening_sound=)`: it plays while the provider connects, and the conversation opens when it ends, because opening flushes playback. A hat without one greets without it. |
+| Opening turn | `HybridRuntime.activate(reason, opening_note=, opening_sound=)` | Sent as the first turn on readiness; not a request, never routed to commands or the activation pre-router. Microphone audio heard during the sound is dropped. |
 | Worn hat | `nfc_hats.worn_hat()`, `hat_voice()` | Profile of the worn hat; its profile `voice`, or None. |
 | Instructions | `prompts.get_session_instructions`, `prompts.HAT_FRAMING` | Appends `## WEARING A HAT`, the framing (the character replaces his usual VOICE and low-key personality in every reply; family facts, language, children's rules and tools stay) and the hat's instructions (admin-edited copy first), unless the hat is the active profile. |
 | Voice | `LocalStream.get_startup_voice` | Hat voice, else the saved voice override. Providers normalize unknown names to their default. |
@@ -105,7 +105,8 @@ No new configuration: the daemon URL is the robot client's host and port (the ad
 |------|--------|
 | `tests/test_nfc_hats.py` | Tag format and rejects; hat on, removal grace, swaps, unreadable reads, blank and unknown tags, no reader, a failing reaction; instructions layering; the hat voice over a saved voice; when a new hat may wake him |
 | `tests/test_profile_paths.py::test_a_voice_table_*` | A voice per provider, a provider not named, a broken table |
-| `tests/test_hybrid_runtime.py::test_an_opening_note_has_reachy_speak_first_without_commands` | The opening note wakes him from sleep, is his first turn, and skips quick commands |
+| `tests/test_hybrid_runtime.py::test_an_opening_note_has_reachy_speak_first_without_commands` | The opening note wakes him from sleep, is his first turn, and skips quick commands and the pre-router |
+| `tests/test_hybrid_runtime.py::test_an_opening_sound_plays_while_the_provider_connects` | The sting overlaps the connection, and the conversation opens after it |
 | `tests/admin/test_hats.py` | Reading the hat and reader problems, linking and clearing, refused names, write errors |
 | `tests/admin/test_server.py::test_hats_with_the_daemon_down_show_no_reader` | Routes with the daemon down; nothing audited |
 

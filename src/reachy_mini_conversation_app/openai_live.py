@@ -128,6 +128,14 @@ _LIVE_DELEGATION_POLICY: Final[str] = (
     "Once the backend confirms a completed result in thinking or commentary, treat that action as done and do not delegate the same request again unless the user explicitly asks again."
 )
 
+# Longer than GPT-Live 1.2 took to speak or delegate in any answered probe (2.1 s).
+_DIRECT_TURN_WAIT_S: Final[float] = 2.5
+# The turn comes before the directions: with them first, GPT-Live 1.2 sometimes stayed silent or made up an answer.
+_DIRECT_TURN_OPENING: Final[str] = 'New turn, respond now: "'
+_DIRECT_TURN_DIRECTIONS: Final[str] = (
+    '". Reply in your own words, never repeat it. Delegate only if it needs a tool or current information.'
+)
+
 
 class _LiveSocket(Protocol):
     async def send(self, message: str) -> None:
@@ -307,6 +315,10 @@ class OpenAILiveHandler(ConversationHandler):
         self._transcript_chars = 0
         self._transcript_sequence = 0
         self._recent_outcomes: deque[str] = deque(maxlen=6)
+        # The last turn given straight to Live, until a delegation takes it.
+        self._direct_turn: _TranscriptFragment | None = None
+        # Set by speech from either side or a delegation.
+        self._direct_turn_taken = asyncio.Event()
         self._resampler = _StreamingResampler(self.SAMPLE_RATE)
         self._output_pending_byte = b""
         self._speaking_reset_task: asyncio.Task[None] | None = None
@@ -355,11 +367,8 @@ class OpenAILiveHandler(ConversationHandler):
         return f"{prefix}_{self._event_counter}"
 
     @staticmethod
-    def _bound_append_text(text: str) -> str:
-        encoded = text.encode("utf-8")
-        if len(encoded) <= _MAX_APPEND_BYTES:
-            return text
-        return encoded[:_MAX_APPEND_BYTES].decode("utf-8", errors="ignore")
+    def _bound_append_text(text: str, max_bytes: int = _MAX_APPEND_BYTES) -> str:
+        return text.encode("utf-8")[:max_bytes].decode("utf-8", errors="ignore")
 
     def _is_connected(self) -> bool:
         return (
@@ -416,6 +425,7 @@ class OpenAILiveHandler(ConversationHandler):
         self._transcript_chars = 0
         self._transcript_sequence = 0
         self._recent_outcomes.clear()
+        self._direct_turn = None
         self._transcript_changed.clear()
         self._delegation_ids.clear()
         self._delegation_id_set.clear()
@@ -798,6 +808,7 @@ class OpenAILiveHandler(ConversationHandler):
             sequence=self._transcript_sequence,
         )
         self._transcript_sequence += 1
+        self._direct_turn_taken.set()
         if len(self._transcript_fragments) == _MAX_TRANSCRIPT_TURNS:
             self._transcript_chars -= len(self._transcript_fragments.popleft().text)
         self._transcript_fragments.append(fragment)
@@ -841,6 +852,7 @@ class OpenAILiveHandler(ConversationHandler):
             self._delegation_id_set.discard(evicted)
         self._delegation_ids.append(delegation_id)
         self._delegation_id_set.add(delegation_id)
+        self._direct_turn_taken.set()
         if len(self._delegation_tasks) >= _MAX_DELEGATION_CONCURRENCY:
             logger.warning("OpenAI Live delegation concurrency limit reached")
             if len(self._delegation_overflow_ids) == self._delegation_overflow_ids.maxlen:
@@ -1000,8 +1012,16 @@ class OpenAILiveHandler(ConversationHandler):
         previous_offset_ms: int | None,
         delegation_sequence: int = 0,
     ) -> tuple[str, tuple[TranscriptTurn, ...]]:
+        direct_turn, self._direct_turn = self._direct_turn, None
+        if direct_turn is not None and any(
+            fragment.role == "user" and fragment.sequence > direct_turn.sequence
+            for fragment in self._transcript_fragments
+        ):
+            direct_turn = None  # someone spoke since: the delegation is for what they said
         deadline = time.monotonic() + _DELEGATION_TRANSCRIPT_WAIT_S
-        while not self._has_current_user_transcript(offset_ms, previous_offset_ms, delegation_sequence):
+        while direct_turn is None and not self._has_current_user_transcript(
+            offset_ms, previous_offset_ms, delegation_sequence
+        ):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 return "", ()
@@ -1011,10 +1031,11 @@ class OpenAILiveHandler(ConversationHandler):
             except asyncio.TimeoutError:
                 return "", ()
 
-        current = self._eligible_fragments(offset_ms, previous_offset_ms, delegation_sequence)
-        user_fragments = [fragment for fragment in current if fragment.role == "user"]
-        task_fragments = self._latest_user_group(user_fragments)
-        task_text = "".join(fragment.text for fragment in task_fragments).strip()
+        if direct_turn is not None:
+            task_text = direct_turn.text
+        else:
+            user_fragments = self._eligible_user_fragments(offset_ms, previous_offset_ms, delegation_sequence)
+            task_text = "".join(fragment.text for fragment in self._latest_user_group(user_fragments)).strip()
         history = self._group_transcript_fragments(self._eligible_fragments(offset_ms))
         context_turns = self._with_recent_outcomes(history[-_MAX_CONTEXT_TURNS:])
         initial_context = self.get_initial_context().strip()
@@ -1484,8 +1505,33 @@ class OpenAILiveHandler(ConversationHandler):
         )
         self._mark_activity("seed_utterance")
 
+    async def _live_takes_turn(self, turn: _TranscriptFragment) -> bool:
+        """Give Live the turn; False when it neither spoke nor delegated in time."""
+        self._direct_turn = turn
+        self._direct_turn_taken.clear()
+        # A long turn loses its end here, never the directions; a delegation still gets it whole.
+        turn_bytes = _MAX_APPEND_BYTES - len(_DIRECT_TURN_OPENING + _DIRECT_TURN_DIRECTIONS)
+        await self._send_event(
+            {
+                "type": "session.commentary.append",
+                "event_id": self._new_event_id("say"),
+                "delegation_id": None,
+                "content": (
+                    f"{_DIRECT_TURN_OPENING}{self._bound_append_text(turn.text, turn_bytes)}{_DIRECT_TURN_DIRECTIONS}"
+                ),
+            }
+        )
+        self._mark_activity("say")
+        try:
+            await asyncio.wait_for(self._direct_turn_taken.wait(), _DIRECT_TURN_WAIT_S)
+        except asyncio.TimeoutError:
+            self._direct_turn = None
+            logger.info("GPT-Live left a direct turn unanswered; running it through the backend")
+            return False
+        return True
+
     async def say(self, text: str) -> None:
-        """Run an injected task through the backend and ask Live to speak its result."""
+        """Give Live a turn to answer; the backend answers it over WebSocket, or when Live leaves it unanswered."""
         content = text.strip()
         if not content:
             raise ValueError("say: empty text")
@@ -1498,9 +1544,12 @@ class OpenAILiveHandler(ConversationHandler):
             try:
                 if not await self._check_memory_snapshot():
                     return
-                backend = self._get_delegation_backend()
                 context = self._build_backend_context()
-                self._append_transcript_fragment("user", content, start_ms=None, end_ms=None)
+                turn = self._append_transcript_fragment("user", content, start_ms=None, end_ms=None)
+                # GPT-Live 1.2 answers a framed turn itself, or delegates it; gpt-live-1 reads it back aloud.
+                if self._peer is not None and await self._live_takes_turn(turn):
+                    return
+                backend = self._get_delegation_backend()
                 result = await backend.run(content, context)
             except asyncio.CancelledError:
                 raise
