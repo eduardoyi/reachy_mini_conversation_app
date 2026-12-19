@@ -16,7 +16,8 @@ Out of scope for now: the "blank hat" conversation in which Reachy invents a cha
 
 ## User-facing behavior
 
-- **Hat on:** Reachy does an amazed move, any open conversation closes, and he wakes (even from sleep) and speaks
+- **Hat on:** Reachy does an amazed move and plays the hat's sting (a pirate "¡Arrr!", a sizzling kitchen, a
+  royal fanfare) at once, any open conversation closes, and he wakes (even from sleep) and speaks
   first, greeting whoever put it on in the hat's character and voice; the conversation then goes on like any other.
   He does not wake during quiet hours or privacy, during a WhatsApp call, a game or a story, while still starting
   up, or within 5 s of greeting another hat; then the character just applies to his next conversation.
@@ -64,11 +65,12 @@ flowchart LR
 | Tag format | `nfc_hats.hat_token`, `hat_profile` | `hf_<profile>` for a bundled profile, `usr_<name>` for `user_personalities/<name>`; same as Pollen's conversation app. Names must match `[A-Za-z0-9_-]+` and exist here. |
 | Watcher | `nfc_hats.HatWatcher(daemon_url, on_change, fetch=, clock=)` | `on_change(profile or None)` on each change, from the watcher thread; exceptions are logged. |
 | Greeting | `nfc_hats.HatGreetings(may_wake)`, `HAT_ON_NOTE`, `HAT_GREETING_INTERVAL_S` (5 s) | `claim()` is true when he may wake and the last greeting is 5 s old; the note asks for one short greeting in character. |
+| Sting | `nfc_hats.HatStings`, `STING_RATE`; `scripts/big_brain_sounds.py --set hats` | A 1.5 s sound per hat (`<GAME_DATA_DIR>/hats/sounds/<profile>/`, `chosen.json`), played through `play_ambient_audio` right after the restart; the greeting's activation waits for it to end, because a new session flushes playback. A hat without one greets without it. |
 | Opening turn | `HybridRuntime.activate(reason, opening_note=)` | Sent as the first turn on readiness; not a request, never routed to commands. |
 | Worn hat | `nfc_hats.worn_hat()`, `hat_voice()` | Profile of the worn hat; its profile `voice`, or None. |
 | Instructions | `prompts.get_session_instructions`, `prompts.HAT_FRAMING` | Appends `## WEARING A HAT`, the framing (the character replaces his usual VOICE and low-key personality in every reply; family facts, language, children's rules and tools stay) and the hat's instructions (admin-edited copy first), unless the hat is the active profile. |
 | Voice | `LocalStream.get_startup_voice` | Hat voice, else the saved voice override. Providers normalize unknown names to their default. |
-| Hat characters | `profiles/captain_circuit`, `chef_bot_appetit`, `queen_antennette` | All male (Eduardo, 2026-12-19; the crown's `queen_antennette` tag now plays King Antennón). Exaggerated cartoon clichés for small kids (Eduardo, 2026-12-19): a thick accent on every word, the classic catchphrases and props (eye patch, baguette, royal wave), running gags, games to play with them, and moves to act out. Voices by provider: Gemini Fenrir, Charon, Puck; GPT-Live stone, bossa, hornero (picked by name, not yet heard). |
+| Hat characters | `profiles/captain_circuit`, `chef_bot_appetit`, `queen_antennette` | All male (Eduardo, 2026-12-19; the crown's `queen_antennette` tag now plays King Antennón). Exaggerated cartoon clichés for small kids (Eduardo, 2026-12-19): a thick accent on every word, the classic catchphrases and props (eye patch, baguette, sceptre), running gags, games to play with them, and moves to act out. Voices by provider: Gemini Fenrir, Charon, Puck; GPT-Live stone, bossa, lino (lino is one of GPT-Live's two Spain voices; all picked by name, not yet heard). Accents (Eduardo, 2026-12-19): the pirate is Caribbean (Cuban with a splash of Jamaican), the king an old-Spain Castilian aristocrat; `HAT_FRAMING` lets the hat's accent replace the household's Latin American dialect. |
 | Voice by provider | `voice = { gemini = "...", openai_live = "..." }` in a profile | `profile_store` reads the selected provider's name; a provider not named gets its default voice. A plain string still works. |
 | Admin API | `GET /api/hats`, `POST /api/hats/link {profile}`, `POST /api/hats/clear` | `{reader, problem, hat: {profile, blank, unknown} or null, choices}`; failures are 409 with a sentence. Choices are every visible personality except his everyday one and `default`. |
 | Daemon | Reachy Mini daemon 1.15+ | `GET /api/nfc/tag` → `present, uid, content, blank, readable`; `POST /api/nfc/write {text}` waits for a tag. |

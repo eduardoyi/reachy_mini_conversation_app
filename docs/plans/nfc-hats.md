@@ -79,3 +79,4 @@ Feature doc `docs/features/nfc-hats.md`, README "Hats" section, plans and featur
 | 2026-12-19 | 7 | Hat greeting built on `feat/hat-greeting`. |
 | 2026-12-19 | 9 | Kit installed; hats work but the characters were tame and on GPT-Live the voice never changed (Gemini names). Hat framing overrides his tone, characters rewritten, voices per provider. |
 | 2026-12-19 | 10 | All hat characters male: the crown (tag `hf_queen_antennette`, kept so the pre-written tag works) plays King Antennón, voices Puck / hornero. Greeting spacing 30 s → 5 s: the log showed swaps 6 s and 25 s apart ended the conversation with no greeting. |
+| 2026-12-19 | 11 | Sting per hat (ElevenLabs, `--set hats`) played the moment it goes on, before the greeting (which takes 3–5 s). Caribbean pirate, Castilian aristocrat king (voice lino). |

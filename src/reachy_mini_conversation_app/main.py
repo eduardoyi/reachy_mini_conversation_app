@@ -24,7 +24,7 @@ from reachy_mini_conversation_app.utils import (
     settings_behind_privacy_prompt,
 )
 from reachy_mini_conversation_app.privacy import PRIVACY, quiet_now, listening_allowed
-from reachy_mini_conversation_app.nfc_hats import HAT_ON_NOTE, HatWatcher, HatGreetings
+from reachy_mini_conversation_app.nfc_hats import STING_RATE, HAT_ON_NOTE, HatStings, HatWatcher, HatGreetings
 from reachy_mini_conversation_app.wake_clips import WakeClipRecorder, wake_clips_directory
 from reachy_mini_conversation_app.control_api import ControlApi, load_or_create_token, start_control_server
 from reachy_mini_conversation_app.phone_story import PhoneStories
@@ -1601,20 +1601,26 @@ def run(
         )
 
     hat_greetings = HatGreetings(hat_may_wake)
+    hat_stings = HatStings(Path(config.GAME_DATA_DIR) / "hats" / "sounds")
 
     def hat_changed(profile: str | None) -> None:
         """Close any open conversation so the next is in the hat's character and voice; taking a hat off is silent.
 
         A new hat gets a gasp, and Reachy wakes to greet in character when ``hat_greetings`` allows it; while he
-        is still starting there is no loop yet and nothing to greet with.
+        is still starting there is no loop yet and nothing to greet with. The hat's sting plays first, at once:
+        the greeting takes a few seconds to come, and a new session flushes what is playing, so it waits for the
+        sting to end.
         """
         runtime = hybrid_runtime
         loop = runtime.loop if runtime is not None else None
         if profile is not None and runtime is not None and loop is not None and hat_greetings.claim():
-            greeter = runtime
+            greeter, hat = runtime, profile
 
             async def greet_in_character() -> None:
                 await stream_manager.request_backend_restart("hat_changed")
+                sting = hat_stings.get(hat)
+                if sting is not None and greeter.play_ambient_audio(STING_RATE, sting):
+                    await asyncio.sleep(len(sting) / STING_RATE)
                 await greeter.activate("hat", opening_note=HAT_ON_NOTE)
 
             asyncio.run_coroutine_threadsafe(greet_in_character(), loop)

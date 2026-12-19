@@ -15,11 +15,14 @@ import logging
 import threading
 import urllib.request
 from typing import Any, Final
+from pathlib import Path
 from dataclasses import dataclass
 from collections.abc import Callable
 
 from reachy_mini_conversation_app.config import USER_PERSONALITIES_DIRNAME
 from reachy_mini_conversation_app.profile_store import ProfileFormatError, read_profile
+from reachy_mini_conversation_app.games.kids_audio import JINGLE_DB, leveled
+from reachy_mini_conversation_app.games.big_brain_audio import RATE, Audio, Sounds
 
 
 logger = logging.getLogger(__name__)
@@ -36,6 +39,8 @@ REMOVAL_GRACE_S: Final[float] = 2.0
 # Reachy wakes and greets a hat put on him at most this often: kids swap hats, and each greeting opens a session.
 HAT_GREETING_INTERVAL_S: Final[float] = 5.0
 # The first turn of the conversation a hat opens: he speaks first, in character.
+# The stings' sample rate (the games' sounds are 24 kHz mono).
+STING_RATE: Final[int] = RATE
 HAT_ON_NOTE: Final[str] = (
     "[Someone just put a hat on your head: you are now the character under WEARING A HAT. Make a big, funny entrance "
     "in character, with the voice, accent and attitude turned all the way up, in the language of the house, in one "
@@ -108,6 +113,26 @@ class HatGreetings:
             return False
         self._last = now
         return True
+
+
+class HatStings:
+    """The short sound that plays the moment a hat goes on, by the hat's profile; None for a hat without one.
+
+    The greeting takes a few seconds to come (a new session, then the character's first sentence), so each hat
+    has a sting that fills them: ``scripts/big_brain_sounds.py --set hats`` makes them into ``folder``.
+    """
+
+    def __init__(self, folder: Path) -> None:
+        """Use the stings under ``folder`` (``<profile>/<take>.wav`` and ``chosen.json``)."""
+        self._sounds = Sounds(folder)
+        self._levelled: dict[str, Audio | None] = {}
+
+    def get(self, profile: str) -> Audio | None:
+        """Return the sting of ``profile`` at a jingle's level, or None when it was not made."""
+        if profile not in self._levelled:
+            samples = self._sounds.get(profile)
+            self._levelled[profile] = leveled(samples, JINGLE_DB) if samples is not None else None
+        return self._levelled[profile]
 
 
 @dataclass(frozen=True)
