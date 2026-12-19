@@ -22,6 +22,7 @@ from reachy_mini_conversation_app.usage_costs import get_ledger
 from reachy_mini_conversation_app.tools.core_tools import ToolSpec, ToolDependencies
 from reachy_mini_conversation_app.openai_live_backend import (
     DEFAULT_MODEL,
+    MAX_CONTEXT_TURNS,
     TranscriptTurn,
     OpenAILiveDelegationBackend,
 )
@@ -172,7 +173,7 @@ async def test_three_round_history_keeps_task_context_and_tool_results(
     backend = OpenAILiveDelegationBackend(_deps(), client=client, tool_manager=manager)
     context = [
         TranscriptTurn("user", "oldest sentinel"),
-        *[TranscriptTurn("user", f"recent sentinel {index}") for index in range(8)],
+        *[TranscriptTurn("user", f"recent sentinel {index}") for index in range(MAX_CONTEXT_TURNS)],
     ]
 
     assert await backend.run("original task", context) == "finished"
@@ -183,7 +184,7 @@ async def test_three_round_history_keeps_task_context_and_tool_results(
     assert isinstance(third_input, list)
     third_json = json.dumps(third_input, sort_keys=True)
     assert "original task" in third_json
-    assert "recent sentinel 7" in third_json
+    assert f"recent sentinel {MAX_CONTEXT_TURNS - 1}" in third_json
     assert "oldest sentinel" not in third_json
     assert "looking up" in third_json
     assert "first search result" in third_json

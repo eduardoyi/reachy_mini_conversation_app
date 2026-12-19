@@ -626,7 +626,9 @@ class LocalStream:
     def _dispatch_transcript(self, role: str, text: str, final: bool) -> None:
         """Push a conversation.transcript notification to JSON-RPC clients."""
         if self._hybrid_runtime is None:
-            self._conversation_recap.observe(role, text, final)
+            self._conversation_recap.observe(
+                role, text, final, spaced=getattr(self.handler, "transcript_pieces_spaced", False) is True
+            )
         self._broadcast_rpc_threadsafe("conversation.transcript", {"role": role, "text": text, "final": final})
 
     # Audio level meter for the client orb. RMS is scaled into a visible 0..1

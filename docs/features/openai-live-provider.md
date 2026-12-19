@@ -102,14 +102,14 @@ Current bounds (all held in RAM):
 |---|---|
 | Live setup / close wait | 15 seconds each |
 | Late transcript wait | 0.75 seconds |
-| Transcript retention | 64 fragments and 12,000 characters |
-| Live text appends | 500 UTF-8 bytes, conservatively below the API token limit |
+| Transcript retention | 12,000 characters (GPT-Live sends a word or less per fragment; the old 64-fragment limit kept only the last 20 s of speech) |
+| Live text appends | 500 UTF-8 bytes, conservatively below the API token limit; a prewarmed session's room context and recap are split over several |
 | Delegation concurrency / ID retention | 4 / 128 |
 | Busy-result overflow queue | 8 |
 | Queued output | 256 items |
 | Luna rounds / application tool calls | 4 / 8 |
 | Request / tool / total delegation timeout | 20 / 10 / 30 seconds |
-| Backend transcript context | 8 entries, 800 characters each |
+| Backend transcript context | 24 entries, 4,000 characters each, keeping the end; the task itself 4,000 |
 | Task / tool arguments / tool result / final text | 2,000 / 8,000 / 16,000 / 2,000 characters |
 | Camera JPEG | 8 MiB; base64 and JPEG boundary-marker checks |
 

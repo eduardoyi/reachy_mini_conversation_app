@@ -3436,7 +3436,32 @@ async def test_side_conversation_closes_the_follow_up_window_at_a_pause() -> Non
         clock.advance(1)
         runtime._on_handler_transcript(handler, generation, "user", "and then she said", False)
     assert not await runtime.check_inactivity()  # mid-sentence
-    clock.advance(2.5)  # a pause
+    clock.advance(4)  # a pause to think
+    assert not await runtime.check_inactivity()
+    clock.advance(1.5)  # they are done
+    assert await runtime.check_inactivity()
+    await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_a_long_story_with_pauses_is_not_cut_off_until_the_cap() -> None:
+    """Until 2026-12-19 anyone he let talk for 30 s lost the conversation mid-sentence."""
+    clock = FakeClock()
+    runtime, handler = _follow_up_session(clock)
+    assert await runtime.activate()
+    handler.set_connected(True)
+    generation = runtime.generation
+    runtime.note_playback_queued(1.0)  # reply ends at t=1
+
+    for _ in range(38):  # t=4..115: a piece, then a 3 s pause
+        clock.advance(3)
+        runtime._on_handler_activity(handler, generation, "user_transcription")
+        runtime._on_handler_transcript(handler, generation, "user", "and then the boat", True)
+        assert not await runtime.check_inactivity()
+    for _ in range(3):  # a TV that never stops still ends
+        clock.advance(3)
+        runtime._on_handler_activity(handler, generation, "user_transcription")
+        runtime._on_handler_transcript(handler, generation, "user", "and then the boat", True)
     assert await runtime.check_inactivity()
     await runtime.close()
 
@@ -3611,7 +3636,60 @@ async def test_addressee_check_closes_early_when_people_talk_among_themselves() 
     await asyncio.sleep(0)
     await asyncio.sleep(0)
     assert calls == [("It will be sunny tomorrow.", "ok so what should we have for dinner tonight")]
+    assert not await runtime.check_inactivity()  # they may only be thinking
+    clock.advance(3)
     assert await runtime.check_inactivity()
+    await runtime.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("while_judging", [True, False])
+async def test_a_not_for_him_verdict_is_dropped_when_they_keep_talking(while_judging: bool) -> None:
+    """On 2026-12-19 a pause mid-argument closed the conversation although the speaker had already gone on."""
+    clock = FakeClock()
+    release = asyncio.Event()
+    calls: list[tuple[str, str]] = []
+
+    async def judge(reachy_said: str, people_said: str) -> bool | None:
+        calls.append((reachy_said, people_said))
+        if len(calls) > 1:
+            return True
+        await release.wait()
+        return False
+
+    runtime, handler = _follow_up_session(clock, judge)
+    handler.transcript_pieces_spaced = True  # type: ignore[attr-defined]
+    assert await runtime.activate()
+    handler.set_connected(True)
+    generation = runtime.generation
+
+    def says(role: str, *pieces: str) -> None:
+        for piece in pieces:
+            runtime._on_handler_transcript(handler, generation, role, piece, True)
+
+    says("assistant", " School", " is", " compul", "sory.")
+    runtime.note_playback_queued(1.0)
+    clock.advance(2)
+    says("user", " I", " disagree")
+    says("assistant", " Aha", ".")  # a backchannel in the middle of the argument
+    runtime.note_playback_queued(0.5)
+    clock.advance(1)
+    says("user", " because", " I", " can", " teach", " them", " my", "self")
+    clock.advance(2)
+    assert not await runtime.check_inactivity()  # the check starts
+    await asyncio.sleep(0)
+    # What he was saying before the "aha" still tells the judge what this is about.
+    assert calls == [("School is compulsory. Aha.", "because I can teach them myself")]
+    if not while_judging:
+        release.set()
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+    says("user", " at", " home")
+    release.set()
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    clock.advance(6)
+    assert not await runtime.check_inactivity()
     await runtime.close()
 
 

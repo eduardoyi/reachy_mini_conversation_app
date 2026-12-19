@@ -47,6 +47,8 @@ class ConversationHandler(AsyncStreamHandler, ABC):
     _connection_observer: ConnectionObserver | None = None
     _interaction_busy_observer: InteractionBusyObserver | None = None
     _conversation_record: ConversationRecord | None = None
+    # True when transcript pieces are deltas with their own spacing (" bar", "ca"), to be joined as sent.
+    transcript_pieces_spaced: bool = False
     _startup_greeting_enabled: bool = True
     _initial_context: str = ""
     _identity_hint_provider: Callable[[], str | None] | None = None

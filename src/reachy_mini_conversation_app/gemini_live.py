@@ -38,6 +38,7 @@ from reachy_mini_conversation_app.usage_costs import add_tokens, get_ledger, gem
 from reachy_mini_conversation_app.spoken_turns import ReplyTextGuard, SpokenTurnAssembler
 from reachy_mini_conversation_app.camera_frames import capture_jpeg, boost_dim_jpeg, fit_jpeg_for_model
 from reachy_mini_conversation_app.tools.core_tools import ToolSpec, ToolDependencies, get_tool_specs
+from reachy_mini_conversation_app.conversation_recap import RESUMED_RECAP_MAX_CHARS
 from reachy_mini_conversation_app.tools.play_emotion import queue_intent_move
 from reachy_mini_conversation_app.conversation_record import ConversationRecord
 from reachy_mini_conversation_app.conversation_handler import AudioFrame, TrafficKind, ConversationHandler
@@ -965,7 +966,7 @@ class GeminiLiveHandler(ConversationHandler):
         initial_context = self.get_initial_context().strip()
         if not initial_context:
             return None
-        bounded_context = initial_context[: config.LOCAL_CONTEXT_MAX_CHARS]
+        bounded_context = initial_context[: config.LOCAL_CONTEXT_MAX_CHARS + RESUMED_RECAP_MAX_CHARS]
         if not bounded_context:
             return None
         return types.Content(role="user", parts=[types.Part(text=bounded_context)])

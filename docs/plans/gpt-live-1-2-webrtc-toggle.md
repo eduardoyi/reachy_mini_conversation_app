@@ -114,4 +114,17 @@ Add `gpt-live-1.2` with native full-duplex WebRTC audio + continuous live camera
     fallback is needed; 32 of those went through the real handler, and each ran the backend exactly once.
   - `.venv/bin/pytest tests/ -q`: 3,842 passed, 4 skipped, 4 failed; the same 4 hybrid capture tests in
     `tests/test_console.py` fail on the unchanged code. Ruff and strict mypy clean.
+- *2026-12-19 (later):* Eduardo lost a long conversation twice over: the addressee check closed it while he was
+  mid-sentence, and the next session knew nothing of what he had argued. Causes and fixes: a "not for him" verdict
+  now needs 5 s without a word and is dropped if anyone goes on; talking without a reply is cut off after 120 s
+  instead of 30 s; GPT-Live's user text reaches the recap (it was marked partial, so dropped) with its spacing kept;
+  the recap and room context are sent in 500-byte parts instead of being cut at the first 500 bytes; the backend gets
+  the whole request; the local conversation record gets the turns and tool names.
+  - Live probes with synthetic speech and text (no household data): a 47 s monologue showed gaps of up to 3.0 s
+    between transcript pieces for pauses of up to 2.6 s, and only its last 20 s survived the old limit. Asked "what do
+    you think?" after a resume, 0 of 6 sessions knew the argument with the old cut and 18 of 18 with the new one; with
+    speech right after the wake, 8 of 8 waited for it and answered it, including a change of subject. Left in
+    silence, a resumed session usually answers the last open remark after about 2 s.
+  - `.venv/bin/pytest tests/ -q`: 3,850 passed, 4 skipped, 4 failed (the same 4 `tests/test_console.py` hybrid capture
+    tests as before). Ruff and strict mypy clean.
 - *Remaining for household acceptance:* deploy to the Mac mini, toggle on **Voice model (Experimental)** in the Phone Admin App, verify video-encoding CPU load, live conversation + Luna tool delegation, and speaker echo on physical Reachy hardware.

@@ -1,7 +1,7 @@
 # Feature: Conversation record
 
 - Status: `in-progress`
-- Last updated: 2026-11-05
+- Last updated: 2026-12-19
 - Plan: [Find out why Reachy answers nonsense](../plans/conversation-record.md)
 
 ## Overview
@@ -37,7 +37,9 @@ flowchart LR
   session ends (`_deactivate_cloud`, next to the session summary log), it detaches and closes the record.
 - `GeminiLiveHandler` adds the turns: input transcription pieces (`heard`), output transcription pieces
   (`said`), interruptions (`cut_off`), tool call names (`tool`) and `turn_complete`. Pieces carry their own
-  spacing and are joined as sent, like `SpokenTurnAssembler`. Other providers get start, audio and end only.
+  spacing and are joined as sent, like `SpokenTurnAssembler`. `OpenAILiveHandler` adds
+  `heard`, `said` and `tool` (from its backend); GPT-Live marks no turn ends, so a change of speaker ends the turn,
+  and it never reports `cut_off`. Hugging Face gets start, audio and end only.
 - Gemini session rotation keeps the same handler, so one conversation stays one record.
 
 ## Canonical files and contracts
@@ -46,7 +48,7 @@ flowchart LR
 |------|-------------------|---------------------------|
 | Store | `src/reachy_mini_conversation_app/conversation_record.py` | `ConversationRecorder` (day folders, pruning), `ConversationRecord` (events, WAV) |
 | Lifecycle | `hybrid_runtime.py`: `_start_conversation_record`, `_record_sent_audio`, `_close_conversation_record` | Open at activation, audio after each accepted `receive`, close when the session ends |
-| Turns | `gemini_live.py` server-content handling and `_handle_tool_call` | Feed `heard`, `said`, `cut_off`, `tool`, `turn_complete` |
+| Turns | `gemini_live.py` server-content handling and `_handle_tool_call`; `openai_live.py`: `_record_transcript`, `_record_tool` | Feed `heard`, `said`, `cut_off`, `tool`, `turn_complete` |
 | Handler hook | `ConversationHandler.set_conversation_record` | `None` detaches |
 | Wiring | `main.py` | Builds the recorder when `CONVERSATION_RECORD_ENABLED` and the hybrid runtime are on |
 

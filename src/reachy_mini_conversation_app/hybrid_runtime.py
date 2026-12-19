@@ -44,7 +44,12 @@ from reachy_mini_conversation_app.local_processing import (
     NullLocalProcessingBackend,
 )
 from reachy_mini_conversation_app.activation_router import ActivationRouter, ActivationDecision, format_routing_note
-from reachy_mini_conversation_app.conversation_recap import RESUMED_HEADER, ConversationRecap
+from reachy_mini_conversation_app.conversation_recap import (
+    RESUMED_HEADER,
+    RESUMED_RECAP_MAX_CHARS,
+    RESUMED_RECAP_MAX_TURNS,
+    ConversationRecap,
+)
 from reachy_mini_conversation_app.conversation_record import ConversationRecord, ConversationRecorder
 from reachy_mini_conversation_app.local_intent_router import LocalIntent, LocalIntentRouter, IntentDecisionReason
 from reachy_mini_conversation_app.wake_learning.takes import take_finished
@@ -144,9 +149,15 @@ LocalProcessingCloseCallback: TypeAlias = Callable[[], CallbackResult]
 AddresseeChecker: TypeAlias = Callable[[str, str], Awaitable[bool | None]]
 
 
-def _append_capped(parts: list[str], text: str, max_chars: int) -> list[str]:
-    """Append ``text`` and drop the oldest parts beyond ``max_chars`` in total (the newest always stays)."""
-    parts = [*parts, text]
+def _append_capped(parts: list[str], text: str, max_chars: int, *, spaced: bool = False) -> list[str]:
+    """Append ``text`` and drop the oldest parts beyond ``max_chars`` in total (the newest always stays).
+
+    A ``spaced`` piece that does not start with a space continues the word before it ("bar", "ca").
+    """
+    if spaced and parts and not text[0].isspace():
+        parts = [*parts[:-1], parts[-1] + text.rstrip()]
+    else:
+        parts = [*parts, text.strip()]
     while len(parts) > 1 and sum(len(part) + 1 for part in parts) > max_chars:
         parts.pop(0)
     return parts
@@ -577,19 +588,23 @@ class HybridRuntime:
     # User speech that starts after Reachy's reply holds the close this long, until its transcript arrives.
     _MUSIC_WIND_DOWN_SPEECH_HOLD_S = 3.0
     # Follow-up window (outside music): people speaking since Reachy's reply without him answering for
-    # the whole window closes the conversation at the next pause this long; twice the window closes it
-    # regardless (a side conversation or a TV can talk without pauses). Nobody is cut off mid-sentence:
+    # the whole window closes the conversation at the next pause this long. Pieces that keep coming hold
+    # it open up to the cap (a side conversation or a TV can talk without pauses): until 2026-12-19 it was
+    # twice the window, which cut people off half a minute into a story. Nobody is cut off mid-sentence:
     # while Gemini hears speech that began after his reply, the close waits, up to twice the window.
-    _FOLLOW_UP_SPEECH_GAP_S = 2.0
+    # A 2.5 s pause to think shows as 3 s between GPT-Live's transcript pieces.
+    _FOLLOW_UP_SPEECH_GAP_S = 5.0
+    _LONG_SPEECH_CAP_S = 120.0
     # A close Reachy asked for (end_conversation, go_to_sleep) waits for his goodbye to finish playing:
     # at least this long, and at most the cap if the provider stays busy.
     _CLOSE_REQUEST_GRACE_S = 1.0
     _CLOSE_REQUEST_CAP_S = 12.0
     # The addressee check runs on unanswered speech after a reply once it has this many words and the
-    # room pauses this long; it re-checks when this many new words arrive, a few times per stretch.
+    # room pauses this long; it re-checks when this many new words arrive, a few times per stretch. Its "no"
+    # closes only once nobody has added a word for ``_FOLLOW_UP_SPEECH_GAP_S``.
     _ADDRESSEE_MIN_WORDS = 4
     _ADDRESSEE_PAUSE_S = 1.5
-    _ADDRESSEE_MAX_CHECKS = 3
+    _ADDRESSEE_MAX_CHECKS = 6
     _ADDRESSEE_TEXT_CHARS = 800
     # Called again this soon after the last thing said in a conversation, the new session gets its recent turns.
     # On 2026-11-25 the addressee check closed one, and 10 s later Reachy had forgotten all of it.
@@ -784,15 +799,14 @@ class HybridRuntime:
         self._activation_router = activation_router
         self._addressee_task: asyncio.Task[None] | None = None
         self._reply_parts: list[str] = []
-        self._last_assistant_text_at = -math.inf
         self._unanswered_parts: list[str] = []
         self._unanswered_reply_marker = -math.inf
         self._addressee_checked_words = 0
         self._addressee_checks = 0
         # (generation, unanswered marker) the addressee check judged not meant for Reachy.
-        self._not_addressed: tuple[int, float] | None = None
+        self._not_addressed: tuple[int, float, float] | None = None
         # The latest conversation's turns, in memory only, for a session started soon after it closed.
-        self._recap = ConversationRecap()
+        self._recap = ConversationRecap(RESUMED_RECAP_MAX_TURNS)
         self._recap_heard_at = -math.inf
         self._state_observer = state_observer
         self._activity_observer: ActivityObserver | None = None
@@ -1980,11 +1994,11 @@ class HybridRuntime:
                 routing_note = format_routing_note(routing)
                 if routing_note:
                     hint = f"{hint}\n\n{routing_note}".strip()
-            resumed = self._resumed_recap(config.LOCAL_CONTEXT_MAX_CHARS // 2)
-            # Gemini cuts the context at LOCAL_CONTEXT_MAX_CHARS; keep room for the hint at its end.
+            resumed = self._resumed_recap(RESUMED_RECAP_MAX_CHARS)
+            # Providers cut the context at LOCAL_CONTEXT_MAX_CHARS plus the recap's limit; keep room for the hint at its end.
             initial_context = frame_activation_context(
                 ambient_text,
-                config.LOCAL_CONTEXT_MAX_CHARS - (len(hint) + 2 if hint else 0) - (len(resumed) + 2 if resumed else 0),
+                config.LOCAL_CONTEXT_MAX_CHARS - (len(hint) + 2 if hint else 0) - (2 if resumed else 0),
             )
             if resumed:
                 initial_context = f"{resumed}\n\n{initial_context}".strip()
@@ -3569,9 +3583,10 @@ class HybridRuntime:
     ) -> None:
         if not self._is_current_handler(handler, generation):
             return
+        spaced = getattr(handler, "transcript_pieces_spaced", False) is True
         if text.strip():
             with self._lifecycle_lock:
-                self._recap.observe(role, text, final)
+                self._recap.observe(role, text, final, spaced=spaced)
                 self._recap_heard_at = self._clock()
         if role == "user" and text.strip():
             # Partial transcripts count: the user is mid-sentence long before Gemini finalizes the turn.
@@ -3586,16 +3601,13 @@ class HybridRuntime:
                     self._addressee_checked_words = 0
                     self._addressee_checks = 0
                 self._unanswered_parts = _append_capped(
-                    self._unanswered_parts, text.strip(), self._ADDRESSEE_TEXT_CHARS
+                    self._unanswered_parts, text, self._ADDRESSEE_TEXT_CHARS, spaced=spaced
                 )
         elif role == "assistant" and text.strip():
             with self._lifecycle_lock:
                 self._last_reply_was_question = text.rstrip().endswith(("?", "？"))
-                now = self._clock()
-                if self._last_assistant_text_at < self._last_user_turn_at:
-                    self._reply_parts = []  # a new reply after the user spoke
-                self._last_assistant_text_at = now
-                self._reply_parts = _append_capped(self._reply_parts, text.strip(), self._ADDRESSEE_TEXT_CHARS)
+                # Earlier replies stay: after an "aha" in the middle of a story, they say what it is about.
+                self._reply_parts = _append_capped(self._reply_parts, text, self._ADDRESSEE_TEXT_CHARS, spaced=spaced)
         observer = self._transcript_observer
         if observer is not None:
             try:
@@ -4505,11 +4517,14 @@ class HybridRuntime:
         if replied_at <= self._last_user_turn_at:
             # People have spoken since his last reply (or since the wake) and he has not answered.
             unanswered_for = now - self._user_turn_started_at
-            if unanswered_for >= 2 * window:
+            quiet_for = now - self._last_user_turn_at
+            if unanswered_for >= 2 * window and (
+                quiet_for >= self._FOLLOW_UP_SPEECH_GAP_S or unanswered_for >= max(2 * window, self._LONG_SPEECH_CAP_S)
+            ):
                 return True  # busy and transcripts can both stick while a room keeps talking
             if busy or self._user_speaking:
                 return False  # thinking, running a tool, or someone is mid-sentence
-            return unanswered_for >= window and now - self._last_user_turn_at >= self._FOLLOW_UP_SPEECH_GAP_S
+            return unanswered_for >= window and quiet_for >= self._FOLLOW_UP_SPEECH_GAP_S
         silent_for = now - replied_at
         if busy and silent_for < 2 * window:
             return False  # he said "let me check" and is still working
@@ -4523,20 +4538,25 @@ class HybridRuntime:
 
     def _reset_addressee_state_locked(self) -> None:
         self._reply_parts = []
-        self._last_assistant_text_at = -math.inf
         self._unanswered_parts = []
         self._unanswered_reply_marker = -math.inf
         self._addressee_checked_words = 0
         self._addressee_checks = 0
         self._not_addressed = None
 
+    def _addressee_stretch_locked(self) -> tuple[int, float, float]:
+        """Identify what a verdict is about: this conversation, Reachy's last reply and the last words after it."""
+        return (self._generation, self._unanswered_reply_marker, self._last_user_turn_at)
+
     def _not_addressed_due_locked(self, now: float) -> bool:
         verdict = self._not_addressed
         if verdict is None:
             return False
-        if verdict != (self._generation, self._unanswered_reply_marker):
-            self._not_addressed = None  # Reachy has replied since; the verdict is stale
+        if verdict != self._addressee_stretch_locked():
+            self._not_addressed = None  # someone has spoken since, or Reachy replied; the verdict is stale
             return False
+        if now - self._last_user_turn_at < self._FOLLOW_UP_SPEECH_GAP_S:
+            return False  # they may only be thinking
         replied_at = self._replied_at_locked()
         # Only while he is still silent: if he started answering, Gemini judged it was for him.
         return replied_at <= self._last_user_turn_at and not self._playback_is_active_locked(now)
@@ -4559,22 +4579,22 @@ class HybridRuntime:
             return
         self._addressee_checked_words = words
         self._addressee_checks += 1
-        stretch = (self._generation, self._unanswered_reply_marker)
+        stretch = self._addressee_stretch_locked()
         self._addressee_task = asyncio.create_task(
             self._run_addressee_check(check, " ".join(self._reply_parts), people_said, stretch),
             name="hybrid-addressee-check",
         )
 
     async def _run_addressee_check(
-        self, check: AddresseeChecker, reachy_said: str, people_said: str, stretch: tuple[int, float]
+        self, check: AddresseeChecker, reachy_said: str, people_said: str, stretch: tuple[int, float, float]
     ) -> None:
         verdict = await check(reachy_said, people_said)
         if verdict is not False:
             return
         with self._lifecycle_lock:
-            if stretch == (self._generation, self._unanswered_reply_marker):
+            if stretch == self._addressee_stretch_locked():
                 self._not_addressed = stretch
-                logger.info("People are talking among themselves; closing the conversation")
+                logger.info("People seem to talk among themselves; closing the conversation unless they say more")
 
     def _replied_at_locked(self) -> float:
         return self._playback_until if math.isfinite(self._playback_until) else 0.0

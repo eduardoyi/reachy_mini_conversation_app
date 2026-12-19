@@ -782,16 +782,19 @@ A conversation now ends in one of these ways, checked in this order by
 2. **The addressee check says it was not for him.** After a reply, user transcript
    pieces since that reply are joined. Once there are at least 4 words and a 1.5 s
    pause, `AddresseeCheck` sends Reachy's last reply and that text to
-   `OPENAI_LIVE_BACKEND_MODEL`, re-checking after 4 more words and at most 3 times per
-   stretch. A clear `no` closes the session at once, unless Reachy has started
-   answering by then. `yes`, `unsure` and errors change nothing. The check cannot veto
+   `OPENAI_LIVE_BACKEND_MODEL`, re-checking after 4 more words and at most 6 times per
+   stretch. A clear `no` closes the session only once nobody has added a word for 5 s
+   (`_FOLLOW_UP_SPEECH_GAP_S`); more words or an answer from Reachy drop the verdict. Until
+   2026-12-19 it closed at once, and cut Eduardo off mid-argument. The check sees Reachy's recent
+   replies, not only the last one, which with GPT-Live is often an "aha" said while someone talks. `yes`, `unsure` and errors change nothing. The check cannot veto
    Gemini's own replies, because Gemini answers straight from the audio. The same text
    already reaches OpenAI when memory capture is enabled.
 3. **Music wind-down** (unchanged).
 4. **The follow-up window** (`HYBRID_FOLLOW_UP_SECONDS`, 15 s), outside music:
    - The session closes 15 s after Reachy's reply ends if nobody spoke.
-   - When people speak and he does not answer for 15 s, it closes at the next 2 s
-     pause, or at 30 s regardless.
+   - When people speak and he does not answer for 15 s, it closes at the next 5 s
+     pause. Transcript pieces that keep coming hold it open for at most 120 s (`_LONG_SPEECH_CAP_S`);
+     until 2026-12-19 the limits were a 2 s pause and 30 s, which cut off anyone telling a long story.
    - A busy provider (thinking, a tool) holds the close up to 30 s.
    - Nobody is cut off mid-sentence: while Gemini's voice activity says someone is speaking (speech
      that began after the reply), the close waits, up to 30 s after the reply. Gemini can send a long
@@ -801,9 +804,10 @@ A conversation now ends in one of these ways, checked in this order by
 5. **The inactivity timeout** (unchanged) is the backstop.
 
 **Called again soon after (2026-11-25):** however a conversation closed, if someone wakes him within 3 minutes
-(`_RESUME_RECAP_S`) of the last thing said in it, the new session opens with its last 12 turns (`ConversationRecap`,
-`RESUMED_HEADER`: don't greet again, remember what was said), using up to half of `LOCAL_CONTEXT_MAX_CHARS` ahead of
-the room transcript. The turns stay in memory only. On 2026-11-25 the addressee check closed a conversation, and 10 s
+(`_RESUME_RECAP_S`) of the last thing said in it, the new session opens with its last 40 turns (`ConversationRecap`,
+`RESUMED_HEADER`: don't greet again, remember what was said), using up to 2,000 characters (`RESUMED_RECAP_MAX_CHARS`, on top of
+`LOCAL_CONTEXT_MAX_CHARS`) ahead of the room transcript. Newest turns are kept; the oldest that only partly fits
+keeps its end. The turns stay in memory only. On 2026-11-25 the addressee check closed a conversation, and 10 s
 later he had forgotten all of it. Tested in `tests/test_hybrid_runtime.py`
 (`test_called_again_soon_after_a_conversation_closed_continues_it`).
 

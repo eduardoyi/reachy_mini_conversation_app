@@ -39,11 +39,21 @@ def test_recap_render_keeps_the_newest_turns_within_the_limit() -> None:
 
 
 def test_recap_truncates_a_single_long_turn() -> None:
-    """A newest turn longer than the budget is cut rather than dropped."""
+    """A newest turn longer than the budget keeps its end rather than being dropped."""
     recap = ConversationRecap()
-    recap.observe("assistant", "x" * 500, True)
+    recap.observe("assistant", "x" * 500 + "the end", True)
 
     rendered = recap.render(len(RECAP_HEADER) + 50)
 
     assert len(rendered) == len(RECAP_HEADER) + 50
-    assert rendered.endswith("…")
+    assert rendered.startswith(RECAP_HEADER + "\nYou: …x")
+    assert rendered.endswith("the end")
+
+
+def test_recap_joins_spaced_deltas_as_sent() -> None:
+    """GPT-Live sends parts of words with their own spacing; repeated syllables must survive."""
+    recap = ConversationRecap()
+    for piece in (" la", " bar", "ca", " ama", "ri", "lla", " ", " y", " la", " ca", "ca", "túa"):
+        recap.observe("user", piece, True, spaced=True)
+
+    assert recap.render(2_000) == RECAP_HEADER + "\nUser: la barca amarilla y la cacatúa"

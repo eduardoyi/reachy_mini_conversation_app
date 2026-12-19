@@ -856,12 +856,14 @@ async def test_startup_seeds_initial_context_before_connected_without_model_turn
 
 @pytest.mark.asyncio
 async def test_initial_context_seed_is_bounded(gemini_config, deps) -> None:
-    """The provider boundary enforces the configured context character bound."""
+    """The provider boundary enforces the configured context character bound plus the recap's."""
+    from reachy_mini_conversation_app.conversation_recap import RESUMED_RECAP_MAX_CHARS
+
     session = FakeSession()
     session.events.put_nowait(types.LiveServerMessage(go_away=types.LiveServerGoAway(time_left="0s")))
     client = FakeClient(session)
     handler = build_handler(deps, client)
-    oversized_context = "x" * (config.LOCAL_CONTEXT_MAX_CHARS + 1)
+    oversized_context = "x" * (config.LOCAL_CONTEXT_MAX_CHARS + RESUMED_RECAP_MAX_CHARS + 1)
     handler.set_initial_context(oversized_context)
 
     await handler.start_up()
@@ -869,7 +871,7 @@ async def test_initial_context_seed_is_bounded(gemini_config, deps) -> None:
     content = session.client_contents[0]["turns"]
     assert isinstance(content, types.Content)
     assert content.parts is not None
-    assert content.parts[0].text == oversized_context[: config.LOCAL_CONTEXT_MAX_CHARS]
+    assert content.parts[0].text == oversized_context[:-1]
 
 
 @pytest.mark.asyncio

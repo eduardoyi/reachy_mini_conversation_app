@@ -80,9 +80,10 @@ DEFAULT_REQUEST_TIMEOUT_S: Final[float] = 20.0
 DEFAULT_TOOL_TIMEOUT_S: Final[float] = 10.0
 DEFAULT_RUN_TIMEOUT_S: Final[float] = 30.0
 _CANCEL_WAIT_TIMEOUT_S: Final[float] = 1.0
-MAX_CONTEXT_TURNS: Final[int] = 8
-MAX_CONTEXT_TURN_CHARS: Final[int] = 800
-MAX_TASK_CHARS: Final[int] = 2_000
+# GPT-Live says "aha" while someone talks, so one long request spans many turns.
+MAX_CONTEXT_TURNS: Final[int] = 24
+MAX_CONTEXT_TURN_CHARS: Final[int] = 4_000
+MAX_TASK_CHARS: Final[int] = 4_000
 MAX_TOOL_ARGUMENT_CHARS: Final[int] = 8_000
 MAX_TOOL_RESULT_CHARS: Final[int] = 16_000
 MAX_FINAL_TEXT_CHARS: Final[int] = 2_000
@@ -168,6 +169,7 @@ class OpenAILiveDelegationBackend:
         instructions: str = "",
         traffic_observer: TrafficObserver | None = None,
         context_guard: ContextGuard | None = None,
+        tool_observer: Callable[[str], None] | None = None,
         max_rounds: int = DEFAULT_MAX_ROUNDS,
         max_tool_calls: int = DEFAULT_MAX_TOOL_CALLS,
         max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
@@ -201,6 +203,7 @@ class OpenAILiveDelegationBackend:
         self._instructions = instructions.strip()
         self._traffic_observer = traffic_observer
         self._context_guard = context_guard
+        self._tool_observer = tool_observer
         self._max_rounds = max_rounds
         self._max_tool_calls = max_tool_calls
         self._max_output_tokens = max_output_tokens
@@ -297,7 +300,7 @@ class OpenAILiveDelegationBackend:
         task = task_text.strip()
         if not task:
             raise ValueError("task_text must be non-empty")
-        return task[:MAX_TASK_CHARS]
+        return task[-MAX_TASK_CHARS:]  # a long request ends with what it asks for
 
     @staticmethod
     def _bounded_context(context: Sequence[TranscriptTurn]) -> list[TranscriptTurn]:
@@ -308,7 +311,7 @@ class OpenAILiveDelegationBackend:
             text = turn.text.strip()
             if not text:
                 continue
-            bounded.append(TranscriptTurn(role=turn.role, text=text[:MAX_CONTEXT_TURN_CHARS]))
+            bounded.append(TranscriptTurn(role=turn.role, text=text[-MAX_CONTEXT_TURN_CHARS:]))
         return bounded
 
     @classmethod
@@ -551,6 +554,8 @@ class OpenAILiveDelegationBackend:
             return _PreparedToolResult(output=json.dumps({"error": "tool arguments must be a JSON object"}))
 
         self._tool_call_counter += 1
+        if self._tool_observer is not None:
+            self._tool_observer(tool_name)
         manager_call_id = f"delegation-{generation}-{self._tool_call_counter}"
         background_tool = await self.tool_manager.start_tool(
             call_id=manager_call_id,
