@@ -13,7 +13,15 @@ from reachy_mini_conversation_app import nfc_hats
 from reachy_mini_conversation_app.config import config
 from reachy_mini_conversation_app.console import LocalStream
 from reachy_mini_conversation_app.prompts import get_session_instructions
-from reachy_mini_conversation_app.nfc_hats import HatWatcher, worn_hat, hat_token, hat_voice, hat_profile
+from reachy_mini_conversation_app.nfc_hats import (
+    HAT_GREETING_INTERVAL_S,
+    HatWatcher,
+    HatGreetings,
+    worn_hat,
+    hat_token,
+    hat_voice,
+    hat_profile,
+)
 from reachy_mini_conversation_app.personality import save_user_personality
 
 
@@ -247,3 +255,17 @@ def test_a_worn_hat_speaks_in_its_own_voice() -> None:
 
     nfc_hats._worn = None
     assert stream.get_startup_voice() == "Puck"
+
+
+def test_a_new_hat_wakes_him_only_when_he_may_and_not_too_often() -> None:
+    """No greeting while quiet or busy; after one, the next waits ``HAT_GREETING_INTERVAL_S``."""
+    clock, allowed = Clock(), [False]
+    greetings = HatGreetings(lambda: allowed[0], clock=clock)
+
+    assert not greetings.claim()
+    allowed[0] = True
+    assert greetings.claim()
+    clock.now = HAT_GREETING_INTERVAL_S - 1
+    assert not greetings.claim()
+    clock.now = HAT_GREETING_INTERVAL_S
+    assert greetings.claim()

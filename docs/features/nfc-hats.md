@@ -12,15 +12,17 @@ He stays himself underneath: the household's instructions, tools, language rules
 character is added on top. Pollen's own app swaps the whole personality instead; that would drop the household
 profile (Spanish, the kids, stories, end of conversation), which is why this app layers the character.
 
-Out of scope for now: a spoken greeting in character when a hat goes on, the "blank hat" conversation in which
-Reachy invents a character and writes it, and per-provider hat voices.
+Out of scope for now: the "blank hat" conversation in which Reachy invents a character and writes it, and
+per-provider hat voices.
 
 ## User-facing behavior
 
-- **Hat on:** Reachy does an amazed move, any open conversation closes, and his next conversation (wake word or
-  antenna) is in the hat's character and voice. Asleep, the move is skipped; the character still applies.
-- **Hat off:** after 2 s without a tag (a hat knocked askew and put straight is not a change) any open conversation
-  closes and the next one is his own.
+- **Hat on:** Reachy does an amazed move, any open conversation closes, and he wakes (even from sleep) and speaks
+  first, greeting whoever put it on in the hat's character and voice; the conversation then goes on like any other.
+  He does not wake during quiet hours or privacy, during a WhatsApp call, a game or a story, while still starting
+  up, or within 30 s of greeting another hat; then the character just applies to his next conversation.
+- **Hat off:** silent. After 2 s without a tag (a hat knocked askew and put straight is not a change) any open
+  conversation closes and the next one is his own.
 - **Swapping hats** changes character at once.
 - **Blank hat, or one naming a profile this robot does not have:** treated as no hat.
 - **A tag whose text did not read:** the same tag (same UID) keeps its character; a new tag counts as no hat until it
@@ -38,7 +40,8 @@ flowchart LR
   Daemon -- "GET /tag every 0.5 s" --> Watcher[nfc_hats.HatWatcher]
   Watcher -- worn hat --> Prompts["prompts.get_session_instructions (adds ## WEARING A HAT)"]
   Watcher -- worn hat --> Voice["LocalStream.get_startup_voice (hat voice first)"]
-  Watcher -- on_change --> Main["main.hat_changed: mark_restart_requested + amazed move"]
+  Watcher -- on_change --> Main["main.hat_changed: close the conversation, amazed move, greet if HatGreetings allows"]
+  Main -- "activate('hat', opening_note)" --> Runtime[HybridRuntime]
   Admin[reachy-admin /api/hats] -- "status, tag, write, erase" --> Daemon
 ```
 
@@ -46,9 +49,12 @@ flowchart LR
 - `HatWatcher` is a daemon thread polling `/api/nfc/tag`. It keeps the worn hat in module state (`worn_hat()`), read
   wherever session instructions or the startup voice are built, so every provider (Gemini, GPT-Live, delegation)
   gets the same character.
-- A change calls `LocalStream.mark_restart_requested("hat_changed")`, the same path as a personality change: in
-  hybrid mode it closes the open cloud conversation; the next activation builds a handler with the hat's
-  instructions and voice.
+- A change closes the open cloud conversation through `LocalStream.request_backend_restart("hat_changed")`, the same
+  path as a personality change; the next activation builds a handler with the hat's instructions and voice. When a
+  new hat may greet, `hat_changed` runs that close and then `HybridRuntime.activate("hat", opening_note=HAT_ON_NOTE)`
+  in one coroutine on the runtime's loop, so the activation never races the close. Otherwise it calls
+  `mark_restart_requested`. The opening note is sent as the first turn once the provider is ready (like a
+  transcribed request), but never goes to local commands, quick commands or a wake-name check.
 - The admin app reads `/api/nfc/status` and `/api/nfc/tag` and writes with `/api/nfc/write` and `/api/nfc/erase`
   directly; it does not go through the running app.
 
@@ -58,6 +64,8 @@ flowchart LR
 |------|-------------------|----------|
 | Tag format | `nfc_hats.hat_token`, `hat_profile` | `hf_<profile>` for a bundled profile, `usr_<name>` for `user_personalities/<name>`; same as Pollen's conversation app. Names must match `[A-Za-z0-9_-]+` and exist here. |
 | Watcher | `nfc_hats.HatWatcher(daemon_url, on_change, fetch=, clock=)` | `on_change(profile or None)` on each change, from the watcher thread; exceptions are logged. |
+| Greeting | `nfc_hats.HatGreetings(may_wake)`, `HAT_ON_NOTE`, `HAT_GREETING_INTERVAL_S` (30 s) | `claim()` is true when he may wake and the last greeting is 30 s old; the note asks for one short greeting in character. |
+| Opening turn | `HybridRuntime.activate(reason, opening_note=)` | Sent as the first turn on readiness; not a request, never routed to commands. |
 | Worn hat | `nfc_hats.worn_hat()`, `hat_voice()` | Profile of the worn hat; its profile `voice`, or None. |
 | Instructions | `prompts.get_session_instructions` | Appends `## WEARING A HAT` and the hat's instructions (admin-edited copy first) unless the hat is the active profile. |
 | Voice | `LocalStream.get_startup_voice` | Hat voice, else the saved voice override. Providers normalize unknown names to their default. |
@@ -87,17 +95,21 @@ No new configuration: the daemon URL is the robot client's host and port (the ad
 - One `voice` per profile: on GPT-Live, the Gemini names of the bundled hats fall back to the default voice, so the
   character changes but not the voice.
 - Local quick replies (Gemini TTS in `GEMINI_VOICE`) keep his everyday voice.
-- Putting a hat on mid-conversation ends that conversation; the next one is in character.
+- Putting a hat on mid-conversation ends that conversation and opens a new one in character (or, when he may not
+  wake, the next one is in character).
+- Each greeting opens a cloud session, like calling his name; the 30 s spacing bounds it when kids swap hats.
 
 ## Tests
 
 | File | Covers |
 |------|--------|
-| `tests/test_nfc_hats.py` | Tag format and rejects; hat on, removal grace, swaps, unreadable reads, blank and unknown tags, no reader, a failing reaction; instructions layering; the hat voice over a saved voice |
+| `tests/test_nfc_hats.py` | Tag format and rejects; hat on, removal grace, swaps, unreadable reads, blank and unknown tags, no reader, a failing reaction; instructions layering; the hat voice over a saved voice; when a new hat may wake him |
+| `tests/test_hybrid_runtime.py::test_an_opening_note_has_reachy_speak_first_without_commands` | The opening note wakes him from sleep, is his first turn, and skips quick commands |
 | `tests/admin/test_hats.py` | Reading the hat and reader problems, linking and clearing, refused names, write errors |
 | `tests/admin/test_server.py::test_hats_with_the_daemon_down_show_no_reader` | Routes with the daemon down; nothing audited |
 
-Run on 2026-12-19: `ruff check .` and `mypy --pretty --show-error-codes` clean; `pytest tests/`: 3826 passed,
-4 skipped, 4 failed. The 4 failures (`tests/test_console.py` hybrid capture tests: the test handler lacks
-`supports_burst_audio_replay`, added in e73a82c6) fail the same on `main` without this change. Not yet checked on
-hardware: the kit is not installed.
+Run on 2026-12-19 (with the hat greeting): `ruff check .` and `mypy --pretty --show-error-codes` clean;
+`pytest tests/`: 3832 passed, 4 skipped, 5 failed. Four are `tests/test_console.py` hybrid capture tests (the test
+handler lacks `supports_burst_audio_replay`, added in e73a82c6) that fail the same on `main`; the fifth,
+`tests/test_phone_story.py::test_the_stream_places_lines_in_order_with_silence_between_and_stops_while_paused`, is
+timing-dependent and passed on rerun. Not yet checked on hardware: the kit is not installed.

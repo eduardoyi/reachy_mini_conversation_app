@@ -33,6 +33,13 @@ UNAVAILABLE_POLL_INTERVAL_S: Final[float] = 5.0
 REQUEST_TIMEOUT_S: Final[float] = 2.0
 # A hat knocked askew and put straight again is not two changes of character.
 REMOVAL_GRACE_S: Final[float] = 2.0
+# Reachy wakes and greets a hat put on him at most this often: kids swap hats, and each greeting opens a session.
+HAT_GREETING_INTERVAL_S: Final[float] = 30.0
+# The first turn of the conversation a hat opens: he speaks first, in character.
+HAT_ON_NOTE: Final[str] = (
+    "[Someone just put a hat on your head, so you are now the character under WEARING A HAT. Greet whoever did it "
+    "in character, in the language of the house, in one short playful sentence, then let them talk.]"
+)
 _PROFILE_NAME = re.compile(r"[A-Za-z0-9_-]+")
 
 TagFetcher = Callable[[], "dict[str, Any]"]
@@ -82,6 +89,24 @@ def hat_voice() -> str | None:
     except (FileNotFoundError, ProfileFormatError) as error:
         logger.warning("Hat %s has no readable profile: %s", hat, error)
         return None
+
+
+class HatGreetings:
+    """Decide whether a hat just put on Reachy wakes him to greet in character."""
+
+    def __init__(self, may_wake: Callable[[], bool], *, clock: Callable[[], float] = time.monotonic) -> None:
+        """``may_wake`` says he may wake now (not quiet, not busy with a call, a game or a story)."""
+        self._may_wake = may_wake
+        self._clock = clock
+        self._last = -HAT_GREETING_INTERVAL_S
+
+    def claim(self) -> bool:
+        """Return whether to greet now, counting it toward ``HAT_GREETING_INTERVAL_S`` if so."""
+        now = self._clock()
+        if now - self._last < HAT_GREETING_INTERVAL_S or not self._may_wake():
+            return False
+        self._last = now
+        return True
 
 
 @dataclass(frozen=True)

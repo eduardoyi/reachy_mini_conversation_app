@@ -6806,3 +6806,25 @@ async def test_prewarm_skips_trusted_unnamed_wake_when_dropped() -> None:
         assert runtime.mode is RuntimeMode.LOCAL_AMBIENT
     finally:
         await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_an_opening_note_has_reachy_speak_first_without_commands() -> None:
+    """A hat put on him wakes him and opens with its note, even asleep; quick commands never see the note."""
+    handler = FakeHandler()
+    handler.say = AsyncMock()
+    spoken: list[str] = []
+    seen: list[str] = []
+    runtime = _quick_runtime(_QuickReply("Hecho."), handler, spoken, seen)
+    runtime.set_asleep(True)
+
+    assert await runtime.activate("hat", opening_note="[Greet them in character.]")
+    await handler.started.wait()
+    handler.set_connected(True)
+    await wait_until(lambda: handler.say.await_count == 1)
+
+    handler.say.assert_awaited_once_with("[Greet them in character.]")
+    assert runtime.mode is RuntimeMode.CLOUD_CONVERSATION
+    assert not runtime.asleep
+    assert seen == [] and spoken == []
+    await runtime.close()
