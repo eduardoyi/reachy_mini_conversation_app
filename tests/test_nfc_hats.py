@@ -6,6 +6,7 @@ from typing import Any
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from reachy_mini.media.media_manager import MediaBackend
@@ -14,7 +15,9 @@ from reachy_mini_conversation_app.config import config
 from reachy_mini_conversation_app.console import LocalStream
 from reachy_mini_conversation_app.prompts import get_session_instructions
 from reachy_mini_conversation_app.nfc_hats import (
+    STING_RATE,
     HAT_GREETING_INTERVAL_S,
+    HatStings,
     HatWatcher,
     HatGreetings,
     worn_hat,
@@ -23,6 +26,7 @@ from reachy_mini_conversation_app.nfc_hats import (
     hat_profile,
 )
 from reachy_mini_conversation_app.personality import save_user_personality
+from reachy_mini_conversation_app.games.big_brain_audio import write_wav
 
 
 PIRATE = {"present": True, "uid": "04A1", "content": "hf_captain_circuit", "readable": True, "blank": False}
@@ -272,3 +276,19 @@ def test_a_new_hat_wakes_him_only_when_he_may_and_not_too_often() -> None:
     assert not greetings.claim()
     clock.now = HAT_GREETING_INTERVAL_S
     assert greetings.claim()
+
+
+def test_a_hat_plays_its_own_sting_and_one_without_plays_none(tmp_path: Path) -> None:
+    """The sting is the chosen take named by the hat's profile, at a jingle's level; a hat without one is silent."""
+    (tmp_path / "captain_circuit").mkdir()
+    tone = (np.sin(np.arange(STING_RATE) / 10) * 3000).astype(np.int16)
+    write_wav(tmp_path / "captain_circuit" / "take-1.wav", tone)
+    (tmp_path / "chosen.json").write_text('{"captain_circuit": "take-1.wav"}', encoding="utf-8")
+    stings = HatStings(tmp_path)
+
+    sting = stings.get("captain_circuit")
+    assert sting is not None
+    assert len(sting) == STING_RATE
+    assert np.abs(sting).max() > np.abs(tone).max()  # levelled up to a jingle's loudness
+    assert stings.get("chef_bot_appetit") is None
+    assert HatStings(tmp_path / "missing").get("captain_circuit") is None

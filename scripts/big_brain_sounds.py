@@ -5,10 +5,12 @@ takes of Eleven Music (900 credits a minute), all our own: the prompts ask for o
 never for a show's theme. Every take is kept as ``<out>/<name>/take-N.mp3`` and as the 24 kHz mono WAV the
 game plays (converted with ffmpeg); ``chosen.json`` names the take the game uses, the first until Eduardo picks
 another. A rerun makes only missing takes. ``--set kids`` makes the kids' games' set instead (the color hunt,
-the treasure hunt and Simón dice: games/kids_audio.py), two takes each.
+the treasure hunt and Simón dice: games/kids_audio.py), two takes each; ``--set hats`` the stings that play the
+moment an NFC hat goes on (nfc_hats.py), named by the hat's profile.
 
 Usage: uv run python scripts/big_brain_sounds.py --out ~/.local/share/reachy/game-data/big-brain/sounds
        uv run python scripts/big_brain_sounds.py --set kids --out ~/.local/share/reachy/game-data/kids/sounds
+       uv run python scripts/big_brain_sounds.py --set hats --out ~/.local/share/reachy/game-data/hats/sounds
 """
 
 import os
@@ -122,9 +124,20 @@ KIDS_MUSIC: dict[str, tuple[float, str]] = {
     "celebrate": (10.0, "Short joyful celebration for young kids finishing a game: glockenspiel and ukulele "
                   "fanfare with handclaps and a little ta-da ending. Instrumental."),
 }  # fmt: skip
+# Played the moment a hat goes on, to fill the few seconds before the character's greeting; kept short, since the
+# greeting waits for it.
+HAT_SOUNDS: dict[str, tuple[float, str]] = {
+    "captain_circuit": (1.5, "Cartoon pirate moment for kids: a creaky wooden ship, a seagull cry and a big jolly "
+                        "growling pirate 'Arrr!' with a steel drum flourish. Playful, not scary."),
+    "chef_bot_appetit": (1.5, "Cartoon kitchen moment for kids: a sizzling pan, a pot lid clang and a jolly "
+                         "accordion flourish ending in a 'ding'. Silly and bright."),
+    "queen_antennette": (1.5, "Short pompous royal trumpet fanfare, ta-ta-taaa, with a timpani roll and a cymbal, "
+                         "announcing a cartoon king to a children's court. Grand and funny."),
+}  # fmt: skip
 SETS: dict[str, tuple[dict[str, tuple[float, str]], dict[str, tuple[float, str]], int]] = {
     "big-brain": (SOUNDS, MUSIC, TAKES),
     "kids": (KIDS_SOUNDS, KIDS_MUSIC, 2),
+    "hats": (HAT_SOUNDS, {}, 2),
 }
 
 
