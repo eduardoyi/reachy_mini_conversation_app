@@ -34,7 +34,7 @@ REQUEST_TIMEOUT_S: Final[float] = 2.0
 # A hat knocked askew and put straight again is not two changes of character.
 REMOVAL_GRACE_S: Final[float] = 2.0
 # Reachy wakes and greets a hat put on him at most this often: kids swap hats, and each greeting opens a session.
-HAT_GREETING_INTERVAL_S: Final[float] = 30.0
+HAT_GREETING_INTERVAL_S: Final[float] = 5.0
 # The first turn of the conversation a hat opens: he speaks first, in character.
 HAT_ON_NOTE: Final[str] = (
     "[Someone just put a hat on your head: you are now the character under WEARING A HAT. Make a big, funny entrance "

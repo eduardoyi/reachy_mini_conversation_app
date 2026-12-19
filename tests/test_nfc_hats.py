@@ -225,7 +225,7 @@ def test_a_worn_hat_adds_its_character_to_his_own(monkeypatch: pytest.MonkeyPatc
 
     assert worn.startswith(own)
     assert "## WEARING A HAT" in worn
-    assert "QUEEN ANTENNETTE" in worn
+    assert "KING ANTENNÓN" in worn
     assert "replace your usual VOICE" in worn  # the hat overrides his low-key everyday tone
 
 

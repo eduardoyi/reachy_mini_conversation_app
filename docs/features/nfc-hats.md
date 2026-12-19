@@ -19,7 +19,7 @@ Out of scope for now: the "blank hat" conversation in which Reachy invents a cha
 - **Hat on:** Reachy does an amazed move, any open conversation closes, and he wakes (even from sleep) and speaks
   first, greeting whoever put it on in the hat's character and voice; the conversation then goes on like any other.
   He does not wake during quiet hours or privacy, during a WhatsApp call, a game or a story, while still starting
-  up, or within 30 s of greeting another hat; then the character just applies to his next conversation.
+  up, or within 5 s of greeting another hat; then the character just applies to his next conversation.
 - **Hat off:** silent. After 2 s without a tag (a hat knocked askew and put straight is not a change) any open
   conversation closes and the next one is his own.
 - **Swapping hats** changes character at once.
@@ -63,12 +63,12 @@ flowchart LR
 |------|-------------------|----------|
 | Tag format | `nfc_hats.hat_token`, `hat_profile` | `hf_<profile>` for a bundled profile, `usr_<name>` for `user_personalities/<name>`; same as Pollen's conversation app. Names must match `[A-Za-z0-9_-]+` and exist here. |
 | Watcher | `nfc_hats.HatWatcher(daemon_url, on_change, fetch=, clock=)` | `on_change(profile or None)` on each change, from the watcher thread; exceptions are logged. |
-| Greeting | `nfc_hats.HatGreetings(may_wake)`, `HAT_ON_NOTE`, `HAT_GREETING_INTERVAL_S` (30 s) | `claim()` is true when he may wake and the last greeting is 30 s old; the note asks for one short greeting in character. |
+| Greeting | `nfc_hats.HatGreetings(may_wake)`, `HAT_ON_NOTE`, `HAT_GREETING_INTERVAL_S` (5 s) | `claim()` is true when he may wake and the last greeting is 5 s old; the note asks for one short greeting in character. |
 | Opening turn | `HybridRuntime.activate(reason, opening_note=)` | Sent as the first turn on readiness; not a request, never routed to commands. |
 | Worn hat | `nfc_hats.worn_hat()`, `hat_voice()` | Profile of the worn hat; its profile `voice`, or None. |
 | Instructions | `prompts.get_session_instructions`, `prompts.HAT_FRAMING` | Appends `## WEARING A HAT`, the framing (the character replaces his usual VOICE and low-key personality in every reply; family facts, language, children's rules and tools stay) and the hat's instructions (admin-edited copy first), unless the hat is the active profile. |
 | Voice | `LocalStream.get_startup_voice` | Hat voice, else the saved voice override. Providers normalize unknown names to their default. |
-| Hat characters | `profiles/captain_circuit`, `chef_bot_appetit`, `queen_antennette` | Exaggerated cartoon clichés for small kids (Eduardo, 2026-12-19): a thick accent on every word, the classic catchphrases and props (eye patch, baguette, royal wave), running gags, games to play with them, and moves to act out. Voices by provider: Gemini Fenrir, Charon, Kore; GPT-Live stone, bossa, calandria (picked by name, not yet heard). |
+| Hat characters | `profiles/captain_circuit`, `chef_bot_appetit`, `queen_antennette` | All male (Eduardo, 2026-12-19; the crown's `queen_antennette` tag now plays King Antennón). Exaggerated cartoon clichés for small kids (Eduardo, 2026-12-19): a thick accent on every word, the classic catchphrases and props (eye patch, baguette, royal wave), running gags, games to play with them, and moves to act out. Voices by provider: Gemini Fenrir, Charon, Puck; GPT-Live stone, bossa, hornero (picked by name, not yet heard). |
 | Voice by provider | `voice = { gemini = "...", openai_live = "..." }` in a profile | `profile_store` reads the selected provider's name; a provider not named gets its default voice. A plain string still works. |
 | Admin API | `GET /api/hats`, `POST /api/hats/link {profile}`, `POST /api/hats/clear` | `{reader, problem, hat: {profile, blank, unknown} or null, choices}`; failures are 409 with a sentence. Choices are every visible personality except his everyday one and `default`. |
 | Daemon | Reachy Mini daemon 1.15+ | `GET /api/nfc/tag` → `present, uid, content, blank, readable`; `POST /api/nfc/write {text}` waits for a tag. |
@@ -95,7 +95,7 @@ No new configuration: the daemon URL is the robot client's host and port (the ad
 - Local quick replies (Gemini TTS in `GEMINI_VOICE`) keep his everyday voice.
 - Putting a hat on mid-conversation ends that conversation and opens a new one in character (or, when he may not
   wake, the next one is in character).
-- Each greeting opens a cloud session, like calling his name; the 30 s spacing bounds it when kids swap hats.
+- Each greeting opens a cloud session, like calling his name; the 5 s spacing bounds it when kids swap hats (it was 30 s, but a swap mid-conversation then ended the session and left him silent until his name).
 
 ## Tests
 
