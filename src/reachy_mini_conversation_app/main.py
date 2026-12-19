@@ -1371,18 +1371,28 @@ def run(
 
             deps.maribel.on_late_reply = speak_late_reply
         if deps.claude_code is not None:
-            from reachy_mini_conversation_app.claude_code import QUESTION, Job, answer_handler
+            from reachy_mini_conversation_app.claude_code import (
+                DONE,
+                READY,
+                DEPLOYED,
+                QUESTION,
+                Job,
+                answer_handler,
+            )
 
             claude_code = deps.claude_code
 
             def speak_claude_news(job: Job) -> None:
-                """Say what Claude reported about a change to Reachy once free; after a question, hear the answer."""
-                answer = (
-                    answer_handler(claude_code, job, face_service, config.CLAUDE_CODE_PEOPLE, deps.voice_identity)
-                    if job.state == QUESTION
-                    else None
-                )
-                runtime_for_tools.request_announcement(job.speak, job.language, answer=answer)
+                """Say what Claude reported about a change once free; listen for an answer or follow-up reply."""
+                if job.state == QUESTION:
+                    answer = answer_handler(
+                        claude_code, job, face_service, config.CLAUDE_CODE_PEOPLE, deps.voice_identity
+                    )
+                    runtime_for_tools.request_announcement(job.speak, job.language, answer=answer)
+                elif job.state in (READY, DEPLOYED, DONE):
+                    runtime_for_tools.request_announcement(job.speak, job.language, open_on_reply=True, listen_s=10.0)
+                else:
+                    runtime_for_tools.request_announcement(job.speak, job.language)
 
             claude_code.on_announce = speak_claude_news
 

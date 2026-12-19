@@ -6713,3 +6713,96 @@ async def test_a_note_reaches_the_open_conversation_only() -> None:
     assert await runtime.tell_conversation("[timer went off]")
     assert handler.say_texts[-1] == "[timer went off]"
     await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_announcement_open_on_reply_opens_conversation_with_announcement_context() -> None:
+    """When an announcement sets open_on_reply, speaking opens a conversation seeded with what Reachy announced."""
+    handler = FakeHandler()
+    spoken: list[str] = []
+    acknowledged: list[str] = []
+    quick_calls: list[str] = []
+
+    async def quick(text: str) -> _QuickReply:
+        quick_calls.append(text)
+        return _QuickReply("should not intercept awaited reply")
+
+    runtime = _answering_runtime(handler, spoken, acknowledged, quick, "súbelo un poco más")
+    runtime._assert_owner_loop()
+    try:
+        runtime.request_announcement(
+            "Ya está instalado; dime si me oyes bajito.",
+            "es",
+            open_on_reply=True,
+            listen_s=2.0,
+        )
+        await _eventually(lambda: spoken == ["Ya está instalado; dime si me oyes bajito."])
+        await _eventually(lambda: runtime._request_clip is not None)
+        assert acknowledged[-2:] == ["announcement", "awaited_answer"]
+        speech = np.full(1_600, 3_000, dtype=np.int16)
+        silence = np.zeros(1_600, dtype=np.int16)
+        for sequence, audio in enumerate([speech] * 5 + [silence] * 10, start=2):
+            await runtime.handle_frame((16_000, audio), capture_sequence=sequence)
+        await asyncio.wait_for(handler.started.wait(), timeout=3.0)
+        assert runtime.mode is RuntimeMode.CLOUD_CONVERSATION
+        assert quick_calls == []
+        context = handler.get_initial_context()
+        assert "Ya está instalado; dime si me oyes bajito." in context
+        assert "replying to that announcement" in context
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_announcement_open_on_reply_closes_quietly_on_silence() -> None:
+    """An open_on_reply announcement that gets silence returns to ambient without starting a cloud session."""
+    handler = FakeHandler()
+    spoken: list[str] = []
+    acknowledged: list[str] = []
+
+    async def quick(_text: str) -> None:
+        return None
+
+    runtime = _answering_runtime(handler, spoken, acknowledged, quick, "")
+    runtime._assert_owner_loop()
+    try:
+        runtime.request_announcement("Ya está instalado.", "es", open_on_reply=True, listen_s=0.2)
+        await _eventually(lambda: spoken == ["Ya está instalado."])
+        await _eventually(lambda: "awaited_answer" in acknowledged)
+        await _eventually(lambda: runtime._request_clip is None and runtime.mode is RuntimeMode.LOCAL_AMBIENT)
+        assert not handler.started.is_set()
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_prewarm_waits_for_second_look_and_skips_unconfirmed_wake() -> None:
+    """When second_look rejects a false wake, prewarm must never start the cloud provider."""
+    runtime, _orig_handler, _acknowledged, _listening, _looked = _runtime_for_a_second_look(lambda _m, _n: False)
+    gated = GatedHandler()
+    runtime._handler_factory = lambda: gated
+    runtime._prewarm_connection = True
+    try:
+        assert not await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0)
+        assert not gated.started.is_set()
+        assert runtime.mode is RuntimeMode.LOCAL_AMBIENT
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_prewarm_skips_trusted_unnamed_wake_when_dropped() -> None:
+    """An unconfirmed trusted_unnamed wake must not pre-connect a billed session before a real request appears."""
+    runtime, _orig_handler, _acknowledged, _listening, _asked = _runtime_with_wake_audio("", "", asleep=False)
+    gated = GatedHandler()
+    runtime._handler_factory = lambda: gated
+    runtime._prewarm_connection = True
+    runtime._wake_score = 0.99
+    runtime._wake_name_audio = (16_000, np.full(16_000, 3_000, dtype=np.int16))
+    runtime._request_clip_queued = [(16_000, np.zeros(16_000, dtype=np.int16))]
+    try:
+        assert not await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0)
+        assert not gated.started.is_set()
+        assert runtime.mode is RuntimeMode.LOCAL_AMBIENT
+    finally:
+        await runtime.close()

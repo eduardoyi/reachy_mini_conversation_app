@@ -432,6 +432,10 @@ class _PendingTurn:
     # of Reachy's own line, a "mmm") listens again for the rest: on 2026-11-11 every story choice was lost that way,
     # 1.5 s of audio heard as nothing and the children's answer just after it never heard.
     listen_until: float | None = None
+    # Open a live conversation if someone replies to the announcement (silence still ends quietly).
+    open_on_reply: bool = False
+    # What Reachy just announced, carried into the opened conversation's context on reply.
+    prompt: str = ""
 
 
 @dataclass(frozen=True)
@@ -1633,7 +1637,9 @@ class HybridRuntime:
                         language=turn.language if reason == "awaited_answer" and turn is not None else "",
                         game=reason == "awaited_answer" and turn is not None and turn.game,
                         on_speech_end=(
-                            (lambda: self._notify_thinking(True, generation)) if reason != "awaited_answer" else None
+                            (lambda: self._notify_thinking(True, generation))
+                            if reason != "awaited_answer" or (turn is not None and turn.open_on_reply)
+                            else None
                         ),
                     ),
                     name=f"hybrid-request-clip-{generation}",
@@ -1682,7 +1688,7 @@ class HybridRuntime:
             if reason == "announcement":
                 if turn is not None:
                     await self._speak_locally(turn.text, turn.language, generation, audio=turn.audio)
-                    if turn.answer is not None:
+                    if turn.answer is not None or turn.open_on_reply:
                         self.expect_answer(
                             turn.answer,
                             turn.language,
@@ -1694,6 +1700,8 @@ class HybridRuntime:
                                 if turn.game and turn.cloud_answer and turn.listen_s is not None
                                 else None
                             ),
+                            open_on_reply=turn.open_on_reply,
+                            prompt=turn.text if turn.open_on_reply else "",
                         )
                     if turn.on_spoken is not None:
                         turn.on_spoken()
@@ -1753,9 +1761,14 @@ class HybridRuntime:
             name_in_request = False  # the name in the fast transcript or the request clip
             if reason in _LISTENING_WAKES and self._context_processor is not None:
                 quick_text = ""
-                if reason != "awaited_answer" and not self._cloud_gate_active():
-                    # The name is confirmed: connect now, while the request is still said and transcribed.
-                    prewarm = await self._start_prewarm(generation)
+                if (
+                    reason != "awaited_answer"
+                    and not self._cloud_gate_active()
+                    and not confirm_wake
+                    and not trusted_unnamed
+                ):
+                    # Wait for second_look inside prewarm so unconfirmed wakes never open a billed session.
+                    prewarm = await self._start_prewarm(generation, wait_for=second_look)
                     if prewarm is not None and not prewarm.handler.supports_burst_audio_replay:
                         with self._lifecycle_lock:
                             self._request_clip_max_s_override = (generation, self._DUPLEX_REQUEST_CLIP_MAX_S)
@@ -1812,7 +1825,7 @@ class HybridRuntime:
                     wake_word_found,
                     len(followup_text),
                 )
-                if prewarm is not None:
+                if prewarm is not None and (second_look is None or second_look.done()):
                     # Ask the pre-router now, from the fast transcript and the room audio, while the clip is
                     # transcribed: its answer is in before the conversation opens instead of delaying it.
                     routing_task = self._start_routing(addressed_text)
@@ -1863,8 +1876,9 @@ class HybridRuntime:
                     self._note_wake(wake_event, second_look=False, outcome="rejected")
                     return await self._drop_unconfirmed_wake(generation, asleep=asleep)
             if reason == "awaited_answer":
-                # Whatever was said is the answer; silence means none, and never opens the conversation.
+                # Whatever was said is the answer; silence means none.
                 answer = turn.answer if turn is not None else None
+                open_on_reply = turn is not None and turn.open_on_reply
                 logger.info("Awaited answer heard=%s", bool(quick_text))
                 left_s = (turn.listen_until - self._clock()) if turn is not None and turn.listen_until else 0.0
                 if not quick_text and answer is not None and turn is not None and left_s >= self._RELISTEN_MIN_S:
@@ -1874,19 +1888,25 @@ class HybridRuntime:
                     return True
                 if quick_text and answer is not None and await self._try_quick_command(quick_text, generation, answer):
                     return True
-                if not quick_text and answer is not None and turn is not None and turn.listen_s:
-                    # A question with its own short wait (a quiz) hears the silence as an empty answer at once,
-                    # and speech the model could not read as UNCLEAR_ANSWER, so it can ask again.
-                    await answer(UNCLEAR_ANSWER if clip_request and self._request_clip_spoke else "")
-                await self._return_to_ambient(generation, "no_answer")
-                return True
+                if quick_text and open_on_reply:
+                    addressed_text = quick_text[: self._MAX_ADDRESSED_TEXT_CHARS]
+                else:
+                    if not quick_text and answer is not None and turn is not None and turn.listen_s:
+                        # A question with its own short wait (a quiz) hears the silence as an empty answer at once,
+                        # and speech the model could not read as UNCLEAR_ANSWER, so it can ask again.
+                        await answer(UNCLEAR_ANSWER if clip_request and self._request_clip_spoke else "")
+                    await self._return_to_ambient(generation, "no_answer")
+                    return True
             # Still talking when the clip stopped: commands that need every word leave it to the conversation.
             cut_off = bool(clip_request) and self._request_clip_cut_off
-            if quick_text and await self._try_quick_command(quick_text, generation, cut_off=cut_off):
-                return True
-            # The clip can still miss words the fast transcript caught; try that before the conversation.
-            if segment_quick_text and await self._try_quick_command(segment_quick_text, generation, cut_off=cut_off):
-                return True
+            if reason != "awaited_answer":
+                if quick_text and await self._try_quick_command(quick_text, generation, cut_off=cut_off):
+                    return True
+                # The clip can still miss words the fast transcript caught; try that before the conversation.
+                if segment_quick_text and await self._try_quick_command(
+                    segment_quick_text, generation, cut_off=cut_off
+                ):
+                    return True
             # A transcript wake heard by whisper-small ("prendela los" for "prende las luces"): listen again
             # with the accurate model before handing a misheard request to the conversation.
             if quick_text and request_sequence is not None:
@@ -1925,6 +1945,9 @@ class HybridRuntime:
 
             ambient_text = await self._context_for_activation(before_sequence=wake_sequence)
             hint = request_audio_hint(addressed_text) if request_in_audio and addressed_text else ""
+            if reason == "awaited_answer" and turn is not None and turn.prompt:
+                announced = f"You just announced to the room: {turn.prompt}\nThey are replying to that announcement."
+                hint = f"{announced}\n\n{hint}".strip()
             note = self._context_note() if self._context_note is not None else ""
             if note:
                 hint = f"{note}\n\n{hint}".strip()
@@ -3117,18 +3140,21 @@ class HybridRuntime:
 
     def expect_answer(
         self,
-        answer: QuickCommandHandler,
+        answer: QuickCommandHandler | None = None,
         language: str = "",
         *,
         listen_s: float | None = None,
         game: bool = False,
         listen_until: float | None = None,
+        open_on_reply: bool = False,
+        prompt: str = "",
     ) -> None:
         """Once the current reply has played, listen once without the name and hand what is said to ``answer``.
 
         ``language`` is the one the question was asked in, when known. Thread-safe. Silence for ``listen_s``
-        (default ``_ANSWER_START_S``) ends it without opening the conversation. A ``game``'s answer is heard by
-        the cloud game model when there is one.
+        (default ``_ANSWER_START_S``) ends it without opening the conversation. When ``open_on_reply`` is True
+        and ``answer`` is None (or declines), a spoken reply opens a live conversation seeded with ``prompt``.
+        A ``game``'s answer is heard by the cloud game model when there is one.
         """
         self._queue_turn(
             _PendingTurn(
@@ -3139,6 +3165,8 @@ class HybridRuntime:
                 game=game,
                 listen_s=listen_s,
                 listen_until=listen_until,
+                open_on_reply=open_on_reply,
+                prompt=prompt,
             )
         )
 
@@ -3153,13 +3181,15 @@ class HybridRuntime:
         audio: tuple[int, NDArray[np.int16]] | None = None,
         listen_s: float | None = None,
         cloud_answer: bool = True,
+        open_on_reply: bool = False,
     ) -> None:
-        """Say ``text`` once Reachy is free (no conversation or command), then await ``answer`` if given.
+        """Say ``text`` once Reachy is free (no conversation or command), then await ``answer`` or a reply if asked.
 
         ``on_spoken`` runs on the runtime's loop once it has been heard; ``game`` marks a game's own line, said
         while other announcements are held; ``audio`` (sample rate, samples) is played instead of saying ``text``,
         which then only goes to the transcript; ``listen_s`` is how long ``answer`` may take to start;
-        ``cloud_answer`` False keeps a game's answer on the local speech model.
+        ``cloud_answer`` False keeps a game's answer on the local speech model; ``open_on_reply`` listens once
+        after speaking and opens a live conversation only if someone replies.
         Thread-safe; dropped if he stays busy for ``_ANNOUNCEMENT_PENDING_S``.
         """
         self._queue_turn(
@@ -3174,6 +3204,7 @@ class HybridRuntime:
                 audio=audio,
                 listen_s=listen_s,
                 cloud_answer=cloud_answer,
+                open_on_reply=open_on_reply,
             )
         )
 
@@ -3864,12 +3895,13 @@ class HybridRuntime:
         except Exception as error:
             logger.warning("Thinking observer failed: %s", type(error).__name__)
 
-    async def _start_prewarm(self, generation: int) -> _Prewarm | None:
+    async def _start_prewarm(self, generation: int, *, wait_for: asyncio.Task[bool] | None = None) -> _Prewarm | None:
         """Build the provider now and connect it, holding its context until the conversation opens.
 
         On 2026-12-09 the Gemini handshake (0.6 s) and the pre-router (0.8 s) ran one after the other after the
-        request was transcribed; both now overlap the transcription. A handler that cannot hold its context is
-        only built here and started when the conversation opens.
+        request was transcribed; both now overlap the transcription. When ``wait_for`` is given (a wake second
+        look), connecting waits for it to confirm so unconfirmed wakes never open a billed session. A handler that
+        cannot hold its context is only built here and started when the conversation opens.
         """
         if not self._prewarm_connection:
             return None
@@ -3880,8 +3912,20 @@ class HybridRuntime:
             return _Prewarm(handler, None)
         handler.set_startup_greeting_enabled(False)
         hold_context()
-        task = asyncio.create_task(self._run_provider(handler, generation), name=f"hybrid-provider-{generation}")
-        logger.info("Connecting to the conversation early, while the request is heard")
+
+        async def _connect_prewarm() -> None:
+            if wait_for is not None:
+                try:
+                    if not await asyncio.shield(wait_for):
+                        return
+                except asyncio.CancelledError:
+                    raise
+                except Exception as error:
+                    logger.debug("Prewarm confirmation wait failed: %s", type(error).__name__)
+            logger.info("Connecting to the conversation early, while the request is heard")
+            await self._run_provider(handler, generation)
+
+        task = asyncio.create_task(_connect_prewarm(), name=f"hybrid-provider-{generation}")
         return _Prewarm(handler, task)
 
     def _discard_prewarm(self, prewarm: _Prewarm) -> None:
