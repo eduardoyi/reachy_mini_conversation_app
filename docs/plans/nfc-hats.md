@@ -37,11 +37,14 @@ comes off; the pack's three hats work as they come; the admin app gives a hat an
 4. Hat characters rewritten for the household: `captain_circuit`, new `chef_bot_appetit` and `queen_antennette`.
    Done.
 5. Admin app: `/api/hats` routes and the Hats sheet. Done.
-6. Install the kit, update the daemon, deploy, and try the three hats with the kids.
+6. Update the daemon on the Mac mini and deploy. Done (2026-12-19).
+7. A new hat wakes him to greet in character (Eduardo, 2026-12-19: "yes build it, keep hat off silent"): an opening
+   note on `HybridRuntime.activate`, `HatGreetings` for when, taking a hat off stays silent. Done.
+8. Install the kit and try the three hats with the kids.
 
 ## Acceptance criteria
 
-- With the crown on, the next "Richie" is answered by Queen Antennette in Kore's voice, in Spanish, and lights,
+- Putting the crown on wakes him and Queen Antennette greets whoever did it; the next "Richie" is answered by her in Kore's voice, in Spanish, and lights,
   timers and stories still work; with it off, the next is his own voice and character.
 - A hat knocked askew does not end a conversation.
 - The admin app shows the hat on his head and can give it another character or clear it.
@@ -49,8 +52,7 @@ comes off; the pack's three hats work as they come; the admin app gives a hat an
 
 ## Risks
 
-- Ending a conversation when a hat goes on may surprise the kids; a spoken greeting in character is the next step if
-  so.
+- A hat greeting opens a cloud session; kids swapping hats could open many. Bounded to one greeting per 30 s.
 - On GPT-Live the bundled hats keep his voice (Gemini names).
 - The amazed move may be too much if hats go on and off often; drop it if it is.
 
@@ -69,3 +71,5 @@ Feature doc `docs/features/nfc-hats.md`, README "Hats" section, plans and featur
 | Date | Step | Notes |
 |------|------|-------|
 | 2026-12-19 | 1–5 | Built on branch `feat/nfc-hats`. Daemon 1.16 source read: tags via `GET /api/nfc/tag`, no push events, absence declared after 3 missed 0.2 s polls. Lint and types clean; 3826 tests pass, 4 hybrid capture tests in `test_console.py` fail the same on `main`. Not tried on hardware: kit not installed yet. |
+| 2026-12-19 | 6 | Daemon on the Mac mini upgraded 1.11.0 → 1.16.0 in Reachy Mini Control's venv (winnie-nfc 1.1.0 added); motors found, `/api/nfc/status` answers `NO_BOARD` with no kit; hats deployed (446dcaf2) and `reachy-admin` restarted. |
+| 2026-12-19 | 7 | Hat greeting built on `feat/hat-greeting`. |

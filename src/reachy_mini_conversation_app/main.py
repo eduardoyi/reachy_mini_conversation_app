@@ -24,7 +24,7 @@ from reachy_mini_conversation_app.utils import (
     settings_behind_privacy_prompt,
 )
 from reachy_mini_conversation_app.privacy import PRIVACY, quiet_now, listening_allowed
-from reachy_mini_conversation_app.nfc_hats import HatWatcher
+from reachy_mini_conversation_app.nfc_hats import HAT_ON_NOTE, HatWatcher, HatGreetings
 from reachy_mini_conversation_app.wake_clips import WakeClipRecorder, wake_clips_directory
 from reachy_mini_conversation_app.control_api import ControlApi, load_or_create_token, start_control_server
 from reachy_mini_conversation_app.phone_story import PhoneStories
@@ -1049,9 +1049,14 @@ def run(
         def queue_activation_acknowledgement(reason: str) -> None:
             """Queue a small movement-layer acknowledgment without motor I/O, then face the speaker."""
             movement_manager.acknowledge_activation()
-            # Whoever bent an antenna is right there; the last voice heard may be someone else's. An awaited
+            # Whoever bent an antenna or put a hat on him is right there; the last voice heard may be someone else's. An awaited
             # answer or an announcement follows Reachy's own voice.
-            if config.SPEAKER_FOLLOWING_ENABLED and reason not in ("antenna_touch", "awaited_answer", "announcement"):
+            if config.SPEAKER_FOLLOWING_ENABLED and reason not in (
+                "antenna_touch",
+                "awaited_answer",
+                "announcement",
+                "hat",
+            ):
                 movement_manager.turn_toward_speaker()
             if face_service is not None:
                 # Start recognizing now so the name is known when the provider's startup context is sent.
@@ -1588,11 +1593,35 @@ def run(
 
     PRIVACY.add_listener(privacy_changed)
 
+    def hat_may_wake() -> bool:
+        """Return whether a hat may wake him: not quiet, and no call, game or story under way."""
+        games, calls = deps.games, deps.calls
+        return (
+            listening_allowed() and not (games is not None and games.active) and not (calls is not None and calls.busy)
+        )
+
+    hat_greetings = HatGreetings(hat_may_wake)
+
     def hat_changed(profile: str | None) -> None:
-        """Close any open conversation so the next is in the hat's character and voice; a new hat gets a gasp."""
-        stream_manager.mark_restart_requested("hat_changed")
+        """Close any open conversation so the next is in the hat's character and voice; taking a hat off is silent.
+
+        A new hat gets a gasp, and Reachy wakes to greet in character when ``hat_greetings`` allows it; while he
+        is still starting there is no loop yet and nothing to greet with.
+        """
+        runtime = hybrid_runtime
+        loop = runtime.loop if runtime is not None else None
+        if profile is not None and runtime is not None and loop is not None and hat_greetings.claim():
+            greeter = runtime
+
+            async def greet_in_character() -> None:
+                await stream_manager.request_backend_restart("hat_changed")
+                await greeter.activate("hat", opening_note=HAT_ON_NOTE)
+
+            asyncio.run_coroutine_threadsafe(greet_in_character(), loop)
+        else:
+            stream_manager.mark_restart_requested("hat_changed")
         if profile is not None:
-            queue_intent_move(movement_manager, "amazed")
+            queue_intent_move(movement_manager, "amazed")  # blocks while the move library first loads
 
     hats = HatWatcher(daemon_url, hat_changed)
     if PRIVACY.on:

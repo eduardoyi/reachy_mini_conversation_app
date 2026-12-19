@@ -1345,8 +1345,13 @@ class HybridRuntime:
         *,
         addressed_text: str = "",
         wake_sequence: int | None = None,
+        opening_note: str = "",
     ) -> bool:
-        """Acknowledge locally, then create and start one cloud generation."""
+        """Acknowledge locally, then create and start one cloud generation.
+
+        ``opening_note`` is sent as the first turn when the session is ready, so Reachy speaks first (a hat put on
+        him); unlike ``addressed_text`` it never goes to local or quick commands.
+        """
         self._assert_owner_loop()
         addressed_text = addressed_text.strip()[: self._MAX_ADDRESSED_TEXT_CHARS]
         with self._lifecycle_lock:
@@ -1365,6 +1370,7 @@ class HybridRuntime:
                     reason,
                     addressed_text=addressed_text,
                     wake_sequence=wake_sequence,
+                    opening_note=opening_note.strip(),
                 ),
                 name="hybrid-activation",
             )
@@ -1537,6 +1543,7 @@ class HybridRuntime:
         *,
         addressed_text: str,
         wake_sequence: int | None,
+        opening_note: str = "",
     ) -> bool:
         handler: ConversationHandler | None = None
         generation = 0
@@ -2008,7 +2015,9 @@ class HybridRuntime:
                     wake=reason,
                     trusted_without_name=trusted_unnamed,
                     request_heard_locally=addressed_text,
-                    request_sent_as="audio" if request_in_audio else ("text" if addressed_text else "none"),
+                    request_sent_as="audio"
+                    if request_in_audio
+                    else ("text" if addressed_text or opening_note else "none"),
                     request_clip_s=self._request_clip_audio_s,
                     request_clip_cut_off=self._request_clip_cut_off if self._request_clip_audio_s else None,
                     room_context=initial_context,
@@ -2039,7 +2048,9 @@ class HybridRuntime:
                         # transcribed text on readiness instead of dropping 6+ s of audio into a 60 ms buffer.
                         self._clear_postactivation_queue()
                     self._pending_activation_text = (
-                        (generation, addressed_text) if addressed_text and not use_audio_request else None
+                        (generation, addressed_text)
+                        if addressed_text and not use_audio_request
+                        else ((generation, opening_note) if opening_note else None)
                     )
                     self._pending_activation_cut_off = bool(
                         addressed_text and not use_audio_request and self._request_clip_cut_off
