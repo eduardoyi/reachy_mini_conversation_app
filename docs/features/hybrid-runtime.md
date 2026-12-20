@@ -1037,6 +1037,13 @@ Tests: `test_a_wake_whose_name_a_second_look_does_not_hear_again_is_dropped_afte
 `test_the_cue_does_not_wait_for_the_second_look`, `test_a_name_heard_with_the_rest_of_it_needs_no_second_look`,
 `test_a_failed_second_look_drops_the_wake_without_waiting_for_the_speaker_to_stop`.
 
+A failed second look is overruled (2026-12-20) when the room transcript holds the name and then at least
+`_SECOND_LOOK_OVERRULE_WORDS` (4) words; asleep, the name must also lead. The request goes on as text. Of the 29
+wakes the look dropped from 2026-12-14 to 12-20, 5 had the name in that transcript and only 2 of those more than a
+word or so after it: a real phrase-of-the-day request and a probable false wake. The wake record holds
+`second_look` false, `second_look_overruled` true and `outcome` `woke`; the log says `keeping the wake`. Test:
+`test_a_failed_second_look_keeps_a_wake_with_the_name_and_a_request_in_the_room_transcript`.
+
 **Room-transcript wake check (on trial 2026-11-09, on since 11-11).** A room-transcript wake comes from the fast model on the
 room's speech frames spliced together, pauses cut out. Replaying 2026-10-31 to 11-08, the accurate model found no
 name in the same audio uncut for most of the 318 such wakes, while keeping every call a person confirmed. Each

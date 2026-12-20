@@ -5098,6 +5098,52 @@ async def test_a_wake_whose_name_a_second_look_does_not_hear_again_is_dropped_af
         await runtime.close()
 
 
+@pytest.mark.parametrize("prewarmed", [False, True])
+@pytest.mark.parametrize(
+    ("said", "asleep", "kept"),
+    [
+        ("Reachy. ¿Cuál es la frase del día?", False, True),
+        ("Reachy, cuál es esa frase", False, True),
+        ("Reachy, para la música", False, False),
+        ("Reachy Reachy Reachy Reachy Reachy", False, False),
+        ("cuál es la frase del día", False, False),
+        ("we were telling Reachy about the school trip today", True, False),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_failed_second_look_keeps_a_wake_with_the_name_and_a_request_in_the_room_transcript(
+    said: str, asleep: bool, kept: bool, prewarmed: bool
+) -> None:
+    """On 2026-12-20 the second look dropped a phrase-of-the-day request the room transcript held in full.
+
+    The name and four words after it keep the wake; anything less, or the name mid-sentence asleep, is dropped.
+    """
+    runtime, handler, _acknowledged, _listening, _looked = _runtime_for_a_second_look(
+        lambda _m, _n: False, asleep=asleep, after_fire=3_000
+    )
+    processor = _processor_with_open_wake_segment(said)
+    runtime._context_processor = processor
+    runtime._prewarm_connection = prewarmed
+    if prewarmed:
+        handler.hold_context = lambda: None  # type: ignore[attr-defined]
+    notes: dict[str, object] = {}
+    runtime._note_wake = lambda _event, **details: notes.update(details)  # type: ignore[method-assign]
+    try:
+        assert await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0) is kept
+        assert notes["second_look"] is False
+        assert notes["outcome"] == ("woke" if kept else "rejected")
+        assert notes.get("second_look_overruled", False) is kept
+        if kept:
+            await asyncio.wait_for(handler.started.wait(), timeout=3.0)
+            assert runtime.mode is RuntimeMode.CLOUD_CONVERSATION
+            assert runtime._pending_activation_text is None or said in runtime._pending_activation_text[1]
+        else:
+            assert not handler.started.is_set()
+            assert runtime.mode is RuntimeMode.LOCAL_AMBIENT
+    finally:
+        await runtime.close()
+
+
 @pytest.mark.asyncio
 async def test_a_failed_second_look_drops_the_wake_without_waiting_for_the_speaker_to_stop() -> None:
     """On 2026-11-06 a dropped wake kept the antennas up 5 s while room talk went on; now they go down at once."""

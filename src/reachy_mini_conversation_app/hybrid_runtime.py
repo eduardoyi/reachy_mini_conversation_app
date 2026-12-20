@@ -401,6 +401,11 @@ def request_after_wake(text: str) -> str:
     return text[matches[-1].end() :].lstrip(" ,.;:!?¡¿-").strip()
 
 
+def _request_word_count(text: str) -> int:
+    """Count the words in a request, leaving out the name if it is said again."""
+    return len(re.findall(r"\w+(?:['’]\w+)*", _WAKE_WORD_TRANSCRIPT_PATTERN.sub(" ", text)))
+
+
 # Everyday commands answered without the cloud (quick_commands.QuickCommands.handle): returns a reply
 # with ``text``, ``language``, ``kind``, ``sleep`` and ``after``, or None to open the conversation.
 QuickCommandHandler: TypeAlias = Callable[[str], Awaitable[object | None]]
@@ -543,6 +548,9 @@ class HybridRuntime:
     _WAKE_LEAD_S = 4.0
     # The audio after the fire normally arrives at once; without it within this much more, the wake stands.
     _SECOND_LOOK_WAIT_S = 1.0
+    # A failed second look does not drop a wake whose room transcript holds the name and then at least this many
+    # words: on 2026-12-20 it threw away "Richie. ¿Cuál es la frase del día?", transcribed in full.
+    _SECOND_LOOK_OVERRULE_WORDS = 4
     # A room-transcript wake comes from the fast model on speech frames spliced together, pauses cut out; on
     # 2026-10-31 to 11-08 most of the 318 such wakes had no name the accurate model could hear in the same audio
     # unspliced. So the accurate model listens to the sentence (with a second before it), then the whole clip,
@@ -1784,6 +1792,7 @@ class HybridRuntime:
             quick_text = (request_after_wake(addressed_text) or addressed_text) if addressed_text else ""
             segment_quick_text = ""
             name_in_request = False  # the name in the fast transcript or the request clip
+            room_request_words = 0  # words the room transcript holds after the name (0 without the name)
             if reason in _LISTENING_WAKES and self._context_processor is not None:
                 quick_text = ""
                 if (
@@ -1831,6 +1840,8 @@ class HybridRuntime:
                 request_text = " ".join(part for part in parts if part).strip()
                 if wake_word_found:
                     quick_text = " ".join(part for part in (request_after_wake(wake_text), followup_text) if part)
+                    if not asleep or _name_leads(wake_text):
+                        room_request_words = _request_word_count(quick_text)
                 elif followup_text and not wake_text_is_request:
                     quick_text = followup_text  # the next sentence after "Reachy" alone
                 elif wake_text_is_request:
@@ -1895,7 +1906,18 @@ class HybridRuntime:
                 except Exception as error:
                     logger.warning("Wake second look failed: %s", type(error).__name__)
                     confirmed = True
-                if not confirmed:
+                if not confirmed and room_request_words >= self._SECOND_LOOK_OVERRULE_WORDS:
+                    logger.info(
+                        "Second look did not hear the name again, but the room transcript holds it and a request "
+                        "words=%d; keeping the wake",
+                        room_request_words,
+                    )
+                    self._note_wake(wake_event, second_look=False, second_look_overruled=True, outcome="woke")
+                    if prewarm is not None:
+                        # It was waiting for the look and never connected; a new one connects below.
+                        self._discard_prewarm(prewarm)
+                        prewarm = None
+                elif not confirmed:
                     logger.info("Second look did not hear the name again; dropping the wake")
                     self._rejected_at = self._clock()
                     self._note_wake(wake_event, second_look=False, outcome="rejected")
