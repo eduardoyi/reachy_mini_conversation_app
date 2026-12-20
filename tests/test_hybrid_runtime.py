@@ -5058,12 +5058,13 @@ def _runtime_for_a_second_look(
     wake_audio = runtime._wake_name_audio
     looked: list[tuple[str, int]] = []
 
-    def model(label: str) -> Callable[[Any], Awaitable[str]]:
-        async def transcribe(audio: Any) -> str:
+    def model(label: str) -> Callable[..., Awaitable[str]]:
+        async def transcribe(audio: Any, *, language: str = "") -> str:
             if audio is wake_audio:
                 return "Richie." if label == "fast" and first_heard else ""
-            looked.append((label, audio[1].size))
-            return "Richie, hello." if heard_in(label, audio[1].size) else "so"
+            heard_as = f"{label}_{language}" if language else label
+            looked.append((heard_as, audio[1].size))
+            return "Richie, hello." if heard_in(heard_as, audio[1].size) else "so"
 
         return transcribe
 
@@ -5088,7 +5089,14 @@ async def test_a_wake_whose_name_a_second_look_does_not_hear_again_is_dropped_af
     runtime, handler, acknowledged, listening, looked = _runtime_for_a_second_look(lambda _m, _n: False, asleep=asleep)
     try:
         assert not await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0)
-        assert looked == [("fast", _NEAR), ("accurate", _NEAR), ("fast", _WIDE), ("accurate", _WIDE)]
+        assert looked == [
+            ("fast", _NEAR),
+            ("accurate", _NEAR),
+            ("accurate_en", _NEAR),
+            ("fast", _WIDE),
+            ("accurate", _WIDE),
+            ("accurate_en", _WIDE),
+        ]
         assert acknowledged == ["acoustic_wake"]
         await wait_until(lambda: listening == [True, False])
         assert not handler.started.is_set()
@@ -5168,8 +5176,23 @@ async def test_a_second_look_that_hears_the_name_in_the_widest_window_keeps_the_
     )
     try:
         assert await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0)
-        assert looked == [("fast", _NEAR), ("accurate", _NEAR), ("fast", _WIDE)]
+        assert looked == [("fast", _NEAR), ("accurate", _NEAR), ("accurate_en", _NEAR), ("fast", _WIDE)]
         assert acknowledged == ["acoustic_wake"]
+        await asyncio.wait_for(handler.started.wait(), timeout=3.0)
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.parametrize("asleep", [False, True])
+@pytest.mark.asyncio
+async def test_a_second_look_keeps_a_wake_the_accurate_model_hears_only_when_told_it_is_english(asleep: bool) -> None:
+    """On 2026-12-20 "Richie" on its own came back as Chinese or nothing twice; told it is English, it was heard."""
+    runtime, handler, _acknowledged, _listening, looked = _runtime_for_a_second_look(
+        lambda model, _size: model == "accurate_en", asleep=asleep
+    )
+    try:
+        assert await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0)
+        assert looked == [("fast", _NEAR), ("accurate", _NEAR), ("accurate_en", _NEAR)]
         await asyncio.wait_for(handler.started.wait(), timeout=3.0)
     finally:
         await runtime.close()

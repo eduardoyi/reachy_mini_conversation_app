@@ -546,6 +546,7 @@ class HybridRuntime:
     _SECOND_LOOK_WINDOWS = ((2.5, 0.4), (4.0, 0.8))  # (s before the fire, s after)
     # The wake window holds the widest of those; the audio after the fire comes from the request clip.
     _WAKE_LEAD_S = 4.0
+    # Each window gets one more listen from the accurate model told the speech is English (_hear_name_in_english).
     # The audio after the fire normally arrives at once; without it within this much more, the wake stands.
     _SECOND_LOOK_WAIT_S = 1.0
     # A failed second look does not drop a wake whose room transcript holds the name and then at least this many
@@ -2637,11 +2638,28 @@ class HybridRuntime:
                 return True
             audio = (rate, np.concatenate([before[-int(rate * before_s) :], after]))
             heard = await self._hear_name(audio, asleep=asleep, check="second look")
-            if heard is None or heard:
+            if heard is None or heard or await self._hear_name_in_english(audio, asleep=asleep):
                 return True
         with self._lifecycle_lock:
             self._second_look_failed = generation
         return False
+
+    async def _hear_name_in_english(self, audio: tuple[int, NDArray[np.int16]], *, asleep: bool) -> bool:
+        """Whether the accurate model hears the name in ``audio`` told it is English (False when it can't run).
+
+        Left to pick the language, it heard "Richie" on its own as Chinese (2026-12-20: "安静", "微信", or nothing)
+        and dropped two calls in a row; told it is English, it heard "Richie." both times. Replaying the 71 wakes the
+        second look dropped from 12-06 to 12-20, this pass kept 11: the 5 that sound like calls, one of room talk
+        and 5 with nothing clear in them.
+        """
+        transcriber = self._request_transcriber
+        if transcriber is None:
+            return False
+
+        def english(clip: AudioFrame) -> Awaitable[str]:
+            return transcriber(clip, language="en")
+
+        return bool(await self._name_heard_by("accurate_en", english, audio, asleep=asleep, check="second look"))
 
     async def _audio_after_fire(
         self, rate: int, seconds: float, generation: int, *, wait_s: float | None = None

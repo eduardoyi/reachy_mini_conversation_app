@@ -1037,6 +1037,14 @@ Tests: `test_a_wake_whose_name_a_second_look_does_not_hear_again_is_dropped_afte
 `test_the_cue_does_not_wait_for_the_second_look`, `test_a_name_heard_with_the_rest_of_it_needs_no_second_look`,
 `test_a_failed_second_look_drops_the_wake_without_waiting_for_the_speaker_to_stop`.
 
+Each window also gets an English listen (2026-12-20, `_hear_name_in_english`): after the fast and the accurate
+model miss, the accurate model hears it again told the speech is English. Left to pick, it heard "Richie" said on
+its own as Chinese or nothing, and dropped two calls in a row from a sleeping Reachy; told English, it heard the
+name both times. Replaying the 71 wakes the look dropped from 12-06 to 12-20, it kept 11: the 5 that sound like
+calls, one of room talk and 5 with nothing clear (at most about one false wake every 2-3 days). Logged as
+`Wake second look heard=True model=accurate_en`. Test:
+`test_a_second_look_keeps_a_wake_the_accurate_model_hears_only_when_told_it_is_english`.
+
 A failed second look is overruled (2026-12-20) when the room transcript holds the name and then at least
 `_SECOND_LOOK_OVERRULE_WORDS` (4) words; asleep, the name must also lead. The request goes on as text. Of the 29
 wakes the look dropped from 2026-12-14 to 12-20, 5 had the name in that transcript and only 2 of those more than a
