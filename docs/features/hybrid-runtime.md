@@ -1233,3 +1233,26 @@ The sustained wake and offline message regressions failed before the fixes.
 passed 369 tests. The console and rejected-wake integration checks passed 107 tests after the console fake
 declared its replay support. `ruff check . --fix && ruff format . && mypy --pretty --show-error-codes && pytest tests/ -v`
 passed with 3,878 tests and four optional simulator/native checks skipped. Live household acceptance is pending.
+
+## WebRTC wake handover
+
+With early connection and `HYBRID_WEBRTC_FAST_START=1` (default), a spoken or touch wake uses
+whatever pre-router hints are already ready. A pending hint is cancelled on activation exit.
+This can lose a child-tone, camera or skill hint. Gemini and WebSocket keep waiting for the router.
+A rejected second look cannot start early routing. The game gate, quick commands, hat openings and
+awaited replies keep their own paths.
+
+For a complete request, `HybridRuntime.emit` can return one quiet 90 ms tone at cloud handover.
+It expires after 300 ms, skips queued answers and resumed sessions, and plays at most once in 45 s.
+There is no timer holding back speech. Waking from sleep, bare wakes and clips cut off mid-speech
+get no tone. For 250 ms from emission, `handle_frame` keeps the mic out of both the cloud queue and
+the provider to avoid echo. This can lose a very fast interruption. Physical echo needs a speaker test.
+
+With no text, the microphone may have heard speech while the session was connecting. WebRTC cannot
+replay it. Drop the backlog and send the usual brief acknowledgment through the live text path so the
+mic stays open. For partial text, see [GPT Live](openai-live-provider.md) for the reminder.
+Set `HYBRID_WEBRTC_FAST_START=0` to restore the previous routing wait and wake behavior.
+
+`tests/test_hybrid_runtime.py` covers routing completion and cancellation, rejected wakes, stale and
+suppressed cues, cooldown, mic isolation and a bare wake with queued speech. See
+[measurements and checks](../plans/response-latency.md#webrtc-wakes).

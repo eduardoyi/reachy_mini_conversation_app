@@ -492,6 +492,8 @@ class HybridRuntime:
     """Coordinate local ambient capture with one on-demand cloud handler."""
 
     _MAX_ADDRESSED_TEXT_CHARS = 512
+    _CUE_COOLDOWN_S = 45.0
+    _CUE_ECHO_S = 0.25  # 90 ms of sound plus speaker buffering and room decay
     _ACOUSTIC_WAKE_ACK_TEXT = "Acknowledge the wake word briefly, then listen."
     # About one second of 10 ms frames, so short event-loop stalls do not drop wake-word audio.
     _LOCAL_PROCESSING_QUEUE_SIZE = 100
@@ -825,6 +827,8 @@ class HybridRuntime:
         self._prewarm_tasks: set[asyncio.Task[None]] = set()
         self._thinking_generation: int | None = None
         self._observer_tasks: set[asyncio.Task[None]] = set()
+        self._cue_generation: int | None = None
+        self._last_cue_at = -math.inf
         # Spoken replies to quick commands, played while no cloud handler exists.
         self._local_output: deque[AudioFrame | AdditionalOutputs] = deque()
         self._local_processing_close_callback = local_processing_close_callback
@@ -1899,7 +1903,10 @@ class HybridRuntime:
                     wake_word_found,
                     len(followup_text),
                 )
-                if prewarm is not None and (second_look is None or second_look.done()):
+                if prewarm is not None and (
+                    second_look is None
+                    or (second_look.done() and not second_look.exception() and second_look.result())
+                ):
                     # Ask the pre-router now, from the fast transcript and the room audio, while the clip is
                     # transcribed: its answer is in before the conversation opens instead of delaying it.
                     heard_first = await self._await_request_clip(clip_task) if room_is_late else ""
@@ -2058,10 +2065,19 @@ class HybridRuntime:
             note = self._context_note() if self._context_note is not None else ""
             if note:
                 hint = f"{note}\n\n{hint}".strip()
-            if routing_task is None and not opening_note:  # a note is no request to route
+            fast_start = (
+                config.HYBRID_WEBRTC_FAST_START
+                and prewarm is not None
+                and not prewarm.handler.supports_burst_audio_replay
+                and reason in {"wake_word", "acoustic_wake", "antenna_touch"}
+                and not opening_note
+                and opening_sound is None
+                and not self._cloud_gate_active()
+            )
+            if routing_task is None and not fast_start and not opening_note:  # a note is no request to route
                 routing_task = self._start_routing(addressed_text or quick_text or "")
             eager_camera = False
-            if routing_task is not None:
+            if routing_task is not None and (routing_task.done() or not fast_start):
                 task, routing_task = routing_task, None
                 routing = await self._routing_result(task)
                 eager_camera = routing.needs_camera
@@ -2146,10 +2162,15 @@ class HybridRuntime:
                     self._interaction_busy = False
                     self._playback_until = 0.0
                     use_audio_request = request_in_audio and handler.supports_burst_audio_replay
-                    if addressed_text and not handler.supports_burst_audio_replay:
-                        # Real-time WebRTC RTP cannot fast-forward a pre-recorded wake clip; send the
-                        # transcribed text on readiness instead of dropping 6+ s of audio into a 60 ms buffer.
+                    if not handler.supports_burst_audio_replay and (addressed_text or fast_start):
+                        # WebRTC cannot fast-forward a pre-recorded wake clip through a 60 ms buffer.
                         self._clear_postactivation_queue()
+                        if not addressed_text:
+                            # Speech in the discarded clip must not suppress the only acknowledgment.
+                            opening_note = self._ACOUSTIC_WAKE_ACK_TEXT
+                            self._pending_acoustic_ack_generation = None
+                        elif fast_start and not asleep and not cut_off and not resumed:
+                            self._cue_generation = generation
                     self._pending_activation_text = (
                         (generation, addressed_text)
                         if addressed_text and not use_audio_request
@@ -4288,6 +4309,8 @@ class HybridRuntime:
                 if self._closed or mode is RuntimeMode.STOPPING:
                     return
             if mode is RuntimeMode.CLOUD_CONVERSATION and active_handler is not None:
+                if self._clock() - self._last_cue_at < self._CUE_ECHO_S:
+                    return
                 if barrier is not None and capture_sequence is not None and capture_sequence <= barrier:
                     local_frame = True
                     try:
@@ -4637,6 +4660,20 @@ class HybridRuntime:
                     generation = self._generation
             if handler is None:
                 return None
+        if self._cue_generation == generation:
+            self._cue_generation = None
+            now = self._clock()
+            if (
+                now - self._last_cue_at >= self._CUE_COOLDOWN_S
+                and now - self._last_transition_at < 0.3
+                and handler.output_queue.empty()
+                and not self._user_speaking
+                and not self._closed
+            ):
+                self._last_cue_at = now
+                seconds = np.arange(int(SPEECH_SAMPLE_RATE * 0.09)) / SPEECH_SAMPLE_RATE
+                envelope = np.minimum(seconds / 0.006, 1.0) * np.exp(-seconds * 60)
+                return SPEECH_SAMPLE_RATE, (5000 * envelope * np.sin(2 * np.pi * 660 * seconds)).astype(np.int16)
         try:
             output = await handler.emit()
         except asyncio.CancelledError:

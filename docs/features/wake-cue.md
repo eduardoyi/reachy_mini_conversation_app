@@ -14,8 +14,9 @@ time.
 Before this, the only physical acknowledgment was a 0.18 s, 4° nod, and listening
 froze the antennas wherever they happened to be, so a wake was easy to miss.
 
-Out of scope: sound cues (an earcon), lights, and any change to when a wake is
-accepted. Since 2026-10-28 every acoustic wake shows nothing until Whisper hears the name in the wake
+The antenna cue is independent of the [short WebRTC sound](hybrid-runtime.md#webrtc-wake-handover)
+added on 2027-01-01. The sound waits until local commands have been ruled out.
+Since 2026-10-28 every acoustic wake shows nothing until Whisper hears the name in the wake
 audio (about 0.4 s, up to about 2 s); asleep, the name must come first (see
 [hybrid runtime](hybrid-runtime.md)).
 

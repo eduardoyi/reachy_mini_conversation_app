@@ -350,12 +350,22 @@ remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ +5 dB �
   spoken lead-in at 1.5–2.1 s. `gpt-live-1` read a request back instead of delegating, so it keeps the Luna route.
   The turn must come before the directions: with the directions first, 3 of 8 tool requests got silence or a
   made-up answer; with the turn first, 7 of 50 got silence. So when Live neither speaks nor delegates within
-  2.5 s, the turn runs through Luna as before.
+  2.5 s, the turn runs through Luna. With `HYBRID_WEBRTC_FAST_START=1` (default), a prewarmed WebRTC
+  session waits 2 s instead. Audible RTP counts even before the transcript arrives. Silent packets do not.
+  A late delegation cannot take the timed-out direct turn. No speculative tools run.
 - **Late delegations (2027-01-01).** A request cut off by room noise goes through `seed_live_utterance()`. Its
   transcript is stamped at the session's start, so a delegation more than 3 s later was judged to have no request and
   dropped, and Live was told to wait for the user: silence. The seed is now also the direct turn, which the next
   delegation takes whatever its age. The context also no longer announces a recording of the request, which WebRTC
   never gets.
+- **Opening after a wake (2027-01-01).** [HybridRuntime](hybrid-runtime.md#webrtc-wake-handover)
+  uses ready hints, can play a short local cue and sends a bare wake as an acknowledgment request even if
+  the microphone heard speech before readiness. For a capped clip, `seed_live_utterance` leaves the mic live
+  and, after 2.5 s without audio, a transcript or delegation, asks Live once to answer or clarify if the
+  speaker has stopped. The seed remains available to a late delegation. No automatic action is taken from
+  a possibly unfinished command. With fast start off, the seed gets no reminder.
+  Tests in `tests/test_openai_live.py` cover silence, input, audio before text, delegation, cancellation,
+  prewarm privacy and late delegation. See [measurements and checks](../plans/response-latency.md#webrtc-wakes).
 - **Missed answers.** `offer_missed_answer()` hands Live what was said after its question when it did not react; see
   [hybrid-runtime.md](hybrid-runtime.md). The offer stays out of the transcript, as it may be other people talking.
 - **Output level.** GPT-Live speaks about 5 dB below Gemini Live, so Reachy sounded quieter after the
