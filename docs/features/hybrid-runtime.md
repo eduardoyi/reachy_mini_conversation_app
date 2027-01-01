@@ -1248,6 +1248,15 @@ There is no timer holding back speech. Waking from sleep, bare wakes and clips c
 get no tone. For 250 ms from emission, `handle_frame` keeps the mic out of both the cloud queue and
 the provider to avoid echo. This can lose a very fast interruption. Physical echo needs a speaker test.
 
+Even low background sound can delay Live after a complete text request. For up to three seconds
+from fast handover, `handle_frame` drops frames below `LOCAL_VAD_RMS_THRESHOLD` (default 500).
+The WebRTC track keeps sending silence. The first frame classified as speech goes through in full
+after the cue guard, then all frames pass. Reply audio also ends the filter. Bare wakes and capped
+clips skip it. A loud TV can open it early, and whispers below threshold may be lost.
+Set `HYBRID_WEBRTC_QUIET_OPENING=0` to disable it without changing clip detection or the cue.
+`tests/test_hybrid_runtime.py` covers voice, reply, timeout, bare wake and opt-out.
+See the [noise comparison and gate](../plans/response-latency.md#room-noise).
+
 With no text, the microphone may have heard speech while the session was connecting. WebRTC cannot
 replay it. Drop the backlog and send the usual brief acknowledgment through the live text path so the
 mic stays open. For partial text, see [GPT Live](openai-live-provider.md) for the reminder.

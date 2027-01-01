@@ -353,6 +353,12 @@ remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ +5 dB �
   2.5 s, the turn runs through Luna. With `HYBRID_WEBRTC_FAST_START=1` (default), a prewarmed WebRTC
   session waits 2 s instead. Audible RTP counts even before the transcript arrives. Silent packets do not.
   A late delegation cannot take the timed-out direct turn. No speculative tools run.
+  Live can echo the original text as a fresh input transcript. For three seconds after fallback,
+  a matching delegation (ignoring trailing spaces and sentence punctuation) gets a notice that
+  Luna is handling it. Reply audio or a new direct turn clears this check. Different words still
+  get through. A genuine immediate repeat can be suppressed, and a paraphrase can still run twice.
+  `tests/test_openai_live.py` covers the echo, correction and repeat after audio.
+  See the [noise comparison and gate](../plans/response-latency.md#room-noise).
 - **Late delegations (2027-01-01).** A request cut off by room noise goes through `seed_live_utterance()`. Its
   transcript is stamped at the session's start, so a delegation more than 3 s later was judged to have no request and
   dropped, and Live was told to wait for the user: silence. The seed is now also the direct turn, which the next

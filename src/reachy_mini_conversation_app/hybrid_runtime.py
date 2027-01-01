@@ -829,6 +829,7 @@ class HybridRuntime:
         self._observer_tasks: set[asyncio.Task[None]] = set()
         self._cue_generation: int | None = None
         self._last_cue_at = -math.inf
+        self._quiet_opening_until = -math.inf
         # Spoken replies to quick commands, played while no cloud handler exists.
         self._local_output: deque[AudioFrame | AdditionalOutputs] = deque()
         self._local_processing_close_callback = local_processing_close_callback
@@ -2161,6 +2162,7 @@ class HybridRuntime:
                     self._user_speaking = False
                     self._interaction_busy = False
                     self._playback_until = 0.0
+                    self._quiet_opening_until = -math.inf
                     use_audio_request = request_in_audio and handler.supports_burst_audio_replay
                     if not handler.supports_burst_audio_replay and (addressed_text or fast_start):
                         # WebRTC cannot fast-forward a pre-recorded wake clip through a 60 ms buffer.
@@ -2169,8 +2171,11 @@ class HybridRuntime:
                             # Speech in the discarded clip must not suppress the only acknowledgment.
                             opening_note = self._ACOUSTIC_WAKE_ACK_TEXT
                             self._pending_acoustic_ack_generation = None
-                        elif fast_start and not asleep and not cut_off and not resumed:
-                            self._cue_generation = generation
+                        elif fast_start and not cut_off:
+                            if not asleep and not resumed:
+                                self._cue_generation = generation
+                            if config.HYBRID_WEBRTC_QUIET_OPENING:
+                                self._quiet_opening_until = self._clock() + 3.0
                     self._pending_activation_text = (
                         (generation, addressed_text)
                         if addressed_text and not use_audio_request
@@ -3789,6 +3794,8 @@ class HybridRuntime:
             return
         fallback_task: asyncio.Task[None] | None = None
         with self._lifecycle_lock:
+            if reason == "assistant_audio_delta":
+                self._quiet_opening_until = -math.inf
             if reason in self._SPEECH_STARTED_REASONS:
                 self._user_speaking = True
                 self._last_user_speech_start_at = self._clock()
@@ -4318,6 +4325,11 @@ class HybridRuntime:
                     except (TypeError, ValueError) as error:
                         logger.warning("Ambient frame rejected: %s", type(error).__name__)
                 else:
+                    # Even quiet room noise makes Live wait for more speech after a complete text turn.
+                    if self._clock() < self._quiet_opening_until:
+                        if not self._request_clip_vad.is_speech(copied_frame):
+                            return
+                        self._quiet_opening_until = -math.inf
                     handler = active_handler
                     observe_acoustic_ack_speech = self._pending_acoustic_ack_generation == generation
             elif mode is RuntimeMode.LOCAL_COMMAND:

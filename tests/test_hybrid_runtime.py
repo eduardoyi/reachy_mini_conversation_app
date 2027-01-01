@@ -7438,3 +7438,39 @@ async def test_webrtc_cancels_pending_router_when_request_is_ready() -> None:
         assert handler.say_texts == ["is Taiwan in the UN"]
     finally:
         await runtime.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("release", ["voice", "reply", "timeout", "disabled", "bare"])
+async def test_webrtc_room_noise_stays_local_until_speech_or_timeout(
+    release: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A complete text opening skips background frames while preserving the first interruption."""
+    clock = FakeClock()
+    handler = DuplexHandler()
+    monkeypatch.setattr(config.config, "HYBRID_WEBRTC_QUIET_OPENING", release != "disabled")
+    runtime = HybridRuntime(lambda: handler, clock=clock, prewarm_connection=True)
+    try:
+        if release == "bare":
+            assert await runtime.activate("acoustic_wake")
+        else:
+            assert await runtime.activate("wake_word", addressed_text="Why is the sky blue?")
+        handler.set_connected(True)
+        await asyncio.wait_for(handler.say_called.wait(), 1)
+        clock.advance(0.4)
+        await runtime.handle_frame(frame(150))
+        if release in {"disabled", "bare"}:
+            assert len(handler.receive_frames) == 1
+            return
+        assert handler.receive_frames == []
+        if release == "voice":
+            await runtime.handle_frame(frame(600))
+            assert handler.receive_frames[0][1].item() == 600
+        elif release == "reply":
+            handler._mark_activity("assistant_audio_delta")
+        else:
+            clock.advance(2.7)
+        await runtime.handle_frame(frame(100))
+        assert handler.receive_frames[-1][1].item() == 100
+    finally:
+        await runtime.close()
