@@ -139,6 +139,7 @@ _MISSED_ANSWER_DIRECTIONS: Final[str] = (
 )
 # Longer than GPT-Live 1.2 took to speak or delegate in any answered probe (2.1 s).
 _DIRECT_TURN_WAIT_S: Final[float] = 2.5
+_PREWARMED_TURN_WAIT_S: Final[float] = 2.0
 # The turn comes before the directions: with them first, GPT-Live 1.2 sometimes stayed silent or made up an answer.
 _DIRECT_TURN_OPENING: Final[str] = 'New turn, respond now: "'
 _DIRECT_TURN_DIRECTIONS: Final[str] = (
@@ -803,6 +804,7 @@ class OpenAILiveHandler(ConversationHandler):
         now = time.monotonic()
         rms = float(np.sqrt(np.mean(np.square(audio_data.astype(np.float32, copy=False)))))
         if rms >= _OUTPUT_ACTIVITY_RMS_THRESHOLD:
+            self._direct_turn_taken.set()
             self._last_barge_in_output_at = now
             self._output_tail_until = now + _OUTPUT_SILENCE_HANGOVER_S
             self._mark_activity("assistant_audio_delta")
@@ -1538,7 +1540,9 @@ class OpenAILiveHandler(ConversationHandler):
             else 0
         )
         # Live often delegates this 4-6 s later, too late for the transcript's recency check: hand it the turn.
-        self._direct_turn = self._append_transcript_fragment("user", content, start_ms=0, end_ms=elapsed_ms)
+        turn = self._append_transcript_fragment("user", content, start_ms=0, end_ms=elapsed_ms)
+        self._direct_turn = turn
+        self._direct_turn_taken.clear()
         prompt = (
             f'The user woke you in a noisy room and said so far: "{content[:240]}". '
             "If their request is already complete, act or delegate now while keeping listening; "
@@ -1553,6 +1557,20 @@ class OpenAILiveHandler(ConversationHandler):
             }
         )
         self._mark_activity("seed_utterance")
+        if config.HYBRID_WEBRTC_FAST_START and self._peer is not None:
+            try:
+                await asyncio.wait_for(self._direct_turn_taken.wait(), _DIRECT_TURN_WAIT_S)
+            except asyncio.TimeoutError:
+                # The clip may end mid-command. Never execute a fragment through Luna as a fallback.
+                if self._direct_turn is turn and self._is_connected() and not self._direct_turn_taken.is_set():
+                    await self._send_event(
+                        {
+                            "type": "session.commentary.append",
+                            "event_id": self._new_event_id("seed_followup"),
+                            "delegation_id": None,
+                            "content": "If the speaker has stopped, answer now or ask briefly for the missing words.",
+                        }
+                    )
 
     @property
     def takes_missed_answers(self) -> bool:
@@ -1593,8 +1611,15 @@ class OpenAILiveHandler(ConversationHandler):
         )
         self._mark_activity("say")
         try:
-            await asyncio.wait_for(self._direct_turn_taken.wait(), _DIRECT_TURN_WAIT_S)
+            timeout = (
+                _PREWARMED_TURN_WAIT_S
+                if self._context_gate is not None and config.HYBRID_WEBRTC_FAST_START
+                else _DIRECT_TURN_WAIT_S
+            )
+            await asyncio.wait_for(self._direct_turn_taken.wait(), timeout)
         except asyncio.TimeoutError:
+            if self._direct_turn_taken.is_set() or self._direct_turn is not turn:
+                return True
             self._direct_turn = None
             logger.info("GPT-Live left a direct turn unanswered; running it through the backend")
             return False

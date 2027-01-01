@@ -922,6 +922,7 @@ async def test_a_late_delegation_still_gets_the_seeded_request(monkeypatch: pyte
     peer.push({"type": "session.started"})
     await _wait_until(handler._is_connected)
 
+    monkeypatch.setattr(openai_live, "_DIRECT_TURN_WAIT_S", 0.01)
     await handler.seed_live_utterance("apaga la luz")
     peer.push(
         {"type": "session.delegation.created", "offset_ms": 6_500, "delegation": {"id": "late-1", "target": "client"}}
@@ -1006,7 +1007,8 @@ async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utteranc
     )
 
     # Noisy-room handover seeds GPT-Live and records a user transcript so immediate delegation succeeds.
-    await handler.seed_live_utterance("¿cuál es la frase del día? ruido de fondo")
+    seed = asyncio.create_task(handler.seed_live_utterance("¿cuál es la frase del día? ruido de fondo"))
+    await _wait_until(lambda: any(ev["type"] == "session.commentary.append" for ev in peer.sent))
     assert any(
         ev.get("type") == "session.commentary.append" and "frase del día" in str(ev.get("content")) for ev in peer.sent
     )
@@ -1018,6 +1020,7 @@ async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utteranc
             ev.get("type") == "session.commentary.append" and ev.get("delegation_id") == "noisy-1" for ev in peer.sent
         )
     )
+    await seed
     assert backend.calls and "frase del día" in backend.calls[0][0]
     thinking = [ev for ev in peer.sent if ev.get("type") == "session.thinking.append"]
     assert any(ev.get("delegation_id") == "noisy-1" and ev.get("content") == "" for ev in thinking)
@@ -1257,3 +1260,62 @@ async def test_webrtc_say_falls_back_to_the_backend_when_live_stays_silent(monke
     await _wait_until(lambda: "Do not retry" in str(peer.sent[-1].get("content")))
     assert len(backend.calls) == 1
     await handler.shutdown()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reaction", ["none", "audio", "user", "delegate", "cancel"])
+async def test_cut_off_turn_only_prompts_again_in_silence(reaction: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prompt for clarification once without replaying a partial request as an action."""
+    monkeypatch.setattr(openai_live, "_DIRECT_TURN_WAIT_S", 0.05)
+    peer = FakePeer()
+    backend = FakeBackend()
+    handler = _handler(FakeSocket(), backend, monkeypatch=monkeypatch)
+    handler.connection = handler._peer = peer
+    handler._session_ready = True
+    try:
+        seed = asyncio.create_task(handler.seed_live_utterance("could you turn"))
+        await _wait_until(lambda: bool(peer.sent))
+        if reaction == "audio":
+            handler._handle_pcm_output(np.full(480, 2000, dtype=np.int16))
+        elif reaction == "user":
+            await handler._handle_event({"type": "session.input_transcript.delta", "delta": "around"})
+        elif reaction == "delegate":
+            await handler._handle_event(
+                {"type": "session.delegation.created", "delegation": {"id": "turn", "target": "client"}}
+            )
+            await _wait_until(lambda: bool(backend.calls))
+        elif reaction == "cancel":
+            seed.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await seed
+        if not seed.cancelled():
+            await seed
+        prompts = [e for e in peer.sent if e["type"] == "session.commentary.append" and not e["delegation_id"]]
+        assert len(prompts) == (2 if reaction == "none" else 1)
+        assert len(backend.calls) == (1 if reaction == "delegate" else 0)
+    finally:
+        await handler.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_webrtc_reply_audio_before_text_prevents_a_second_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """RTP and transcript events arrive independently."""
+    peer = FakePeer()
+    backend = FakeBackend()
+    handler = _handler(FakeSocket(), backend, monkeypatch=monkeypatch)
+    handler.connection = handler._peer = peer
+    handler._session_ready = True
+    handler.hold_context()
+    handler.release_context()
+    await handler._complete_session_activation()
+    try:
+        turn = asyncio.create_task(handler.say("What is snow?"))
+        await _wait_until(lambda: bool(peer.sent))
+        handler._handle_pcm_output(np.zeros(480, dtype=np.int16))
+        await asyncio.sleep(0)
+        assert not turn.done()
+        handler._handle_pcm_output(np.full(480, 2000, dtype=np.int16))
+        await asyncio.wait_for(turn, 0.5)
+        assert not backend.calls
+    finally:
+        await handler.shutdown()
