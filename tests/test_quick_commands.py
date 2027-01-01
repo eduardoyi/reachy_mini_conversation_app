@@ -14,7 +14,7 @@ from reachy_mini_conversation_app.weather import Forecast, DayForecast
 from reachy_mini_conversation_app.whatsapp import SendResult, ServerStatus
 from reachy_mini_conversation_app.android_tv import TVState
 from reachy_mini_conversation_app.json_lines import JsonLines
-from reachy_mini_conversation_app.home_devices import HubDevice
+from reachy_mini_conversation_app.home_devices import HubDevice, HomeLayout
 from reachy_mini_conversation_app.quick_commands import (
     SENT_TO,
     COUNTDOWN,
@@ -254,6 +254,8 @@ class _Tool:
 
 
 class _Home:
+    layout = HomeLayout(left_out_of_all_on=frozenset({"tv lights"}))
+
     async def devices(self) -> list[HubDevice]:
         return HOME
 
@@ -294,6 +296,45 @@ async def test_lights_off_runs_home_lights_and_says_okay() -> None:
     assert reply is not None and reply.text is None  # the lights changing is the answer
     assert reply.language == "es"
     assert tools["lights"].calls == [{"action": "set", "target": "all", "on": False}]
+
+
+@pytest.mark.parametrize(
+    ("text", "language", "level"),
+    [
+        ("Set lights to a hundred percent.", "en", 100),
+        ("lights 50%", "en", 50),
+        ("the lights to fifty percent", "en", 50),
+        ("turn the lights to twenty", "en", 20),
+        ("pon las luces al cincuenta por ciento", "es", 50),
+        ("pon las luces al cien por cien", "es", 100),
+        ("luces al máximo", "es", 100),
+        ("imposta le luci a trenta per cento", "it", 30),
+    ],
+)
+def test_light_levels_are_understood_in_words_and_without_a_verb(text: str, language: str, level: int) -> None:
+    """On 2026-12 "lights 50%" was taken for the Portuguese "ligar" and "a hundred percent" for no command."""
+    command = parse(text)
+    assert command is not None and command.kind == "brightness"
+    assert (command.language, command.args["level"]) == (language, level)
+
+
+@pytest.mark.parametrize("text", ["the light of my life", "lights camera action", "lightning", "half the lights"])
+def test_talk_with_a_light_in_it_is_no_level_or_switch(text: str) -> None:
+    """Only the lights alone, or with a level, count."""
+    assert parse(text) is None
+
+
+@pytest.mark.parametrize(("lit", "on"), [({"Living lamp"}, False), (set(), True), ({"TV Lights"}, True)])
+@pytest.mark.asyncio
+async def test_the_lights_alone_switch_them(lit: set[str], on: bool) -> None:
+    """Saying "Richie, lights" turns them off when any is on; the TV backlight says nothing about the room."""
+    runner, tools, deps = _runner()
+    devices = [HubDevice(n, "light", n, None, n in lit, True) for n in ("Living lamp", "TV Lights")]
+    deps.home_hub.devices = AsyncMock(return_value=devices)
+    for text in ("Lights.", "las luces"):
+        reply = await runner.handle(text)
+        assert reply is not None and reply.text is None
+        assert tools["lights"].calls[-1] == {"action": "set", "target": "all", "on": on}
 
 
 @pytest.mark.asyncio

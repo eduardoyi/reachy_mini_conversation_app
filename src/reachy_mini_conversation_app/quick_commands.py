@@ -26,6 +26,7 @@ from reachy_mini_conversation_app.maribel import RETRY_PAUSE_S, POST_TIMEOUT_S, 
 from reachy_mini_conversation_app.weather import Place, WeatherError, WeatherService, describe
 from reachy_mini_conversation_app.whatsapp import SEND_DEADLINE_S, SendResult
 from reachy_mini_conversation_app.voice_notes import encode_voice_note
+from reachy_mini_conversation_app.home_devices import normalize_name
 from reachy_mini_conversation_app.photographer import (
     FACES,
     PHOTOS_GROUP,
@@ -269,10 +270,35 @@ _ON_OFF = [
     ("en", re.compile(r"^(?P<target>lights)\s+(?P<state>out)$")),
     ("es", re.compile(r"^(?P<verb>enciend\w*|encend\w*|prend\w*|apag\w*)\s+(?P<target>.+)$")),
     ("it", re.compile(r"^(?P<verb>accend\w*|speg\w*|spent\w*)\s+(?P<target>.+)$")),
-    ("pt", re.compile(r"^(?P<verb>deslig\w*|lig\w*|acend\w*)\s+(?P<target>.+)$")),
+    ("pt", re.compile(r"^(?P<verb>deslig\w*|lig(?!ht)\w*|acend\w*)\s+(?P<target>.+)$")),
 ]
 # What Whisper made of "apaga la luz" (2027-01-01: "haga la luz", "para la luz"); only with nothing but the light after it.
 _MISHEARD_LIGHTS_OFF = re.compile(r"^(?:haga|paga|para|a pagar)\s+(?P<target>(?:la luz|las luces))$")
+# The lights and nothing else ("Richie, lights"): off when any is on, else on.
+_LIGHTS_ALONE = {
+    "en": re.compile(r"^(?:the\s+)?(?P<target>lights?)$"),
+    "es": re.compile(r"^(?:las?\s+)?(?P<target>luz|luces)$"),
+    "it": re.compile(r"^(?:la\s+|le\s+)?(?P<target>luce|luci)$"),
+    "pt": re.compile(r"^(?:as\s+)?(?P<target>luzes)$"),
+}
+# Levels said in words, read as digits before the brightness patterns.
+_LEVEL_WORDS: Final[dict[str, str]] = {
+    **dict.fromkeys(("cien por cien", "a hundred", "one hundred", "hundred", "full brightness", "full", "maximum", "max",
+                     "cien", "ciento", "maximo", "massimo", "cento", "cem"), "100"),
+    **dict.fromkeys(("ninety", "noventa", "novanta"), "90"),
+    **dict.fromkeys(("eighty", "ochenta", "ottanta", "oitenta"), "80"),
+    **dict.fromkeys(("seventy", "setenta", "settanta"), "70"),
+    **dict.fromkeys(("sixty", "sesenta", "sessanta", "sessenta"), "60"),
+    **dict.fromkeys(("fifty", "cincuenta", "cinquanta", "cinquenta", "half"), "50"),
+    **dict.fromkeys(("forty", "cuarenta", "quaranta", "quarenta"), "40"),
+    **dict.fromkeys(("thirty", "treinta", "trenta", "trinta"), "30"),
+    **dict.fromkeys(("twenty", "veinte", "venti", "vinte"), "20"),
+    **dict.fromkeys(("ten", "diez", "dieci", "dez"), "10"),
+}  # fmt: skip
+# "por ciento" and "per cento" are the percent sign, not a hundred.
+_LEVEL_WORD = re.compile(
+    rf"(?<!\bpor )(?<!\bper )\b(?:{'|'.join(sorted(_LEVEL_WORDS, key=len, reverse=True))})(?=(?: percent| por ciento| per cento| por cento)?$)"
+)
 _DIM_WORDS = r"(?:dim|lower|dim down)"
 _BRIGHT_WORDS = r"(?:brighten|brighten up|raise)"
 _PERCENT = r"(?:\s*(?:percent|por ciento|per cento|por cento))?"
@@ -281,6 +307,7 @@ _BRIGHTNESS = [
     ("en", re.compile(rf"^{_BRIGHT_WORDS}\s+(?P<target>.+?)(?:\s+to\s+(?P<level>\d{{1,3}}){_PERCENT})?$"), "bright"),
     ("en", re.compile(rf"^(?:set|put|turn)\s+(?P<target>.+?)\s+(?:to|at)\s+(?P<level>\d{{1,3}}){_PERCENT}$"), "level"),
     ("en", re.compile(rf"^(?P<target>.+?)\s+(?:to|at)\s+(?P<level>\d{{1,3}}){_PERCENT}$"), "level"),
+    ("en", re.compile(rf"^(?P<target>(?:the\s+)?lights?)\s+(?P<level>\d{{1,3}}){_PERCENT}$"), "level"),
     ("en", re.compile(r"^(?:make\s+)?(?P<target>.+?)\s+(?:dimmer|darker|less bright)$"), "dim"),
     ("en", re.compile(r"^(?:make\s+)?(?P<target>.+?)\s+brighter$"), "bright"),
     (
@@ -729,8 +756,12 @@ def _parse(text: str) -> QuickCommand | None:
         else:
             on = not verb.startswith(("apag", "speg", "spent", "deslig"))
         return QuickCommand("power", _language(language, command), {"on": on, "target": groups["target"]})
+    found = _first_match(_LIGHTS_ALONE, command)
+    if found:
+        return QuickCommand("power", found[0], {"on": None, "target": found[1].group("target")})
+    leveled = _LEVEL_WORD.sub(lambda said: _LEVEL_WORDS[said.group()], command)
     for language, pattern, mode in _BRIGHTNESS:
-        match = pattern.match(command)
+        match = pattern.match(leveled)
         if match:
             raw_level = match.groupdict().get("level")
             value = int(raw_level) if raw_level else (DIM_LEVEL if mode == "dim" else BRIGHT_LEVEL)
@@ -1917,7 +1948,14 @@ class QuickCommands:
             return None
         change: dict[str, Any] = {}
         if command.kind == "power":
-            change["on"] = bool(command.args["on"])
+            on = command.args["on"]
+            if on is None:
+                left_out = home.layout.left_out_of_all_on  # the TV backlight says nothing about the room
+                on = not any(
+                    device.is_on and device.reachable and normalize_name(device.name) not in left_out
+                    for device in devices
+                )
+            change["on"] = on
         elif command.kind == "brightness":
             change["brightness"] = int(command.args["level"])
         else:
