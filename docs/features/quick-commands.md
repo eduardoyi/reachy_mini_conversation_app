@@ -75,6 +75,11 @@ Simple commands took a median 6.5 s from the wake to the light changing. What ch
 - A request no command took may get a second opinion, for now only logged (`COMMAND_GUESS`, see
   [gemini-decisions.md](gemini-decisions.md)).
 
+## Light levels in words — 2027-01-01
+
+- Levels work in words and without a verb: "lights 50%", "set the lights to a hundred percent", "luces al máximo".
+  Before, "lights 50%" was read as the Portuguese "ligar" (switch on) a lamp called "50 percent".
+
 ## Hearing the request — 2026-10-18
 
 The first live tries failed in Whisper, not in the grammar: the continuous segmenter splits speech at

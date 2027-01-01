@@ -6966,6 +6966,12 @@ class GatedHandler(FakeHandler):
         await super().shutdown()
 
 
+class DuplexHandler(GatedHandler):
+    """WebRTC handover only accepts the locally transcribed text."""
+
+    supports_burst_audio_replay = False
+
+
 class RecordingRouter(ActivationRouter):
     """A pre-router that answers at once and records when it was asked."""
 
@@ -7069,10 +7075,7 @@ async def test_a_provider_sent_the_request_as_text_is_not_promised_a_recording()
     async def quick(_text: str) -> _QuickReply | None:
         return None  # for the conversation
 
-    class TextOnlyHandler(GatedHandler):
-        supports_burst_audio_replay = False
-
-    handler = TextOnlyHandler()
+    handler = DuplexHandler()
     runtime = _wake_request_runtime(
         handler, quick=quick, log=[], thinking=[], router=RecordingRouter(ActivationDecision(young_child=True), [])
     )
@@ -7081,6 +7084,7 @@ async def test_a_provider_sent_the_request_as_text_is_not_promised_a_recording()
         assert await asyncio.wait_for(activation, timeout=5.0)
         await wait_until(lambda: any(event.startswith("seeded:") for event in handler.events))
 
+        assert "Audience note" in handler.get_initial_context()
         assert "recording of the request" not in handler.get_initial_context()
         assert not handler.request_replay
         handler.set_connected(True)
@@ -7244,8 +7248,11 @@ async def test_prewarm_waits_for_second_look_and_skips_unconfirmed_wake() -> Non
     gated = GatedHandler()
     runtime._handler_factory = lambda: gated
     runtime._prewarm_connection = True
+    router = AsyncMock(spec=ActivationRouter)
+    runtime._activation_router = router
     try:
         assert not await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0)
+        router.route.assert_not_called()
         assert not gated.started.is_set()
         assert runtime.mode is RuntimeMode.LOCAL_AMBIENT
     finally:
@@ -7319,3 +7326,115 @@ async def test_an_opening_sound_plays_while_the_provider_connects() -> None:
     await wait_until(lambda: handler.say.await_count == 1)
     handler.say.assert_awaited_once_with("[Greet them.]")
     await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_webrtc_wake_cues_once_without_waiting_for_routing_or_sending_the_cue_back() -> None:
+    """The local cue covers the first cloud turn and plays again on the next wake."""
+    clock = FakeClock()
+    handler = DuplexHandler()
+    router = AsyncMock(spec=ActivationRouter)
+    router.route.side_effect = AssertionError("too late to start routing")
+    runtime = HybridRuntime(lambda: handler, activation_router=router, prewarm_connection=True, clock=clock)
+    try:
+        waiting = asyncio.create_task(runtime.emit())
+        assert await runtime.activate("wake_word", addressed_text="Why is snow white?")
+        handler.set_connected(True)
+        cue = await asyncio.wait_for(waiting, 1)
+        assert isinstance(cue, tuple) and cue[1].any() and cue[1].size / cue[0] < 0.1
+        await handler.say_called.wait()
+        assert handler.say_texts == ["Why is snow white?"]
+        router.route.assert_not_called()
+        await runtime.handle_frame(cue)
+        assert not handler.receive_frames
+        clock.advance(0.3)
+        await runtime.handle_frame(frame(1000))
+        assert len(handler.receive_frames) == 1
+        assert await runtime.emit() is None
+        await runtime.deactivate_cloud()
+        handler = DuplexHandler()
+        assert await runtime.activate("wake_word", addressed_text="Why is ice clear?")
+        assert isinstance(await runtime.emit(), tuple)
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("skip", ["answer", "asleep", "late", "hat", "disabled"])
+async def test_webrtc_wake_skips_unwanted_sound(skip: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An existing answer or an ineligible wake takes priority over the cue."""
+    clock = FakeClock()
+    handler = DuplexHandler()
+    monkeypatch.setattr(config.config, "HYBRID_WEBRTC_FAST_START", skip != "disabled")
+    runtime = HybridRuntime(lambda: handler, prewarm_connection=True, clock=clock, start_asleep=skip == "asleep")
+    try:
+        if skip == "hat":
+            assert await runtime.activate("hat", opening_note="Greet them.")
+        else:
+            assert await runtime.activate("wake_word", addressed_text="What is a rainbow?")
+        if skip == "answer":
+            handler.output_queue.put_nowait(frame(1000))
+            assert await runtime.emit() is not None
+        if skip == "late":
+            clock.advance(1)
+        assert await runtime.emit() is None
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_webrtc_bare_wake_with_unreplayable_speech_sends_one_ack_and_leaves_mic_live() -> None:
+    """A clipped wake without text cannot rely on replaying the old microphone frames."""
+    handler = DuplexHandler()
+    release = asyncio.Event()
+    entered = asyncio.Event()
+
+    async def acknowledge(_reason: str) -> None:
+        entered.set()
+        await release.wait()
+
+    runtime = HybridRuntime(lambda: handler, prewarm_connection=True, acknowledgement_callback=acknowledge)
+    runtime.set_capture_barrier_provider(lambda: 0)
+    try:
+        activation = asyncio.create_task(runtime.activate("acoustic_wake"))
+        await entered.wait()
+        await runtime.handle_frame(frame(3000), capture_sequence=1)
+        release.set()
+        assert await activation
+        handler.set_connected(True)
+        await asyncio.wait_for(handler.say_called.wait(), 1)
+        assert handler.say_texts == ["Acknowledge the wake word briefly, then listen."]
+        await runtime.handle_frame(frame(1000), capture_sequence=2)
+        assert len(handler.receive_frames) == 1
+        assert np.all(handler.receive_frames[0][1] == 1000)
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_webrtc_cancels_pending_router_when_request_is_ready() -> None:
+    """A hint still in flight cannot delay the WebRTC turn or outlive activation."""
+    log: list[str] = []
+    cancelled = asyncio.Event()
+
+    async def route(_text: str) -> ActivationDecision:
+        log.append("route")
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+        return ActivationDecision()
+
+    router = AsyncMock(spec=ActivationRouter)
+    router.route.side_effect = route
+    handler = DuplexHandler()
+    runtime = _wake_request_runtime(handler, quick=AsyncMock(return_value=None), log=log, thinking=[], router=router)
+    try:
+        activation = await _say_request(runtime)
+        assert await asyncio.wait_for(activation, timeout=3)
+        await asyncio.wait_for(cancelled.wait(), 1)
+        handler.set_connected(True)
+        await asyncio.wait_for(handler.say_called.wait(), 1)
+        assert handler.say_texts == ["is Taiwan in the UN"]
+    finally:
+        await runtime.close()

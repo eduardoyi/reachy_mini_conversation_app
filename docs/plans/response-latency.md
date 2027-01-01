@@ -38,3 +38,84 @@ The separate Gemini test used five fresh real provider sessions per revision, a 
 Reuse the current light inventory within one request. Verify the isolated release with lint, formatting, strict typing and the complete test suite. On the robot, use one guarded bulb, verify each change through the hub, restore the original state and check restart health. Roll back on a failed check. Voice changes stay out of this release.
 
 From the isolated checkout, `ruff check . --fix && ruff format . && mypy --pretty --show-error-codes && pytest tests/ -v` passed. Ruff left 382 files unchanged, mypy checked 199 source files and pytest passed 3,682 tests in 320.85 seconds. Four optional checks skipped and the provider library emitted two warnings. The pre-deployment bulb check made four verified writes and eight inventory reads. The test restored its starting power state.
+
+## WebRTC wakes
+
+2027-01-01 · Built and tested in isolation. No deployment.
+
+Measure a confirmed, locally transcribed request through GPT-Live 1.2. First separate setup,
+routing and provider time, then remove waits, check cancellations and verify each tool runs once.
+Accept faster first audio without more silent turns or duplicate actions. Keep the existing wake
+checks. A cue must skip local commands, games and announcements. Document the switch in the README,
+environment example, hybrid runtime, wake cue and GPT Live guides. No new dependencies.
+
+- The supplied timing summary put session readiness 1.4 s before transcription and routing at
+  0.6 s, with a hint on 12 of 77 wakes. Keep ready hints. Waiting for the rest costs a full
+  routing call when the local transcript wins the race.
+- Initial WebRTC experiments sent the request immediately at readiness. With no eagerness override,
+  6/50 were silent within 10 s, versus 3/50 at high eagerness. First speech median/p90 was
+  1.72/2.37 s and 1.55/1.99 s respectively. The small synthetic text test cannot measure how often
+  high eagerness interrupts actual speech. Keep the configured value.
+- A low-eagerness pilot with no time between readiness and activation missed 2/21 spoken replies
+  with fast start and 0/36 with a 600 ms routing wait. Both misses were English chat. Cold sessions
+  remain a risk. Repeat with the measured prewarm lead for the main comparison.
+- A separate warm probe heard speech on 8/8 bare acknowledgments and 8/8 synthetic noisy-room
+  seeds. These were text with silent RTP. The partial-turn reminder was exercised with a fake peer.
+  No device, household content, live microphone, camera, or real tool effects were used.
+- Ten fake silent peers per setting reached the backend exactly once each, median 2.500 s before
+  and 2.000 s after. Keep one backend path. Racing Luna with an unclaimed turn would add cost and
+  could duplicate effects. A short local sound avoids guessing a language or adding a spoken filler.
+
+### Warm comparison protocol
+
+Use the same script in two processes with `HYBRID_WEBRTC_FAST_START` off and on. Each starts 80
+fresh GPT-Live 1.2 WebRTC sessions, four at a time, with voice lino, low eagerness, silent RTP,
+no video or memory, and a synthetic one-sentence reply instruction. Hold context for 1.4 s after
+readiness. Start the clock at `HybridRuntime.activate("wake_word", addressed_text=...)` with a
+completed transcript, no remaining recognition work and a simulated 600 ms no-hint router.
+Time `say`, the local sound and first nonquiet provider PCM separately. Observe for 10 s.
+Review assistant transcripts for repeated answers and log simulated tool names. Luna
+(`gpt-6-luna`, priority) chooses between an indoor thermometer returning 21 °C and a door parcel
+counter returning three. Use 20 requests per language and kind, repeating five chat questions
+(snow, rainbow, Rome, cats, bees) and four tool phrasings in English and Spanish.
+The measured interval excludes wake recognition, speech detection, transcription, physical speaker
+latency and final answer completion. The simulated router gives an upper estimate of savings when
+a hint is still outstanding. A ready hint costs no wait in either version.
+
+### Warm results
+
+Seconds, median / nearest-rank p90. Each row has 20 requests per setting.
+
+| Request | Activation to voice, off | Activation to voice, on | Turn sent to voice, off | Turn sent to voice, on |
+|---|---:|---:|---:|---:|
+| English chat | 2.011 / 2.462 | 1.500 / 2.108 | 1.409 / 1.861 | 1.499 / 2.108 |
+| Spanish chat | 1.992 / 2.263 | 1.501 / 1.656 | 1.389 / 1.662 | 1.500 / 1.653 |
+| English tool | 2.261 / 3.027 | 1.875 / 2.160 | 1.660 / 2.426 | 1.874 / 2.159 |
+| Spanish tool | 2.397 / 2.763 | 1.816 / 2.069 | 1.796 / 2.162 | 1.815 / 2.069 |
+| All 80 | 2.162 / 2.763 | 1.625 / 2.108 | 1.560 / 2.162 | 1.623 / 2.108 |
+
+With fast start on, `emit` returned the cue after 0.84 ms median, 2.43 ms p90. Earliest cloud audio was 1.045 s.
+Both arms had 0/80 silent, 0/80 observed double answers and 0 wrong, missing or repeated tool
+calls in the 10 s window. Each had three warnings for extra delegations without a new transcript,
+which the existing guard rejected. Short lead-ins followed by a single result count as one answer.
+The improvement comes from getting the turn to Live sooner. Model response time alone did not improve.
+Keep fast start on by default for the usual prewarmed path. Check cold readiness and speaker echo
+before rollout. The comparison cannot establish that the timeout change alone helps live traffic.
+Four English requests got a different language before, none after in this sample. Some tools
+got two brief lead-ins in both arms. One bare acknowledgment was in French. Do not infer language
+reliability from synthetic text. Estimated spend for all probes including pilots and interrupted
+batches was about $4.4 at repository rates, using the 15 s WebRTC minimum. No account bill checked.
+
+### Verification on 2027-01-01
+
+The first gate stopped at 2,103 passed when main changed. Fast-forwarded to `af65502a`, which
+restores the original request VAD, and restarted the gate. The live comparison predates that merge
+and begins with text already available, so it did not exercise either version of the VAD.
+Using the frozen dev, sim, wake-runtime and wake-benchmark groups, with the virtual environment
+active and `REACHY_MINI_SKIP_DOTENV=1`:
+
+- `pytest tests/test_hybrid_runtime.py tests/test_openai_live.py tests/test_openai_live_hybrid.py tests/test_openai_live_webrtc.py tests/test_config.py -q` passed 490 tests.
+- `ruff check . --fix && ruff format . && mypy --pretty --show-error-codes && pytest tests/ -v`
+  passed. Mypy checked 209 files. Pytest passed 3,977 with four opt-in skips (wake simulator, native
+  speaker, SDK flush and Gemini chunks) and 13 warnings (two synthetic Gemini statuses and 11 NFC
+  thread exceptions involving a mock port). `git diff --check` passed. No deployment.

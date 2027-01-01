@@ -144,6 +144,7 @@ ACTIVATION_ROUTER_ENABLED_ENV = "ACTIVATION_ROUTER_ENABLED"
 COMMAND_GUESS_ENV = "COMMAND_GUESS"
 COMMAND_GUESS_MODES = ("off", "log", "on")
 HYBRID_EARLY_CONNECT_ENABLED_ENV = "HYBRID_EARLY_CONNECT_ENABLED"
+HYBRID_WEBRTC_FAST_START_ENV = "HYBRID_WEBRTC_FAST_START"
 HYBRID_AMBIENT_BUFFER_SECONDS_ENV = "HYBRID_AMBIENT_BUFFER_SECONDS"
 LOCAL_CONTEXT_STRATEGY_ENV = "LOCAL_CONTEXT_STRATEGY"
 LOCAL_STT_BASE_URL_ENV = "LOCAL_STT_BASE_URL"
@@ -873,6 +874,7 @@ class Config:
     ACTIVATION_ROUTER_ENABLED = _env_flag(ACTIVATION_ROUTER_ENABLED_ENV, default=True)
     COMMAND_GUESS = resolve_command_guess()
     HYBRID_EARLY_CONNECT_ENABLED = _env_flag(HYBRID_EARLY_CONNECT_ENABLED_ENV, default=True)
+    HYBRID_WEBRTC_FAST_START = _env_flag(HYBRID_WEBRTC_FAST_START_ENV, default=True)
     HYBRID_AMBIENT_BUFFER_SECONDS = resolve_hybrid_ambient_buffer_seconds()
     LOCAL_CONTEXT_STRATEGY = resolve_local_context_strategy()
     LOCAL_STT_BASE_URL = resolve_local_stt_base_url()
@@ -1178,6 +1180,7 @@ def refresh_runtime_config_from_env() -> None:
     config.ACTIVATION_ROUTER_ENABLED = _env_flag(ACTIVATION_ROUTER_ENABLED_ENV, default=True)
     config.COMMAND_GUESS = resolve_command_guess()
     config.HYBRID_EARLY_CONNECT_ENABLED = _env_flag(HYBRID_EARLY_CONNECT_ENABLED_ENV, default=True)
+    config.HYBRID_WEBRTC_FAST_START = _env_flag(HYBRID_WEBRTC_FAST_START_ENV, default=True)
     config.HYBRID_AMBIENT_BUFFER_SECONDS = resolve_hybrid_ambient_buffer_seconds()
     config.LOCAL_CONTEXT_STRATEGY = resolve_local_context_strategy()
     config.LOCAL_STT_BASE_URL = resolve_local_stt_base_url()

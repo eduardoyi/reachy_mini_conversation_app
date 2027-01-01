@@ -269,10 +269,28 @@ _ON_OFF = [
     ("en", re.compile(r"^(?P<target>lights)\s+(?P<state>out)$")),
     ("es", re.compile(r"^(?P<verb>enciend\w*|encend\w*|prend\w*|apag\w*)\s+(?P<target>.+)$")),
     ("it", re.compile(r"^(?P<verb>accend\w*|speg\w*|spent\w*)\s+(?P<target>.+)$")),
-    ("pt", re.compile(r"^(?P<verb>deslig\w*|lig\w*|acend\w*)\s+(?P<target>.+)$")),
+    ("pt", re.compile(r"^(?P<verb>deslig\w*|lig(?!ht)\w*|acend\w*)\s+(?P<target>.+)$")),
 ]
 # What Whisper made of "apaga la luz" (2027-01-01: "haga la luz", "para la luz"); only with nothing but the light after it.
 _MISHEARD_LIGHTS_OFF = re.compile(r"^(?:haga|paga|para|a pagar)\s+(?P<target>(?:la luz|las luces))$")
+# Levels said in words, read as digits before the brightness patterns.
+_LEVEL_WORDS: Final[dict[str, str]] = {
+    **dict.fromkeys(("cien por cien", "a hundred", "one hundred", "hundred", "full brightness", "full", "maximum", "max",
+                     "cien", "ciento", "maximo", "massimo", "cento", "cem"), "100"),
+    **dict.fromkeys(("ninety", "noventa", "novanta"), "90"),
+    **dict.fromkeys(("eighty", "ochenta", "ottanta", "oitenta"), "80"),
+    **dict.fromkeys(("seventy", "setenta", "settanta"), "70"),
+    **dict.fromkeys(("sixty", "sesenta", "sessanta", "sessenta"), "60"),
+    **dict.fromkeys(("fifty", "cincuenta", "cinquanta", "cinquenta", "half"), "50"),
+    **dict.fromkeys(("forty", "cuarenta", "quaranta", "quarenta"), "40"),
+    **dict.fromkeys(("thirty", "treinta", "trenta", "trinta"), "30"),
+    **dict.fromkeys(("twenty", "veinte", "venti", "vinte"), "20"),
+    **dict.fromkeys(("ten", "diez", "dieci", "dez"), "10"),
+}  # fmt: skip
+# "por ciento" and "per cento" are the percent sign, not a hundred.
+_LEVEL_WORD = re.compile(
+    rf"(?<!\bpor )(?<!\bper )\b(?:{'|'.join(sorted(_LEVEL_WORDS, key=len, reverse=True))})(?=(?: percent| por ciento| per cento| por cento)?$)"
+)
 _DIM_WORDS = r"(?:dim|lower|dim down)"
 _BRIGHT_WORDS = r"(?:brighten|brighten up|raise)"
 _PERCENT = r"(?:\s*(?:percent|por ciento|per cento|por cento))?"
@@ -281,6 +299,7 @@ _BRIGHTNESS = [
     ("en", re.compile(rf"^{_BRIGHT_WORDS}\s+(?P<target>.+?)(?:\s+to\s+(?P<level>\d{{1,3}}){_PERCENT})?$"), "bright"),
     ("en", re.compile(rf"^(?:set|put|turn)\s+(?P<target>.+?)\s+(?:to|at)\s+(?P<level>\d{{1,3}}){_PERCENT}$"), "level"),
     ("en", re.compile(rf"^(?P<target>.+?)\s+(?:to|at)\s+(?P<level>\d{{1,3}}){_PERCENT}$"), "level"),
+    ("en", re.compile(rf"^(?P<target>(?:the\s+)?lights?)\s+(?P<level>\d{{1,3}}){_PERCENT}$"), "level"),
     ("en", re.compile(r"^(?:make\s+)?(?P<target>.+?)\s+(?:dimmer|darker|less bright)$"), "dim"),
     ("en", re.compile(r"^(?:make\s+)?(?P<target>.+?)\s+brighter$"), "bright"),
     (
@@ -729,8 +748,9 @@ def _parse(text: str) -> QuickCommand | None:
         else:
             on = not verb.startswith(("apag", "speg", "spent", "deslig"))
         return QuickCommand("power", _language(language, command), {"on": on, "target": groups["target"]})
+    leveled = _LEVEL_WORD.sub(lambda said: _LEVEL_WORDS[said.group()], command)
     for language, pattern, mode in _BRIGHTNESS:
-        match = pattern.match(command)
+        match = pattern.match(leveled)
         if match:
             raw_level = match.groupdict().get("level")
             value = int(raw_level) if raw_level else (DIM_LEVEL if mode == "dim" else BRIGHT_LEVEL)
