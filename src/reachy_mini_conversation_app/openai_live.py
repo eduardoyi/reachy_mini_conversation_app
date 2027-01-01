@@ -329,6 +329,7 @@ class OpenAILiveHandler(ConversationHandler):
         self._recorded_role: Literal["user", "assistant"] | None = None
         # The last turn given straight to Live, until a delegation takes it.
         self._direct_turn: _TranscriptFragment | None = None
+        self._fallback_turn: tuple[str, float] | None = None
         # Set by speech from either side or a delegation.
         self._direct_turn_taken = asyncio.Event()
         self._resampler = _StreamingResampler(self.SAMPLE_RATE)
@@ -453,6 +454,7 @@ class OpenAILiveHandler(ConversationHandler):
         self._transcript_sequence = 0
         self._recent_outcomes.clear()
         self._direct_turn = None
+        self._fallback_turn = None
         self._recorded_role = None
         self._transcript_changed.clear()
         self._delegation_ids.clear()
@@ -804,6 +806,7 @@ class OpenAILiveHandler(ConversationHandler):
         now = time.monotonic()
         rms = float(np.sqrt(np.mean(np.square(audio_data.astype(np.float32, copy=False)))))
         if rms >= _OUTPUT_ACTIVITY_RMS_THRESHOLD:
+            self._fallback_turn = None
             self._direct_turn_taken.set()
             self._last_barge_in_output_at = now
             self._output_tail_until = now + _OUTPUT_SILENCE_HANGOVER_S
@@ -961,6 +964,14 @@ class OpenAILiveHandler(ConversationHandler):
                     previous_offset_ms,
                     delegation_sequence,
                 )
+                # Live can transcribe the submitted text as new speech just after Luna takes over.
+                if self._fallback_turn is not None:
+                    request, expires = self._fallback_turn
+                    if time.monotonic() < expires and task_text.rstrip(" .?!") == request.rstrip(" .?!"):
+                        await self._send_delegation_thinking(
+                            delegation_id, "Already handling this request. Do not retry."
+                        )
+                        return
                 if not task_text:
                     logger.warning("Skipping client delegation because no user transcript arrived")
                     note = (
@@ -1542,6 +1553,7 @@ class OpenAILiveHandler(ConversationHandler):
         # Live often delegates this 4-6 s later, too late for the transcript's recency check: hand it the turn.
         turn = self._append_transcript_fragment("user", content, start_ms=0, end_ms=elapsed_ms)
         self._direct_turn = turn
+        self._fallback_turn = None
         self._direct_turn_taken.clear()
         prompt = (
             f'The user woke you in a noisy room and said so far: "{content[:240]}". '
@@ -1596,6 +1608,7 @@ class OpenAILiveHandler(ConversationHandler):
     async def _live_takes_turn(self, turn: _TranscriptFragment) -> bool:
         """Give Live the turn; False when it neither spoke nor delegated in time."""
         self._direct_turn = turn
+        self._fallback_turn = None
         self._direct_turn_taken.clear()
         # A long turn loses its end here, never the directions; a delegation still gets it whole.
         turn_bytes = _MAX_APPEND_BYTES - len(_DIRECT_TURN_OPENING + _DIRECT_TURN_DIRECTIONS)
@@ -1621,6 +1634,7 @@ class OpenAILiveHandler(ConversationHandler):
             if self._direct_turn_taken.is_set() or self._direct_turn is not turn:
                 return True
             self._direct_turn = None
+            self._fallback_turn = (turn.text, time.monotonic() + 3.0)
             logger.info("GPT-Live left a direct turn unanswered; running it through the backend")
             return False
         return True

@@ -213,6 +213,8 @@ when hybrid mode is enabled. Gemini stays available by selecting `gemini`.
 the Phone Admin App switches between it and Gemini Live 1 in Settings.
 With hybrid early connection, a completed request can get a soft local sound while the first answer starts.
 Set `HYBRID_WEBRTC_FAST_START=0` to disable the sound and wait for all routing hints again.
+On complete requests, fast start also ignores quiet room noise until speech, reply audio or three seconds.
+If soft interruptions go missing, set `HYBRID_WEBRTC_QUIET_OPENING=0` to disable just this filter.
 See [GPT Live provider](docs/features/openai-live-provider.md) for validation
 status, session limits and the separate voice/backend billing boundary.
 

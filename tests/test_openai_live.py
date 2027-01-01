@@ -1319,3 +1319,32 @@ async def test_webrtc_reply_audio_before_text_prevents_a_second_answer(monkeypat
         assert not backend.calls
     finally:
         await handler.shutdown()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("repeat", ["echo", "correction", "after_audio"])
+async def test_live_echo_of_a_fallback_request_does_not_repeat_the_tool(
+    repeat: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Live emitted a timed user transcript matching the text just handed to Luna."""
+    monkeypatch.setattr(openai_live, "_DIRECT_TURN_WAIT_S", 0.01)
+    peer = FakePeer()
+    backend = FakeBackend()
+    handler = _handler(FakeSocket(), backend, monkeypatch=monkeypatch)
+    handler.connection = handler._peer = peer
+    handler._session_ready = True
+    try:
+        await handler.say("¿Cuántos paquetes hay en la puerta?")
+        if repeat == "after_audio":
+            handler._handle_pcm_output(np.full(480, 2000, dtype=np.int16))
+        transcript = " En la otra puerta" if repeat == "correction" else " ¿Cuántos paquetes hay en la puerta"
+        await handler._handle_event(
+            {"type": "session.input_transcript.delta", "delta": transcript, "start_ms": 100, "end_ms": 2100}
+        )
+        await handler._handle_event(
+            {"type": "session.delegation.created", "offset_ms": 2232, "delegation": {"id": "echo", "target": "client"}}
+        )
+        await _wait_until(lambda: any(e.get("delegation_id") == "echo" and e.get("content") for e in peer.sent))
+        assert len(backend.calls) == (1 if repeat == "echo" else 2)
+    finally:
+        await handler.shutdown()
