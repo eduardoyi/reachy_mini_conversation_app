@@ -26,7 +26,6 @@ from reachy_mini_conversation_app.maribel import RETRY_PAUSE_S, POST_TIMEOUT_S, 
 from reachy_mini_conversation_app.weather import Place, WeatherError, WeatherService, describe
 from reachy_mini_conversation_app.whatsapp import SEND_DEADLINE_S, SendResult
 from reachy_mini_conversation_app.voice_notes import encode_voice_note
-from reachy_mini_conversation_app.home_devices import normalize_name
 from reachy_mini_conversation_app.photographer import (
     FACES,
     PHOTOS_GROUP,
@@ -274,13 +273,6 @@ _ON_OFF = [
 ]
 # What Whisper made of "apaga la luz" (2027-01-01: "haga la luz", "para la luz"); only with nothing but the light after it.
 _MISHEARD_LIGHTS_OFF = re.compile(r"^(?:haga|paga|para|a pagar)\s+(?P<target>(?:la luz|las luces))$")
-# The lights and nothing else ("Richie, lights"): off when any is on, else on.
-_LIGHTS_ALONE = {
-    "en": re.compile(r"^(?:the\s+)?(?P<target>lights?)$"),
-    "es": re.compile(r"^(?:las?\s+)?(?P<target>luz|luces)$"),
-    "it": re.compile(r"^(?:la\s+|le\s+)?(?P<target>luce|luci)$"),
-    "pt": re.compile(r"^(?:as\s+)?(?P<target>luzes)$"),
-}
 # Levels said in words, read as digits before the brightness patterns.
 _LEVEL_WORDS: Final[dict[str, str]] = {
     **dict.fromkeys(("cien por cien", "a hundred", "one hundred", "hundred", "full brightness", "full", "maximum", "max",
@@ -756,9 +748,6 @@ def _parse(text: str) -> QuickCommand | None:
         else:
             on = not verb.startswith(("apag", "speg", "spent", "deslig"))
         return QuickCommand("power", _language(language, command), {"on": on, "target": groups["target"]})
-    found = _first_match(_LIGHTS_ALONE, command)
-    if found:
-        return QuickCommand("power", found[0], {"on": None, "target": found[1].group("target")})
     leveled = _LEVEL_WORD.sub(lambda said: _LEVEL_WORDS[said.group()], command)
     for language, pattern, mode in _BRIGHTNESS:
         match = pattern.match(leveled)
@@ -1948,14 +1937,7 @@ class QuickCommands:
             return None
         change: dict[str, Any] = {}
         if command.kind == "power":
-            on = command.args["on"]
-            if on is None:
-                left_out = home.layout.left_out_of_all_on  # the TV backlight says nothing about the room
-                on = not any(
-                    device.is_on and device.reachable and normalize_name(device.name) not in left_out
-                    for device in devices
-                )
-            change["on"] = on
+            change["on"] = bool(command.args["on"])
         elif command.kind == "brightness":
             change["brightness"] = int(command.args["level"])
         else:

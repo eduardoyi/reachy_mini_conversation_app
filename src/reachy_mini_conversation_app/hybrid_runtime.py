@@ -492,7 +492,6 @@ class HybridRuntime:
     """Coordinate local ambient capture with one on-demand cloud handler."""
 
     _MAX_ADDRESSED_TEXT_CHARS = 512
-    _CUE_COOLDOWN_S = 45.0
     _CUE_ECHO_S = 0.25  # 90 ms of sound plus speaker buffering and room decay
     _ACOUSTIC_WAKE_ACK_TEXT = "Acknowledge the wake word briefly, then listen."
     # About one second of 10 ms frames, so short event-loop stalls do not drop wake-word audio.
@@ -4664,8 +4663,7 @@ class HybridRuntime:
             self._cue_generation = None
             now = self._clock()
             if (
-                now - self._last_cue_at >= self._CUE_COOLDOWN_S
-                and now - self._last_transition_at < 0.3
+                now - self._last_transition_at < 0.3
                 and handler.output_queue.empty()
                 and not self._user_speaking
                 and not self._closed

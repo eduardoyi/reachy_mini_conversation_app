@@ -7330,7 +7330,7 @@ async def test_an_opening_sound_plays_while_the_provider_connects() -> None:
 
 @pytest.mark.asyncio
 async def test_webrtc_wake_cues_once_without_waiting_for_routing_or_sending_the_cue_back() -> None:
-    """The local cue covers the first cloud turn and expires before another wake."""
+    """The local cue covers the first cloud turn and plays again on the next wake."""
     clock = FakeClock()
     handler = DuplexHandler()
     router = AsyncMock(spec=ActivationRouter)
@@ -7354,7 +7354,7 @@ async def test_webrtc_wake_cues_once_without_waiting_for_routing_or_sending_the_
         await runtime.deactivate_cloud()
         handler = DuplexHandler()
         assert await runtime.activate("wake_word", addressed_text="Why is ice clear?")
-        assert await runtime.emit() is None
+        assert isinstance(await runtime.emit(), tuple)
     finally:
         await runtime.close()
 
