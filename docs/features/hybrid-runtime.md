@@ -1243,7 +1243,7 @@ A rejected second look cannot start early routing. The game gate, quick commands
 awaited replies keep their own paths.
 
 For a complete request, `HybridRuntime.emit` can return one quiet 90 ms tone at cloud handover.
-It expires after 300 ms, skips queued answers and resumed sessions, and plays at most once in 45 s.
+It expires after 300 ms, and skips queued answers and resumed sessions.
 There is no timer holding back speech. Waking from sleep, bare wakes and clips cut off mid-speech
 get no tone. For 250 ms from emission, `handle_frame` keeps the mic out of both the cloud queue and
 the provider to avoid echo. This can lose a very fast interruption. Physical echo needs a speaker test.

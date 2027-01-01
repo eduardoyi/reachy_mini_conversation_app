@@ -296,6 +296,34 @@ async def test_lights_off_runs_home_lights_and_says_okay() -> None:
     assert tools["lights"].calls == [{"action": "set", "target": "all", "on": False}]
 
 
+@pytest.mark.parametrize(
+    ("text", "language", "level"),
+    [
+        ("Set lights to a hundred percent.", "en", 100),
+        ("lights 50%", "en", 50),
+        ("the lights to fifty percent", "en", 50),
+        ("turn the lights to twenty", "en", 20),
+        ("pon las luces al cincuenta por ciento", "es", 50),
+        ("pon las luces al cien por cien", "es", 100),
+        ("luces al máximo", "es", 100),
+        ("imposta le luci a trenta per cento", "it", 30),
+    ],
+)
+def test_light_levels_are_understood_in_words_and_without_a_verb(text: str, language: str, level: int) -> None:
+    """On 2026-12 "lights 50%" was taken for the Portuguese "ligar" and "a hundred percent" for no command."""
+    command = parse(text)
+    assert command is not None and command.kind == "brightness"
+    assert (command.language, command.args["level"]) == (language, level)
+
+
+@pytest.mark.parametrize(
+    "text", ["the light of my life", "lights camera action", "lightning", "half the lights", "the lights"]
+)
+def test_talk_with_a_light_in_it_is_no_level_or_switch(text: str) -> None:
+    """The lights alone are a household routine, when there is one."""
+    assert parse(text) is None
+
+
 @pytest.mark.asyncio
 async def test_a_device_list_target_changes_each_device() -> None:
     """Saying "the lamps" sets both lamps by name."""

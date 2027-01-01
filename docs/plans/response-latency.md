@@ -94,8 +94,7 @@ Seconds, median / nearest-rank p90. Each row has 20 requests per setting.
 | Spanish tool | 2.397 / 2.763 | 1.816 / 2.069 | 1.796 / 2.162 | 1.815 / 2.069 |
 | All 80 | 2.162 / 2.763 | 1.625 / 2.108 | 1.560 / 2.162 | 1.623 / 2.108 |
 
-With fast start on, `emit` returned the cue after 0.84 ms median, 2.43 ms p90. Each trial used
-a fresh runtime, so the 45 s cooldown never applied. Earliest cloud audio was 1.045 s.
+With fast start on, `emit` returned the cue after 0.84 ms median, 2.43 ms p90. Earliest cloud audio was 1.045 s.
 Both arms had 0/80 silent, 0/80 observed double answers and 0 wrong, missing or repeated tool
 calls in the 10 s window. Each had three warnings for extra delegations without a new transcript,
 which the existing guard rejected. Short lead-ins followed by a single result count as one answer.
