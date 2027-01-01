@@ -119,3 +119,94 @@ active and `REACHY_MINI_SKIP_DOTENV=1`:
   passed. Mypy checked 209 files. Pytest passed 3,977 with four opt-in skips (wake simulator, native
   speaker, SDK flush and Gemini chunks) and 13 warnings (two synthetic Gemini statuses and 11 NFC
   thread exceptions involving a mock port). `git diff --check` passed. No deployment.
+
+## Room noise
+
+2027-01-01. Starting from `c900e05f`, isolate the delay, then compare the smallest fix against a
+simultaneous control. Require faster typical audio without extra silence, duplicate replies,
+tool errors or interruptions. No new dependencies, robot, household input or deployment.
+
+Synthetic English and Spanish chat and tool requests went through HybridRuntime and GPT-Live 1.2
+over WebRTC. Luna could read a fake thermometer or count fake parcels. Measure from activation
+with text already available to first provider audio, excluding the local cue. Report median and
+nearest-rank p90 seconds among audible replies. Silence means no audio within ten seconds.
+Each batch ran interleaved with its own clean control, 12 trials per row.
+
+| Change | Audio median / p90 | Silent | Luna fallback |
+|---|---:|---:|---:|
+| Clean | 1.51 / 1.90 | 0 | 1 |
+| Generated video, 2 fps | 1.49 / 1.89 | 0 | 0 |
+| 12k instruction characters, tool names and 4.8k synthetic memory characters | 1.65 / 1.93 | 0 | 0 |
+| Room context released just before turn | 2.37 / 3.32 | 0 | 5 |
+| Immediately ready instead of 1.4 s warm | 1.55 / 2.06 | 1 | 1 |
+| Pink noise, −43 dBFS | 3.62 / 4.70 | 4 | 11 |
+| TV speech over noise | 2.87 / 4.73 | 4 | 7 |
+| Six overlapping synthetic voices over noise | 4.12 / 5.36 | 3 | 9 |
+| Second clean control | 1.45 / 2.15 | 0 | 1 |
+| Combined, low eagerness | 4.17 / 4.46 | 6 | 10 |
+| Combined, cold | 4.52 / 4.79 | 6 | 12 |
+| Combined, medium | 3.85 / 4.39 | 6 | 10 |
+| Combined, high | 3.26 / 8.72 | 3 | 10 |
+| Continued speech, low | 5.97 / 6.71 | 0 | 7 |
+| Continued speech, medium | 5.94 / 6.54 | 0 | 6 |
+| Continued speech, high | 5.83 / 6.10 | 0 | 2 |
+
+Combined used TV for chat and babble for tools. Median first text went from 1.25 to 4.00 s.
+No eagerness level spoke over continued speech with a half-second pause. High had a long tail
+under noise. Leave eagerness and video unchanged. One TV request missed a tool. Context alone
+produced a duplicate parcel count when Live echoed the question and delegated at 2.23 s after
+fallback at 2.00 s. Reject that matching echo for three seconds or until reply audio.
+
+Eight trials per pilot arm gave median 4.03 s unchanged, 3.20 s at 1/8 mic level, 4.56 s at
+1/32 and 2.68 s dropping frames below RMS 1600. Rejected 1600 because a −32.5 dBFS synthetic
+interruption never crossed it in three seconds offline. Stopped the exploratory comparison
+and matched a second run using the ordinary speech threshold. Loud TV or babble often
+crossed 500 immediately. The filter targets quieter backgrounds.
+
+### Matched comparison
+
+Both arms ran simultaneously with video, long instructions, context release and low eagerness.
+The control disabled both the mic filter and the late echo check. Each arm used 32 turns,
+eight per language and intent combination. Of those, 24 had pink, TV or babble at −48 to
+−44 dBFS and eight had louder TV or babble. The turn went out within 19 ms of activation.
+
+| Result | Before | After |
+|---|---:|---:|
+| First audio median / p90 (s) | 4.10 / 4.52 | 2.67 / 4.84 |
+| First text median / p90 (s) | 3.90 / 4.37 | 2.47 / 4.65 |
+| Audible within three seconds | 6/32 | 17/32 |
+| Silent at ten seconds | 6/32 | 1/32 |
+| Fallback | 28/32 | 23/32 |
+| Missed tools | 1 | 0 |
+| Wrong tools, repeats or double answers observed | 0 | 0 |
+| Quieter backgrounds, median audio (s) | 4.04 | 2.54 |
+| Louder backgrounds, median audio (s) | 4.25 | 4.31 |
+
+Enable `HYBRID_WEBRTC_QUIET_OPENING` by default for complete fast openings. It helped typical
+quiet rooms. The audible p90 rose 320 ms and excludes silent turns. Of 26 pairs audible on
+both sides, 15 improved, with a median paired gain of 275 ms. Do not extrapolate to loud rooms.
+The next target is context release, especially the remaining 23 fallbacks.
+
+A further 12 turns per arm continued the question 300 ms after handover with macOS voices
+at −22 or −32.5 dBFS. Median / p90 audio was 5.82 / 6.75 s before and 5.85 / 6.17 s after.
+One control started speaking just before the last word ended. None did after. Both arms had
+one silence with incomplete recognition (partial text before, whitespace after). Ten seconds
+can miss a late duplicate or reply. The test did not cover whispers below threshold, real
+speakers or microphone gain. Estimated additional API cost including pilots and interrupted
+runs was roughly $5.6 at repository rates, without an account billing check.
+
+### Local checks on 2027-01-01
+
+With `REACHY_MINI_SKIP_DOTENV=1`, the eight new cases passed via
+`pytest tests/test_hybrid_runtime.py tests/test_openai_live.py -k 'live_echo_of_a_fallback or webrtc_room_noise' -q`.
+`ruff check . --fix && ruff format . && mypy --pretty --show-error-codes` passed (209 source files).
+The three concurrent groups covered all 3,989 collected tests.
+
+- `pytest tests/games/ -v`
+- `pytest tests/test_hybrid_runtime.py tests/test_openai_live*.py tests/test_config.py tests/admin/ -v`
+- `pytest tests/ --ignore=tests/games --ignore=tests/admin --ignore=tests/test_hybrid_runtime.py --ignore=tests/test_config.py --ignore-glob='tests/test_openai_live*.py' -v`
+
+All groups passed (457, 980 and 2,548). Four opt-in tests skipped (wake simulator, native speaker,
+SDK flush and Gemini chunks), with 13 warnings. Loading the two original runtime modules from
+`c900e05f` in memory reproduced four failures in the eight new cases (voice, reply, timeout and
+duplicate delegation). `git diff --check` passed.
