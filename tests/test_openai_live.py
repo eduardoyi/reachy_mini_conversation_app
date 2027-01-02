@@ -967,7 +967,9 @@ async def test_an_offered_answer_is_the_task_of_the_delegation_it_leads_to(monke
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("early", [False, True])
 async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utterance(
+    early: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Prewarmed WebRTC connects early, fences media until release, then supports noisy-room live seeding."""
@@ -985,26 +987,32 @@ async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utteranc
     conn_events: list[bool] = []
     handler.set_connection_observer(conn_events.append)
     handler.hold_context()
+    if early:
+        handler.prewarm_context = "room context before wake"
+        handler.set_initial_context("room context before wake")
 
     startup = asyncio.create_task(handler.start_up())
     await _wait_until(lambda: handler.connection is peer)
     peer.push({"type": "session.started"})
     await _wait_until(lambda: handler._session_ready)
 
+    assert "input" not in connect.await_args.kwargs["session"]
+    if early:
+        await _wait_until(lambda: any("room context before wake" in str(ev.get("content")) for ev in peer.sent))
+    else:
+        assert not peer.sent
     # Still held: media must stay fenced and connection observer must not have fired yet.
     assert not handler._is_connected()
     assert conn_events == []
     assert not connect.await_args.kwargs["media_allowed"]()
 
-    handler.set_initial_context("room context before wake")
+    handler.set_initial_context("room context before wake\n\nLate routing hint")
     handler.release_context()
     await _wait_until(handler._is_connected)
     assert conn_events == [True]
     assert connect.await_args.kwargs["media_allowed"]()
-    assert any(
-        ev.get("type") == "session.instructions.append" and "room context before wake" in str(ev.get("content"))
-        for ev in peer.sent
-    )
+    sent = " ".join(str(ev["content"]) for ev in peer.sent if ev.get("type") == "session.instructions.append")
+    assert sent.count("room context before wake") == sent.count("Late routing hint") == 1
 
     # Noisy-room handover seeds GPT-Live and records a user transcript so immediate delegation succeeds.
     seed = asyncio.create_task(handler.seed_live_utterance("¿cuál es la frase del día? ruido de fondo"))

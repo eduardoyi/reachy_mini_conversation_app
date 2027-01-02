@@ -356,6 +356,7 @@ class OpenAILiveHandler(ConversationHandler):
     def hold_context(self) -> None:
         """Connect early after wake confirmation and wait for ``release_context`` before going live."""
         self._context_gate = asyncio.Event()
+        self.prewarm_context = ""
         self._context_released = False
 
     def release_context(self) -> None:
@@ -634,7 +635,7 @@ class OpenAILiveHandler(ConversationHandler):
             OPENAI_LIVE_1_2_MODEL
         ):
             session["speech_eagerness"] = config.OPENAI_LIVE_SPEECH_EAGERNESS
-        initial_input = self._build_initial_context()
+        initial_input = self._build_initial_context() if self._context_gate is None else []
         if initial_input:
             session["input"] = initial_input
         return session
@@ -1233,9 +1234,8 @@ class OpenAILiveHandler(ConversationHandler):
         self.deps.memory_mutation_generation = self._memory_session.generation
         await self._send_startup_greeting()
 
-    async def _send_deferred_initial_context(self) -> None:
+    async def _send_deferred_initial_context(self, context: str) -> None:
         """Append initial household context gathered while a prewarmed session was connecting."""
-        context = self.get_initial_context().strip()[: config.LOCAL_CONTEXT_MAX_CHARS + RESUMED_RECAP_MAX_CHARS]
         # One append holds 500 bytes; the label of each part fits in the bytes kept back for it.
         parts = self._split_append_text(context, _MAX_APPEND_BYTES - len(_DEFERRED_CONTEXT_LABEL) - len(" (99/99): "))
         for index, part in enumerate(parts, 1):
@@ -1348,6 +1348,9 @@ class OpenAILiveHandler(ConversationHandler):
                 raise RuntimeError("OpenAI Live session.start failed")
             await self._wait_for_ready(socket)
             if self._context_gate is not None:
+                early = self.prewarm_context if webrtc else ""
+                if early:
+                    await self._send_deferred_initial_context(early)
                 await asyncio.wait_for(self._context_gate.wait(), timeout=_PREWARM_HOLD_TIMEOUT_S)
                 if self._shutdown_requested or self._memory_invalidated or self._memory_session.fenced:
                     if webrtc:
@@ -1363,7 +1366,13 @@ class OpenAILiveHandler(ConversationHandler):
                         except Exception as exc:
                             logger.debug("OpenAI Live early close send failed error=%s", type(exc).__name__)
                     return
-                await self._send_deferred_initial_context()
+                context = self.get_initial_context()
+                if early:
+                    context = context.replace(early, "", 1).strip()
+                if context:
+                    await self._send_deferred_initial_context(
+                        context[: config.LOCAL_CONTEXT_MAX_CHARS + RESUMED_RECAP_MAX_CHARS]
+                    )
                 await self._complete_session_activation()
             self.tool_manager.set_loop()
             while True:

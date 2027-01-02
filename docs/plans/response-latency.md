@@ -210,3 +210,92 @@ All groups passed (457, 980 and 2,548). Four opt-in tests skipped (wake simulato
 SDK flush and Gemini chunks), with 13 warnings. Loading the two original runtime modules from
 `c900e05f` in memory reproduced four failures in the eight new cases (voice, reply, timeout and
 duplicate delegation). `git diff --check` passed.
+
+## Earlier room context
+
+2027-01-02. Test the timing of the prior room transcript, then independently test whether a
+finished request over noise should take the complete-turn path after the 3.5 s cap. Keep the
+existing recording boundary. Require faster responses under noise without extra silence,
+duplicate answers, tool errors or speech overlap. No new dependencies, robot or household data.
+
+A confirmed prewarm already gets the instructions and tools during session creation. The
+handover can add a framed transcript, a recap, an identity hint, a writing-practice note and
+routing hints. WebRTC does not need a recording hint. Start only the stable transcript early,
+using the existing untrusted append format. Keep media and the remaining hints gated.
+The trade-off is that a confirmed wake later handled locally can now send prior room text.
+The independent rollback is `HYBRID_WEBRTC_EARLY_CONTEXT=0`.
+
+### Live comparisons
+
+Same synthetic English and Spanish chat and two inert tools as the room-noise experiment.
+The first interleaved comparison used 12 trials per row, 2 fps synthetic video, long instructions,
+a roughly 2,000-character framed transcript and 1.4 seconds of prewarm after readiness.
+Each row used the same pink noise, TV and babble scenes. Time to first provider audio excludes
+the cue. The p90 is nearest rank among audible turns. Silence is no provider audio within 10 s.
+
+| Room transcript delivery | Audio median / p90 (s) | Silent | Fallback |
+|---|---:|---:|---:|
+| At handover | 3.33 / 8.31 | 0 | 9 |
+| Shorten to last 275 characters before framing | 3.87 / 5.08 | 1 | 7 |
+| Session input | 2.95 / 5.04 | 1 | 4 |
+| Append after session ready | 1.52 / 3.73 | 0 | 2 |
+
+The second comparison ran five concurrent arms with the same request order. Each had
+16 ordinary requests, 24 finished requests capped over louder TV or babble, 12 continuations
+starting 300 ms after handover and four with speech still present at the cap. Synthetic
+macOS voices and noise were queued in 20 ms frames. Local transcription returned a known
+string. The room snapshot was fixed and available before readiness. This measured provider
+handover, excluding local model accuracy and the capture delay.
+
+| 40 finished requests | Audio median / p90 (s) | Text median (s) | Silent | Missed tools | Fallback |
+|---|---:|---:|---:|---:|---:|
+| Control | 2.66 / 4.35 | 2.69 | 10 | 7 | 12 |
+| Early context | 2.59 / 4.64 | 2.37 | 10 | 6 | 6 |
+| Treat finished caps as complete | 3.78 / 4.57 | 3.56 | 7 | 2 | 32 |
+| Both | 2.67 / 4.64 | 2.40 | 7 | 4 | 16 |
+| Both plus caller-relative mic threshold bounded at 900 RMS | 2.77 / 4.38 | 2.47 | 7 | 3 | 18 |
+
+No wrong or repeated tool executions or duplicate finished answers observed. Missing calls
+remain a problem in louder rooms. For ordinary requests alone, early context improved 11/16
+pairs, median 2.56 to 2.29 s and fallback 12 to 6. The cap experiments were inactive on these
+same requests. Pooling equivalent runs gives 2.58 to 2.13 s median, 4.35 to 4.54 s p90,
+24/32 to 16/48 fallbacks and no silence. These are repeated prompts. On capped requests alone,
+early context did not help (3.21 to 3.45 s median and 4.87 to 7.22 s p90, 10/24 silent each).
+Keep early context for the repeatable ordinary-turn improvement. The mixed sample gives little
+evidence of an overall voice gain on a robot that often hits the cap.
+
+### Rejected cap changes
+
+The post-capture check compared the last 0.8 s against 30% of the smoothed caller level,
+floored by the normal threshold. It recognized 20 of the 24 finished capped clips. Replaying
+the same 40 capped fixtures locally through `RequestSpeech` from `7064b7fe` with
+`caller_silence_s` at the cap gave the same decisions. The live comparison used the equivalent
+20 ms calculation without a name lead-in. Reclassification restored 20 cues but increased
+median voice time on the capped subset to 4.30 s alone and 3.79 s with early context.
+
+For the 12 continuations, control, early context alone and cap alone each spoke over zero.
+Both together spoke over four, rising to eight with the higher mic threshold. Even though
+the continuations reached Live, the answer could start and immediately break off.
+A separate simultaneous check retaining the seed prompt with early context and cue still
+overlapped five of 12 against zero in its control. All four still-speaking clips stayed on
+the seed path in every arm with no overlap. Keep the cap, prompt, cue and mic rules unchanged.
+Next investigate why seeded turns go silent under TV speech before changing endpoint decisions.
+Estimated spend across 362 WebRTC sessions including pilots was about $5.9 with Luna,
+using repository rates. The account bill was not checked.
+
+### Verification on 2027-01-02
+
+Branched from `eade5d12` and merged `origin/main` before the experiment. After dropping the
+cap changes, restarted the full gate. The live comparison predates final hardening of the
+wake boundary when there is no open segment and omission of session input if release races
+startup. Those paths were not timed. No deployment or physical microphone validation.
+
+With `REACHY_MINI_SKIP_DOTENV=1` and the virtual environment active:
+
+- `pytest tests/test_hybrid_runtime.py tests/test_openai_live.py -k 'webrtc_prewarm or prewarm_waits_for_second_look or prewarm_skips_trusted or prewarmed_context_longer' -q`
+  passed seven tests. Loading the two original runtime modules from `0d2e29f2` in memory
+  reproduced two failures for early text delivery and the held session input race.
+- `ruff check . --fix && ruff format . && mypy --pretty --show-error-codes` passed (209 files).
+- Repeated the three parallel pytest commands under [Local checks](#local-checks-on-2027-01-01).
+  The groups passed 457, 983 and 2,561 tests (4,001 total), with the same four opt-in skips
+  and 13 warnings. `git diff --check` passed.

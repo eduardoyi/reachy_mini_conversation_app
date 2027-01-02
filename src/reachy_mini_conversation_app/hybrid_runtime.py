@@ -1668,6 +1668,7 @@ class HybridRuntime:
                         and processor.config.strategy is AmbientContextStrategy.CONTINUOUS_TRANSCRIPT
                     )
                     wake_segment_sequence: int | None = None
+                    context_fence = wake_sequence
                     if transcribe_request and processor is not None:
                         open_at_wake = processor.has_open_segment
                         # The sentence in progress (ending in "Reachy") becomes background context; the next
@@ -1680,6 +1681,10 @@ class HybridRuntime:
                         if open_at_wake and reason == "acoustic_wake":
                             # A touch can come mid-sentence: that sentence is context, never the request.
                             wake_segment_sequence = processor.latest_sequence
+                        if context_fence is None:
+                            context_fence = processor.latest_sequence + 1
+                            if wake_segment_sequence is not None:
+                                context_fence = wake_segment_sequence
                     asleep = self._asleep
                     # The audio the wake model fired on: Whisper checks the name in it before Reachy reacts.
                     wake_audio = self._wake_name_audio if reason == "acoustic_wake" else None
@@ -1862,7 +1867,9 @@ class HybridRuntime:
                     and not trusted_unnamed
                 ):
                     # Wait for second_look inside prewarm so unconfirmed wakes never open a billed session.
-                    prewarm = await self._start_prewarm(generation, wait_for=second_look)
+                    prewarm = await self._start_prewarm(
+                        generation, wait_for=second_look, before_sequence=context_fence
+                    )
                     if prewarm is not None and not prewarm.handler.supports_burst_audio_replay:
                         with self._lifecycle_lock:
                             self._request_clip_max_s_override = (generation, self._DUPLEX_REQUEST_CLIP_MAX_S)
@@ -2053,6 +2060,9 @@ class HybridRuntime:
             if gate is not None and await self._try_quick_command(quick_text or addressed_text, generation, gate):
                 return True
 
+            early_context = prewarm is not None and bool(prewarm.handler.prewarm_context)
+            if early_context:
+                wake_sequence = context_fence
             ambient_text = await self._context_for_activation(before_sequence=wake_sequence)
             if prewarm is None:
                 prewarm = await self._start_prewarm(generation)  # connect while the pre-router answers
@@ -2085,11 +2095,11 @@ class HybridRuntime:
                 if routing_note:
                     hint = f"{hint}\n\n{routing_note}".strip()
             resumed = self._resumed_recap(RESUMED_RECAP_MAX_CHARS)
-            # Providers cut the context at LOCAL_CONTEXT_MAX_CHARS plus the recap's limit; keep room for the hint at its end.
-            initial_context = frame_activation_context(
-                ambient_text,
-                config.LOCAL_CONTEXT_MAX_CHARS - (len(hint) + 2 if hint else 0) - (2 if resumed else 0),
-            )
+            # Leave room for late hints unless the room block was already sent separately.
+            budget = config.LOCAL_CONTEXT_MAX_CHARS
+            if not early_context:
+                budget -= (len(hint) + 2 if hint else 0) + (2 if resumed else 0)
+            initial_context = frame_activation_context(ambient_text, budget)
             if resumed:
                 initial_context = f"{resumed}\n\n{initial_context}".strip()
             if hint:
@@ -4185,14 +4195,10 @@ class HybridRuntime:
         except Exception as error:
             logger.warning("Thinking observer failed: %s", type(error).__name__)
 
-    async def _start_prewarm(self, generation: int, *, wait_for: asyncio.Task[bool] | None = None) -> _Prewarm | None:
-        """Build the provider now and connect it, holding its context until the conversation opens.
-
-        On 2026-12-09 the Gemini handshake (0.6 s) and the pre-router (0.8 s) ran one after the other after the
-        request was transcribed; both now overlap the transcription. When ``wait_for`` is given (a wake second
-        look), connecting waits for it to confirm so unconfirmed wakes never open a billed session. A handler that
-        cannot hold its context is only built here and started when the conversation opens.
-        """
+    async def _start_prewarm(
+        self, generation: int, *, wait_for: asyncio.Task[bool] | None = None, before_sequence: int | None = None
+    ) -> _Prewarm | None:
+        """Connect after confirmation, keeping media fenced until the conversation opens."""
         if not self._prewarm_connection:
             return None
         produced_handler = self._handler_factory()
@@ -4212,6 +4218,19 @@ class HybridRuntime:
                     raise
                 except Exception as error:
                     logger.debug("Prewarm confirmation wait failed: %s", type(error).__name__)
+                    return
+            if (
+                config.HYBRID_WEBRTC_FAST_START
+                and config.HYBRID_WEBRTC_EARLY_CONTEXT
+                and not handler.supports_burst_audio_replay
+                and before_sequence is not None
+                and self._context_processor is not None
+                and self._context_processor.config.strategy is AmbientContextStrategy.CONTINUOUS_TRANSCRIPT
+                and self._quick_generation_current(generation)
+            ):
+                ambient = await self._context_for_activation(before_sequence=before_sequence)
+                if ambient:
+                    handler.prewarm_context = frame_activation_context(ambient, config.LOCAL_CONTEXT_MAX_CHARS)
             logger.info("Connecting to the conversation early, while the request is heard")
             await self._run_provider(handler, generation)
 

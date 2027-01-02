@@ -50,6 +50,7 @@ class ConversationHandler(AsyncStreamHandler, ABC):
     # True when transcript pieces are deltas with their own spacing (" bar", "ca"), to be joined as sent.
     transcript_pieces_spaced: bool = False
     _startup_greeting_enabled: bool = True
+    prewarm_context: str = ""
     _initial_context: str = ""
     _identity_hint_provider: Callable[[], str | None] | None = None
     _interaction_busy: bool = False

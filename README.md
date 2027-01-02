@@ -215,6 +215,10 @@ With hybrid early connection, a completed request can get a soft local sound whi
 Set `HYBRID_WEBRTC_FAST_START=0` to disable the sound and wait for all routing hints again.
 On complete requests, fast start also ignores quiet room noise until speech, reply audio or three seconds.
 If soft interruptions go missing, set `HYBRID_WEBRTC_QUIET_OPENING=0` to disable just this filter.
+With continuous local transcription, fast start can send the prior room transcript as soon as the
+confirmed WebRTC session is ready, even if a quick command later handles the request.
+Set `HYBRID_WEBRTC_EARLY_CONTEXT=0` to hold it until a live conversation opens.
+Microphone and camera data still wait for that handover.
 See [GPT Live provider](docs/features/openai-live-provider.md) for validation
 status, session limits and the separate voice/backend billing boundary.
 
