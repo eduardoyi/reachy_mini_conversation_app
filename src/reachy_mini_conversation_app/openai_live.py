@@ -1016,10 +1016,10 @@ class OpenAILiveHandler(ConversationHandler):
         try:
             async with self._delegation_semaphore:
                 if opening is not None and (opening.fallback or opening.delegation != delegation_id):
-                    note = (
-                        "The action already completed." if self._recent_outcomes else "Already handling this request."
+                    logger.info("Dropping a repeated delegation of the opening request")
+                    await self._send_delegation_thinking(
+                        delegation_id, self._repeat_note() or "Already handling this request. Do not retry."
                     )
-                    await self._send_delegation_thinking(delegation_id, f"{note} Do not retry.")
                     return
                 await self._send_delegation_thinking(delegation_id, "")
                 task_text, transcript_context = await self._delegation_context(
@@ -1040,12 +1040,9 @@ class OpenAILiveHandler(ConversationHandler):
                     transcript_context = self._build_backend_context()
                 if not task_text:
                     logger.warning("Skipping client delegation because no user transcript arrived")
-                    note = (
-                        "No new user request arrived; the previous backend action already completed. Do not retry."
-                        if self._recent_outcomes
-                        else "No clear new user request to act on; wait for the user."
+                    await self._send_delegation_thinking(
+                        delegation_id, self._repeat_note() or "No clear new user request to act on; wait for the user."
                     )
-                    await self._send_delegation_thinking(delegation_id, note)
                     return
                 if not await self._check_memory_snapshot():
                     return
@@ -1078,8 +1075,17 @@ class OpenAILiveHandler(ConversationHandler):
             elif self._is_connected():
                 await self._send_delegation_commentary(delegation_id, "I couldn't complete that request.")
 
+    def _repeat_note(self) -> str:
+        """Tell Live a delegation ran nothing, with the last result; "already completed" made it claim undone actions."""
+        if not self._recent_outcomes:
+            return ""
+        return (
+            f"No new user request arrived, so nothing ran now. Last result: {self._recent_outcomes[-1]}. Do not retry, "
+            "and never say an action is done unless that result says so."
+        )
+
     def _record_completed_outcome(self, request_text: str, result_text: str) -> None:
-        summary = f"Completed backend action for '{request_text[:120]}': {result_text[:240]}"
+        summary = f"Backend reply to '{request_text[:120]}': {result_text[:240]}"
         self._recent_outcomes.append(summary)
 
     async def _send_delegation_thinking(self, delegation_id: str | None, content: str) -> None:
@@ -1187,7 +1193,7 @@ class OpenAILiveHandler(ConversationHandler):
         if not self._recent_outcomes:
             return turns
         summary = self._bound_context_text(
-            "Recent completed backend actions (do not repeat unless asked again): " + " | ".join(self._recent_outcomes)
+            "Recent backend replies (do not repeat an action unless asked again): " + " | ".join(self._recent_outcomes)
         )
         return [*turns[-(MAX_CONTEXT_TURNS - 1) :], TranscriptTurn("assistant", summary)]
 
@@ -1794,6 +1800,7 @@ class OpenAILiveHandler(ConversationHandler):
         content = text.strip()
         if not content or not self._is_connected():
             return
+        self._opening = None  # a new turn: what Live delegates now is no repeat of the opening request
         # Not added to the transcript, as it may not be for him; only a delegation made for it gets it as its task.
         self._direct_turn = _TranscriptFragment("user", content, None, None, self._transcript_sequence - 1)
         await self._send_event(

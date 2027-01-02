@@ -6024,6 +6024,34 @@ async def test_an_answer_heard_in_another_script_is_transcribed_again_in_the_que
         await runtime.close()
 
 
+@pytest.mark.parametrize(
+    ("english", "spanish", "heard", "languages"),
+    [
+        ("Richie, light off.", "", "Richie, light off.", ["", "en"]),
+        ("Rich, upper glass.", "Richie, apaga las luces.", "Richie, apaga las luces.", ["", "en", "es"]),
+        ("Richie, come here.", "Richie, ven aquí.", "，来跑。", ["", "en", "es"]),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_request_heard_in_another_script_is_tried_again_as_a_command(
+    english: str, spanish: str, heard: str, languages: list[str]
+) -> None:
+    """Chinese text came back for "lights off" on 2027-01-02; a forced language counts only when it gives a command."""
+    asked: list[str] = []
+
+    async def accurate(_audio: AudioFrame, *, language: str = "") -> str:
+        asked.append(language)
+        return {"en": english, "es": spanish}.get(language, "，来跑。")
+
+    runtime = _answering_runtime(FakeHandler(), [], [], AsyncMock(), "")
+    runtime._request_transcriber = accurate
+    try:
+        assert await runtime._hear_request((16_000, np.zeros(1_600, dtype=np.int16))) == heard
+        assert asked == languages
+    finally:
+        await runtime.close()
+
+
 @pytest.mark.asyncio
 async def test_no_answer_after_a_question_goes_back_to_listening_for_the_name(
     monkeypatch: pytest.MonkeyPatch,

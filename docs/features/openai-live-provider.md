@@ -419,7 +419,9 @@ confirmation. Set it to 0 for the former partial-turn reminder and direct-turn t
   900 ms after the last words, up to 5 seconds from handover. This bounds the wait to start Luna,
   not network response time. A long pause or late transcription can still cause interruption.
 - The first delegation or timeout claims the opening before awaiting Luna. Later delegations
-  get quiet status. Luna gets the original request and the conversation including continuing
+  get quiet status: that nothing ran now, with the last result, never that the action completed. A new user
+  transcript or an offered missed answer ends the opening, so its delegation runs. Until 2027-01-02 an offered
+  answer did not: "lights off" was dropped as a repeat, was told "already completed", and he said it was done. Luna gets the original request and the conversation including continuing
   words. For capped or extended requests it is told to clarify incomplete requests and never
   use possible TV speech to authorize actions. This instruction is a model safeguard, not
   independent speaker identification.
