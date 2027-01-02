@@ -86,6 +86,9 @@ class RequestTranscriber(Protocol):
         ...
 
 
+# The local speech server's name ear: how far the audio's score is over the threshold (0 or more is the name).
+NameEar = Callable[[AudioFrame], Awaitable[float]]
+
 # A cloud model for game answers (scribe_stt.ScribeTranscriber): the clip and the words the game expects.
 GameTranscriber = Callable[[AudioFrame, Sequence[str]], Awaitable[str]]
 
@@ -581,6 +584,7 @@ class HybridRuntime:
     _SECOND_LOOK_WINDOWS = ((2.5, 0.4), (4.0, 0.8))  # (s before the fire, s after)
     # The wake window holds the widest of those; the audio after the fire comes from the request clip.
     _WAKE_LEAD_S = 4.0
+    _NAME_EAR_S = 3.0  # what the name ear listens to, up to the fire
     # Each window gets one more listen from the accurate model told the speech is English (_hear_name_in_english).
     # The audio after the fire normally arrives at once; without it within this much more, the wake stands.
     _SECOND_LOOK_WAIT_S = 1.0
@@ -611,8 +615,8 @@ class HybridRuntime:
     # A rejected wake pauses the wake model for its name check; within this it carries on where it was.
     _ACOUSTIC_RESUME_S = 1.5
     # A fire this soon after a rejected one needs the accurate model to hear the name. Such re-fires passed with
-    # no name in 46 of 61 checks (117 of 276 for other fires, 2026-11-17 to 11-30): the wake window stops filling
-    # while a check runs, so the fast model often got under 1.5 s of audio and turned a word into the name.
+    # no name in 46 of 61 checks (117 of 276 for other fires, 2026-11-17 to 11-30): the wake window stopped filling
+    # while a check ran (until 2027-01-02), so the fast model often got under 1.5 s of audio and turned a word into the name.
     _REFIRE_S = 2.5
     _NAME_TAKE_POLL_S = 0.1
     _NAME_TAKE_MAX_S = 4.0
@@ -707,6 +711,8 @@ class HybridRuntime:
         speaking_callback: Callable[[bool], None] | None = None,
         request_transcriber: RequestTranscriber | None = None,
         name_check_transcriber: Callable[[AudioFrame], Awaitable[str]] | None = None,
+        name_ear: NameEar | None = None,
+        name_ear_decides: bool = False,
         game_transcriber: GameTranscriber | None = None,
         listening_observer: Callable[[bool], Awaitable[None]] | None = None,
         thinking_observer: Callable[[bool], None] | None = None,
@@ -784,6 +790,10 @@ class HybridRuntime:
         self._request_transcriber = request_transcriber
         # Checks the name in the wake audio first (the fast ambient model); the request model is the second try.
         self._name_check_transcriber = name_check_transcriber
+        # Scores the name in the wake audio without transcribing it; only noted in the wake's record unless it decides.
+        self._name_ear = name_ear
+        self._name_ear_decides = name_ear_decides
+        self._name_ear_audio: AudioFrame | None = None
         # Hears a game's awaited answers (Scribe v2, in the cloud), biased toward the words the game expects;
         # the request model hears them when it fails. Nothing else goes to it.
         self._game_transcriber = game_transcriber
@@ -1668,6 +1678,7 @@ class HybridRuntime:
                         and processor.config.strategy is AmbientContextStrategy.CONTINUOUS_TRANSCRIPT
                     )
                     wake_segment_sequence: int | None = None
+                    context_fence = wake_sequence
                     if transcribe_request and processor is not None:
                         open_at_wake = processor.has_open_segment
                         # The sentence in progress (ending in "Reachy") becomes background context; the next
@@ -1680,6 +1691,10 @@ class HybridRuntime:
                         if open_at_wake and reason == "acoustic_wake":
                             # A touch can come mid-sentence: that sentence is context, never the request.
                             wake_segment_sequence = processor.latest_sequence
+                        if context_fence is None:
+                            context_fence = processor.latest_sequence + 1
+                            if wake_segment_sequence is not None:
+                                context_fence = wake_segment_sequence
                     asleep = self._asleep
                     # The audio the wake model fired on: Whisper checks the name in it before Reachy reacts.
                     wake_audio = self._wake_name_audio if reason == "acoustic_wake" else None
@@ -1733,12 +1748,26 @@ class HybridRuntime:
             # A sure wake model and a voice stood in for the name Whisper missed: Reachy stays still until the
             # request shows it was for him. On 2026-10-29 a TV programme opened two conversations this way.
             trusted_unnamed = False
+            ear_audio, self._name_ear_audio = self._name_ear_audio, None
+            ear_heard: bool | None = None  # None: no name ear, or it does not decide this wake
+            if wake_audio is not None and ear_audio is not None:
+                ear_task = asyncio.create_task(
+                    self._name_ear_hears(ear_audio, generation, wake_event), name=f"hybrid-name-ear-{generation}"
+                )
+                self._local_event_tasks.add(ear_task)
+                ear_task.add_done_callback(self._local_event_tasks.discard)
+                if self._name_ear_decides and not asleep:
+                    ear_heard = await ear_task
             if wake_audio is not None:
                 since_rejected = self._clock() - self._rejected_at if self._rejected_at is not None else None
                 refire = since_rejected is not None and since_rejected <= self._REFIRE_S
                 heard_by: list[str] = []
                 second_look = None
-                if wake_agreement == "weak":
+                if ear_heard is not None:
+                    heard = ear_heard
+                    if heard:
+                        heard_by.append("ear")
+                elif wake_agreement == "weak":
                     heard = await self._name_heard_by_both_models(wake_audio, asleep=asleep, generation=generation)
                     if heard:
                         heard_by.append("both")
@@ -1751,11 +1780,13 @@ class HybridRuntime:
                         accurate_only=refire,
                         heard_by=heard_by,
                     )
-                if not heard and wake_agreement == "sure" and not asleep:
+                if not heard and ear_heard is None and wake_agreement == "sure" and not asleep:
                     heard = await self._name_heard_in_each_language(wake_audio)
                     if heard:
                         heard_by.append("languages")
-                trusted_unnamed = not heard and self._trusted_voice_wake(wake_audio, wake_score, asleep=asleep)
+                trusted_unnamed = (
+                    not heard and ear_heard is None and self._trusted_voice_wake(wake_audio, wake_score, asleep=asleep)
+                )
                 # How much audio the check had, which model heard the name and how soon after a rejected fire:
                 # enough to measure window rules on real wakes, which replayed clips do not reproduce.
                 checked: dict[str, object] = {"window_s": round(wake_audio[1].size / wake_audio[0], 2)}
@@ -1862,7 +1893,9 @@ class HybridRuntime:
                     and not trusted_unnamed
                 ):
                     # Wait for second_look inside prewarm so unconfirmed wakes never open a billed session.
-                    prewarm = await self._start_prewarm(generation, wait_for=second_look)
+                    prewarm = await self._start_prewarm(
+                        generation, wait_for=second_look, before_sequence=context_fence
+                    )
                     if prewarm is not None and not prewarm.handler.supports_burst_audio_replay:
                         with self._lifecycle_lock:
                             self._request_clip_max_s_override = (generation, self._DUPLEX_REQUEST_CLIP_MAX_S)
@@ -2053,6 +2086,9 @@ class HybridRuntime:
             if gate is not None and await self._try_quick_command(quick_text or addressed_text, generation, gate):
                 return True
 
+            early_context = prewarm is not None and bool(prewarm.handler.prewarm_context)
+            if early_context:
+                wake_sequence = context_fence
             ambient_text = await self._context_for_activation(before_sequence=wake_sequence)
             if prewarm is None:
                 prewarm = await self._start_prewarm(generation)  # connect while the pre-router answers
@@ -2085,11 +2121,11 @@ class HybridRuntime:
                 if routing_note:
                     hint = f"{hint}\n\n{routing_note}".strip()
             resumed = self._resumed_recap(RESUMED_RECAP_MAX_CHARS)
-            # Providers cut the context at LOCAL_CONTEXT_MAX_CHARS plus the recap's limit; keep room for the hint at its end.
-            initial_context = frame_activation_context(
-                ambient_text,
-                config.LOCAL_CONTEXT_MAX_CHARS - (len(hint) + 2 if hint else 0) - (2 if resumed else 0),
-            )
+            # Leave room for late hints unless the room block was already sent separately.
+            budget = config.LOCAL_CONTEXT_MAX_CHARS
+            if not early_context:
+                budget -= (len(hint) + 2 if hint else 0) + (2 if resumed else 0)
+            initial_context = frame_activation_context(ambient_text, budget)
             if resumed:
                 initial_context = f"{resumed}\n\n{initial_context}".strip()
             if hint:
@@ -2821,6 +2857,41 @@ class HybridRuntime:
             if not pending:
                 return True
         return False
+
+    async def _name_ear_hears(self, audio: AudioFrame, generation: int, wake_event: str | None) -> bool | None:
+        """Whether the name ear hears the name at the fire, or 0.4 s later; None when it could not listen.
+
+        ``audio`` ends at the fire. The second listen is for a name the wake model fired in the middle of.
+        """
+        if self._name_ear is None:
+            return None
+        started = self._clock()
+        margins: list[float] = []
+        try:
+            margins.append(await asyncio.wait_for(self._name_ear(audio), self._WAKE_NAME_CHECK_TIMEOUT_S))
+            if margins[0] < 0:
+                rest = await self._audio_after_fire(
+                    audio[0], self._WAKE_NAME_REST_S, generation, wait_s=self._WAKE_NAME_REST_WAIT_S
+                )
+                if rest is not None:
+                    longer = np.concatenate([audio_to_mono_int16(audio[1]), rest])
+                    margins.append(
+                        await asyncio.wait_for(self._name_ear((audio[0], longer)), self._WAKE_NAME_CHECK_TIMEOUT_S)
+                    )
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            logger.warning("Name ear failed: %s", type(error).__name__)
+            return None
+        heard = max(margins) >= 0
+        logger.info("Name ear heard=%s margin=%.2f looks=%d", heard, max(margins), len(margins))
+        self._note_wake(
+            wake_event,
+            ear=heard,
+            ear_margins=[round(margin, 2) for margin in margins],
+            ear_s=round(self._clock() - started, 2),
+        )
+        return heard
 
     async def _name_heard_in_each_language(self, audio: tuple[int, NDArray[np.int16]]) -> bool:
         """Whether the accurate model hears the name told the audio is English, and again told it is Spanish.
@@ -4185,14 +4256,10 @@ class HybridRuntime:
         except Exception as error:
             logger.warning("Thinking observer failed: %s", type(error).__name__)
 
-    async def _start_prewarm(self, generation: int, *, wait_for: asyncio.Task[bool] | None = None) -> _Prewarm | None:
-        """Build the provider now and connect it, holding its context until the conversation opens.
-
-        On 2026-12-09 the Gemini handshake (0.6 s) and the pre-router (0.8 s) ran one after the other after the
-        request was transcribed; both now overlap the transcription. When ``wait_for`` is given (a wake second
-        look), connecting waits for it to confirm so unconfirmed wakes never open a billed session. A handler that
-        cannot hold its context is only built here and started when the conversation opens.
-        """
+    async def _start_prewarm(
+        self, generation: int, *, wait_for: asyncio.Task[bool] | None = None, before_sequence: int | None = None
+    ) -> _Prewarm | None:
+        """Connect after confirmation, keeping media fenced until the conversation opens."""
         if not self._prewarm_connection:
             return None
         produced_handler = self._handler_factory()
@@ -4212,6 +4279,19 @@ class HybridRuntime:
                     raise
                 except Exception as error:
                     logger.debug("Prewarm confirmation wait failed: %s", type(error).__name__)
+                    return
+            if (
+                config.HYBRID_WEBRTC_FAST_START
+                and config.HYBRID_WEBRTC_EARLY_CONTEXT
+                and not handler.supports_burst_audio_replay
+                and before_sequence is not None
+                and self._context_processor is not None
+                and self._context_processor.config.strategy is AmbientContextStrategy.CONTINUOUS_TRANSCRIPT
+                and self._quick_generation_current(generation)
+            ):
+                ambient = await self._context_for_activation(before_sequence=before_sequence)
+                if ambient:
+                    handler.prewarm_context = frame_activation_context(ambient, config.LOCAL_CONTEXT_MAX_CHARS)
             logger.info("Connecting to the conversation early, while the request is heard")
             await self._run_provider(handler, generation)
 
@@ -4553,6 +4633,9 @@ class HybridRuntime:
             self._clips_fed_at = now
             self._wake_clips.feed(pcm, frame[0], ambient=mode is RuntimeMode.LOCAL_AMBIENT)
         if mode is not RuntimeMode.LOCAL_AMBIENT:
+            # Kept while a fire is checked too: the next check heard audio with that second missing, and passed only
+            # 1 of 23 real calls repeated within 3 s (2026-12).
+            self._keep_wake_window(pcm, frame[0])
             return
         try:
             if self._acoustic_stream_epoch != epoch:
@@ -4611,6 +4694,8 @@ class HybridRuntime:
                     self._wake_lead_audio = (rate, window) if window.size else None
                     self._wake_score = detection.score
                     self._wake_agreement = detection.agreement
+                    if self._name_ear is not None and window.size:
+                        self._name_ear_audio = (rate, window[-int(rate * self._NAME_EAR_S) :])
             # Activate in its own task: awaiting it here would stall this worker, so frames after the wake
             # (the spoken request) would not reach local STT until activation finished.
             task = asyncio.create_task(self.activate("acoustic_wake"), name="hybrid-acoustic-activation")

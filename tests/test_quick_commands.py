@@ -316,6 +316,13 @@ def test_light_levels_are_understood_in_words_and_without_a_verb(text: str, lang
     assert (command.language, command.args["level"]) == (language, level)
 
 
+@pytest.mark.parametrize(("text", "on"), [("luces apagadas", False), ("Las luces encendidas.", True)])
+def test_lights_said_as_a_state_switch_them(text: str, on: bool) -> None:
+    """Saying "luces apagadas" is "lights off"; unheard, a clip of its first word alone ran the routine that lights them."""
+    command = parse(text)
+    assert command is not None and (command.kind, command.args["on"]) == ("power", on)
+
+
 @pytest.mark.parametrize(
     "text", ["the light of my life", "lights camera action", "lightning", "half the lights", "the lights"]
 )

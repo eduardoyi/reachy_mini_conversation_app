@@ -267,6 +267,7 @@ _ON_OFF = [
     ("en", re.compile(r"^(?:turn|switch|shut)\s+(?P<target>.+?)\s+(?P<state>on|off)$")),
     ("en", re.compile(r"^(?P<target>.+?)\s+(?P<state>on|off)$")),
     ("en", re.compile(r"^(?P<target>lights)\s+(?P<state>out)$")),
+    ("es", re.compile(r"^(?P<target>(?:la luz|las luces|luz|luces))\s+(?P<state>apagadas?|encendidas?|prendidas?)$")),
     ("es", re.compile(r"^(?P<verb>enciend\w*|encend\w*|prend\w*|apag\w*)\s+(?P<target>.+)$")),
     ("it", re.compile(r"^(?P<verb>accend\w*|speg\w*|spent\w*)\s+(?P<target>.+)$")),
     ("pt", re.compile(r"^(?P<verb>deslig\w*|lig(?!ht)\w*|acend\w*)\s+(?P<target>.+)$")),
@@ -744,7 +745,7 @@ def _parse(text: str) -> QuickCommand | None:
         groups = match.groupdict()
         verb = groups.get("verb")
         if verb is None:
-            on = groups["state"] == "on"
+            on = groups["state"].startswith(("on", "encend", "prend"))
         else:
             on = not verb.startswith(("apag", "speg", "spent", "deslig"))
         return QuickCommand("power", _language(language, command), {"on": on, "target": groups["target"]})

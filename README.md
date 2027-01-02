@@ -169,6 +169,7 @@ values. This keeps one-off commands such as
 | `WAKE_LEARNING_ENABLED` | `0` (off). Needs `WAKE_CLIPS_ENABLED=1`. Logs the wake model's input features while it listens (not audio), runs the nightly job's live and shadow wake heads, and lets `reachy-wake-nightly` label and score each night and train once a week; the household checks clips and approves switches in the admin app. See [wake-learning.md](docs/features/wake-learning.md). |
 | `CONVERSATION_RECORD_ENABLED` | `0` (off). With the hybrid runtime, keeps a local record of each cloud conversation: how it started (the wake, the request as local STT heard it, the request clip, the room context sent), each user turn as the provider transcribed it, each reply with whether it was cut off and after how long, tool names, how it ended, and a WAV of the audio the provider was sent. Saved owner-only in `~/.local/share/reachy_mini_conversation_app/conversations/<date>/`. See [conversation-record.md](docs/features/conversation-record.md). |
 | `CONVERSATION_RECORD_KEEP_DAYS` | `14`. Days of conversation records kept before they are deleted (1–365). |
+| `WAKE_NAME_EAR` | `off`. Name ear: a small classifier on the local speech server that scores his name straight from the wake audio. `log` only notes its verdict in the wake records; `on` lets it decide acoustic wakes while he is awake, in place of the transcript check. Needs `LOCAL_STT_ENGINE=qwen` and a trained `wake-models/name-ear.npz` in the app's data folder (`NAME_EAR_MODEL` overrides the path, launcher only). See [name-ear.md](docs/features/name-ear.md). |
 | `WAKE_FEATURES_KEEP_DAYS` | `30`. Days of the wake feature log kept (about 9 MB per hour of listening). |
 | `WAKE_REMINDER_TIME` | `19:30`. When the admin app sends the daily wake-word reminder (clips to check, a new model to approve, a voice refresh), never in quiet hours; `off` stops it. |
 | `WAKE_TRAINER_PYTHON` | Unset. A Python with PyTorch and onnx that runs `scripts/wake_train.py` for the nightly job; without it the night labels and scores but trains nothing. |
@@ -215,6 +216,13 @@ With hybrid early connection, a completed request can get a soft local sound whi
 Set `HYBRID_WEBRTC_FAST_START=0` to disable the sound and wait for all routing hints again.
 On complete requests, fast start also ignores quiet room noise until speech, reply audio or three seconds.
 If soft interruptions go missing, set `HYBRID_WEBRTC_QUIET_OPENING=0` to disable just this filter.
+By default, the prior room transcript stays local until a live conversation opens.
+Opting in with `HYBRID_WEBRTC_EARLY_CONTEXT=1` sends it to OpenAI after wake confirmation,
+even if a local quick command handles the request. This requires continuous local transcription.
+Microphone and camera data still wait for that handover.
+If a WebRTC fast start goes silent, Luna can answer or ask for missing words.
+If Live still stays quiet, the Mac can speak the reply locally. The microphone pauses
+during local playback. Set `HYBRID_WEBRTC_SILENCE_RECOVERY=0` to disable this recovery.
 See [GPT Live provider](docs/features/openai-live-provider.md) for validation
 status, session limits and the separate voice/backend billing boundary.
 

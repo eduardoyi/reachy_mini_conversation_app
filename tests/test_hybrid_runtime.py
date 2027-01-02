@@ -7245,7 +7245,7 @@ async def test_announcement_open_on_reply_closes_quietly_on_silence() -> None:
 async def test_prewarm_waits_for_second_look_and_skips_unconfirmed_wake() -> None:
     """When second_look rejects a false wake, prewarm must never start the cloud provider."""
     runtime, _orig_handler, _acknowledged, _listening, _looked = _runtime_for_a_second_look(lambda _m, _n: False)
-    gated = GatedHandler()
+    gated = DuplexHandler()
     runtime._handler_factory = lambda: gated
     runtime._prewarm_connection = True
     router = AsyncMock(spec=ActivationRouter)
@@ -7254,6 +7254,7 @@ async def test_prewarm_waits_for_second_look_and_skips_unconfirmed_wake() -> Non
         assert not await asyncio.wait_for(runtime.activate("acoustic_wake"), timeout=3.0)
         router.route.assert_not_called()
         assert not gated.started.is_set()
+        assert not gated.prewarm_context
         assert runtime.mode is RuntimeMode.LOCAL_AMBIENT
     finally:
         await runtime.close()
@@ -7473,4 +7474,36 @@ async def test_webrtc_room_noise_stays_local_until_speech_or_timeout(
         await runtime.handle_frame(frame(100))
         assert handler.receive_frames[-1][1].item() == 100
     finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_webrtc_prewarm_only_shares_background_before_the_confirmed_wake(
+    enabled: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The provider gets prior conversation while the request is still being transcribed."""
+    monkeypatch.setattr(config.config, "HYBRID_WEBRTC_EARLY_CONTEXT", enabled)
+    handler = DuplexHandler()
+    runtime = _wake_request_runtime(handler, quick=AsyncMock(return_value=None), log=[], thinking=[])
+    finish = asyncio.Event()
+
+    async def transcribe(_frame: AudioFrame) -> str:
+        await finish.wait()
+        return "Why do cats purr?"
+
+    runtime._request_transcriber = transcribe
+    try:
+        activation = await _say_request(runtime)
+        await asyncio.wait_for(handler.started.wait(), 1)
+        assert not activation.done()
+        assert ("football" in handler.prewarm_context) == enabled
+        assert "Reachy" not in handler.prewarm_context
+        assert not handler.get_initial_context()
+        assert not handler.receive_frames
+        finish.set()
+        assert await activation
+        assert "football" in handler.get_initial_context()
+    finally:
+        finish.set()
         await runtime.close()

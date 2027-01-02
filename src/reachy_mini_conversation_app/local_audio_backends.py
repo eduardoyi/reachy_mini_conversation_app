@@ -115,25 +115,35 @@ class OpenAICompatibleLocalSTT:
 
     async def transcribe(self, audio: AudioFrame, *, model: str | None = None, language: str = "") -> str:
         """Send a bounded in-memory WAV request and return derived text only; ``language`` overrides the hint."""
+        request_data = {"model": model or self.model}
+        hint = _normalize_language(language) or self.language
+        if hint is not None:
+            request_data["language"] = hint
+        response_body = await self._post_audio(self.endpoint_url, audio, request_data)
+        return _parse_stt_response(response_body, max_text_chars=self.max_text_chars)
+
+    async def name_margin(self, audio: AudioFrame) -> float:
+        """Return how far the server's name ear scores ``audio`` over its threshold: 0 or more is Reachy's name."""
+        url = self.endpoint_url.removesuffix("/transcriptions") + "/name"
+        return _parse_name_margin(await self._post_audio(url, audio, {}))
+
+    async def _post_audio(self, url: str, audio: AudioFrame, request_data: dict[str, str]) -> bytes:
+        """Send ``audio`` as a bounded in-memory WAV and return the bounded response body."""
         wav_payload = _encode_wav(
             audio,
             target_sample_rate=self.target_sample_rate,
             max_audio_seconds=self.max_audio_seconds,
         )
-        request_data = {"model": model or self.model}
-        hint = _normalize_language(language) or self.language
-        if hint is not None:
-            request_data["language"] = hint
         request_files = {"file": ("audio.wav", wav_payload, "audio/wav")}
 
         client = httpx.AsyncClient(transport=self._transport, timeout=self.timeout_seconds, trust_env=False)
         try:
             async with client:
                 try:
-                    response_body = await asyncio.wait_for(
+                    return await asyncio.wait_for(
                         _request_transcription(
                             client,
-                            self.endpoint_url,
+                            url,
                             request_data,
                             request_files,
                             self.max_response_bytes,
@@ -156,7 +166,17 @@ class OpenAICompatibleLocalSTT:
             logger.info("Local STT request cancelled")
             raise
 
-        return _parse_stt_response(response_body, max_text_chars=self.max_text_chars)
+
+def _parse_name_margin(body: bytes) -> float:
+    """Return score minus threshold from the name ear's answer."""
+    try:
+        answer = json.loads(body)
+        margin = float(answer["score"]) - float(answer["threshold"])
+    except (ValueError, KeyError, TypeError) as error:
+        raise LocalSTTError("Name ear returned an invalid response") from error
+    if not math.isfinite(margin):
+        raise LocalSTTError("Name ear returned an invalid response")
+    return margin
 
 
 def _normalize_local_frame(frame: AudioFrame) -> tuple[int, NDArray[np.int16]]:

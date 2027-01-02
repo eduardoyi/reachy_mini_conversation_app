@@ -49,6 +49,7 @@ import argparse
 import contextlib
 import unicodedata
 from typing import Any, Protocol
+from pathlib import Path
 from collections.abc import Mapping, AsyncIterator
 
 
@@ -72,6 +73,8 @@ DEFAULT_NAME_HINT = "Reachy, Richie, Maribel"
 DEFAULT_ROOM_NAME_HINT = "Reachy, Maribel"
 # Qwen raises on clips this short (0.01 s background clips happen).
 MIN_CLIP_S = 0.1
+# What the name ear listens to: the last 3 s up to (or just after) the wake model's fire.
+NAME_EAR_SAMPLES = 3 * SAMPLE_RATE
 QWEN_LANGUAGE_NAMES = {"en": "English", "es": "Spanish", "it": "Italian", "pt": "Portuguese", "fr": "French"}
 
 
@@ -279,6 +282,88 @@ def load_engine(engine: str, whisper_model: str, qwen_model: str, languages: tup
     return transcriber
 
 
+class NameEar:
+    """Scores whether a clip holds Reachy's name, from a loaded Qwen model's encoder states and a small trained head.
+
+    No words are decoded. The head file (docs/features/name-ear.md) holds the encoder layer it reads, its weights
+    (one row per trained copy, whose scores are averaged) and the threshold at which a score counts as the name.
+    """
+
+    def __init__(self, session: Any, path: Path) -> None:
+        """Load the head for ``session``'s model and run it once."""
+        import numpy as np
+
+        with np.load(path, allow_pickle=False) as saved:
+            self._head = {key: saved[key] for key in saved.files}
+        if str(self._head["model"]) != session.model_id:
+            raise ValueError(f"the name ear was trained on {self._head['model']}")
+        self.threshold = float(self._head["threshold"])
+        self._layer = int(self._head["layer"])
+        self._encoder = session.model.audio_tower
+        self.score(np.zeros(NAME_EAR_SAMPLES, dtype=np.float32))
+
+    def _states(self, audio: Any) -> Any:
+        """Return the encoder's states after the head's layer (tokens x width), stopping there."""
+        import numpy as np
+        import mlx.core as mx
+        from mlx_qwen3_asr.audio import log_mel_spectrogram
+
+        encoder = self._encoder
+        chunk = encoder.config.n_window * 2
+        mel = log_mel_spectrogram(mx.array(audio))[:, : NAME_EAR_SAMPLES // 160].astype(mx.float16)
+        bins, chunks = mel.shape[0], mel.shape[1] // chunk
+        stem = encoder._apply_conv_stem(mel.reshape(bins, chunks, chunk).transpose(1, 0, 2)[..., None])
+        _, height, tokens, channels = stem.shape
+        states = encoder.conv_out(stem.transpose(0, 2, 3, 1).reshape(chunks, tokens, channels * height))
+        states = states + encoder.embed_positions(tokens).astype(states.dtype)
+        states = states.reshape(1, chunks * tokens, -1)
+        for layer in encoder.layers[: self._layer]:
+            states = layer(states, mask=None)
+        return np.array(states[0].astype(mx.float32))
+
+    def score(self, audio: Any) -> float:
+        """Score 16 kHz float audio: its last ``NAME_EAR_SAMPLES``, with silence before it when shorter."""
+        import numpy as np
+
+        window = np.zeros(NAME_EAR_SAMPLES, dtype=np.float32)
+        newest = np.asarray(audio, dtype=np.float32)[-NAME_EAR_SAMPLES:]
+        window[NAME_EAR_SAMPLES - newest.size :] = newest
+        return float(np.mean(head_scores(self._head, self._states(window))))
+
+
+def head_scores(head: Mapping[str, Any], states: Any) -> Any:
+    """Return each trained copy's score for encoder ``states`` (tokens x width); the trainer's network in numpy."""
+    import numpy as np
+
+    centred = states - states.mean(axis=-1, keepdims=True)
+    x = centred / np.sqrt(centred.var(axis=-1, keepdims=True) + 1e-5)
+    hidden = np.maximum(np.einsum("td,chd->cth", x, head["in_w"]) + head["in_b"][:, None] + head["pos"], 0)
+    reach = head["conv_w"].shape[-1] // 2
+    padded = np.pad(hidden, ((0, 0), (reach, reach), (0, 0)))
+    windows = np.lib.stride_tricks.sliding_window_view(padded, 2 * reach + 1, axis=1)
+    mixed = np.maximum(np.einsum("cthk,cohk->cto", windows, head["conv_w"]) + head["conv_b"][:, None], 0) + hidden
+    attention = np.einsum("cth,ch->ct", mixed, head["att_w"])
+    attention = np.exp(attention - attention.max(axis=1, keepdims=True))
+    attention /= attention.sum(axis=1, keepdims=True)
+    return np.einsum("ct,cth,ch->c", attention, mixed, head["out_w"]) + head["out_b"]
+
+
+def load_name_ear(path: str | None, transcriber: Engine) -> NameEar | None:
+    """Load the name ear beside ``transcriber``; None (the app then reads transcripts) without a file or Qwen."""
+    if not path:
+        return None
+    if not isinstance(transcriber, QwenTranscriber):
+        logger.warning("The name ear needs the Qwen engine; running without it")
+        return None
+    try:
+        ear = NameEar(transcriber.session, Path(path).expanduser())
+    except Exception as error:
+        logger.warning("Name ear could not load (%s: %s); running without it", type(error).__name__, error)
+        return None
+    logger.info("Name ear loaded, threshold %.2f", ear.threshold)
+    return ear
+
+
 class TurnLock:
     """Lets one clip use the model at a time; urgent clips go before every waiting background clip."""
 
@@ -309,7 +394,7 @@ class TurnLock:
                 self._changed.notify_all()
 
 
-def build_app(transcriber: Engine, request_transcriber: Engine | None = None) -> Any:
+def build_app(transcriber: Engine, request_transcriber: Engine | None = None, name_ear: NameEar | None = None) -> Any:
     """Return the FastAPI app; a request naming ``request_transcriber``'s model is transcribed with it."""
     from fastapi import FastAPI, Request, HTTPException
     from fastapi.responses import JSONResponse
@@ -351,6 +436,28 @@ def build_app(transcriber: Engine, request_transcriber: Engine | None = None) ->
         logger.info("Transcribed %s", " ".join(f"{key}={value}" for key, value in details.items()))
         return JSONResponse({"text": text})
 
+    @app.post("/v1/audio/name")
+    async def name(request: Request) -> JSONResponse:
+        """Score whether the clip ends with Reachy's name; 404 without a name ear."""
+        if name_ear is None:
+            raise HTTPException(status_code=404, detail="No name ear is loaded")
+        async with request.form() as form:
+            upload = form.get("file")
+            if upload is None or isinstance(upload, str):
+                raise HTTPException(status_code=422, detail="Expected an audio file upload")
+            audio_bytes = await upload.read()
+        queued_at = time.perf_counter()
+        async with lock.turn(urgent=True):
+            started = time.perf_counter()
+            try:
+                score = await asyncio.to_thread(lambda: name_ear.score(load_audio(audio_bytes)[0]))
+            except Exception as error:
+                logger.warning("Name ear failed: %s", type(error).__name__)
+                raise HTTPException(status_code=400, detail="Could not score the audio") from error
+        logger.info("Name ear score=%.2f waited_s=%.2f took_s=%.3f", score, started - queued_at,
+                    time.perf_counter() - started)  # fmt: skip
+        return JSONResponse({"score": score, "threshold": name_ear.threshold})
+
     return app
 
 
@@ -370,6 +477,7 @@ def main() -> None:
     parser.add_argument(
         "--qwen-request-model", default=DEFAULT_QWEN_REQUEST_MODEL, help="Qwen3-ASR model in place of --request-model"
     )
+    parser.add_argument("--name-ear", default=None, help="trained name ear (.npz) to score wakes with (Qwen only)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     engine = args.engine.strip().lower()
@@ -383,9 +491,12 @@ def main() -> None:
     if args.request_model and args.request_model != args.model:
         request_transcriber = load_engine(engine, args.request_model, args.qwen_request_model, languages, request_hint)
         logger.info("Requests to Reachy use %s", request_transcriber.model_id)
+    name_ear = load_name_ear(args.name_ear, transcriber)
     import uvicorn
 
-    uvicorn.run(build_app(transcriber, request_transcriber), host=args.host, port=args.port, log_level="warning")
+    uvicorn.run(
+        build_app(transcriber, request_transcriber, name_ear), host=args.host, port=args.port, log_level="warning"
+    )
 
 
 if __name__ == "__main__":
