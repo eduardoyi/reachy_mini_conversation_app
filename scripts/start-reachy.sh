@@ -34,6 +34,9 @@ env_file_value() {
 # Whisper loads if Qwen cannot). Read from .env when not set here.
 LOCAL_STT_ENGINE="${LOCAL_STT_ENGINE:-$(env_file_value LOCAL_STT_ENGINE)}"
 LOCAL_STT_ENGINE="${LOCAL_STT_ENGINE:-whisper}"
+# The trained name ear the speech server loads (Qwen only) when WAKE_NAME_EAR is log or on.
+WAKE_NAME_EAR="${WAKE_NAME_EAR:-$(env_file_value WAKE_NAME_EAR)}"
+NAME_EAR_MODEL="${NAME_EAR_MODEL:-${XDG_DATA_HOME:-$HOME/.local/share}/reachy_mini_conversation_app/wake-models/name-ear.npz}"
 # The camera's factory image is dark and flat: it keeps 60 fps, so it never exposes longer than
 # 1/60 s, and turns up the gain instead (lamp-lit room 2026-11-02: median 66 of 255). Exposure
 # priority 1 lets it drop frames to expose longer (same room: median 144), so no brightness lift
@@ -156,6 +159,7 @@ else
     echo "Starting local speech ($LOCAL_STT_ENGINE, for $WHISPER_MODEL) on port $WHISPER_PORT; log: $WHISPER_LOG"
     request_args=()
     [[ -n "$WHISPER_REQUEST_MODEL" ]] && request_args=(--request-model "$WHISPER_REQUEST_MODEL")
+    [[ "$WAKE_NAME_EAR" == "log" || "$WAKE_NAME_EAR" == "on" ]] && request_args+=(--name-ear "$NAME_EAR_MODEL")
     "$WHISPER_PYTHON" "$REPO_DIR/scripts/whisper_server.py" --host 127.0.0.1 --port "$WHISPER_PORT" \
       --engine "$LOCAL_STT_ENGINE" "${request_args[@]}" "$WHISPER_MODEL" >>"$WHISPER_LOG" 2>&1 &
   else

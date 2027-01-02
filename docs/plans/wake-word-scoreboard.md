@@ -386,6 +386,47 @@ Every variant fit the false-fire budget at its lowest threshold (0.2), so the bu
   off.
 - **Shared GPU.** Heavy jobs run during quiet hours.
 
+## Name ear (2027-01-02)
+
+A classifier that answers "is his name in this audio?" from the Qwen encoder's inner states, in place of looking for
+the name in a transcript ([name-ear.md](../features/name-ear.md)). Chosen by cross-validation by day on the other
+days; the sealed days (the fixed November test days and 12-19, 21, 23, 25, 27, 29 and 31) were looked at once, at the
+threshold already set (1.0).
+
+Three checks on the live heads' fires of the sealed days. "Replayed" is the transcript check of 2027-01-01 on
+uninterrupted audio from the saved clips; "live" is what happened at the time.
+
+| Fires | Live | Replayed | Name ear |
+|-------|------|----------|----------|
+| A person said it was his name | 6 of 27 | 19 of 27 | 20 of 27 |
+| A person said it was not | 8 of 33 | 5 of 33 | 0 of 33 |
+| Answered, name located by the speech model | 35 of 35 | 34 of 35 | 35 of 35 |
+| Answered, no name located, nobody spoke | 28 of 28 | 18 of 28 | 6 of 28 |
+| Told off or sent away, no name located | 12 of 12 | 4 of 12 | 2 of 12 |
+| Answered, name located, nobody spoke | 24 of 24 | 23 of 24 | 18 of 24 |
+| Nobody called, by the automatic labels | 0 of 6,773 | 0 of  | 16 of 6,773 |
+
+- With the other days added (ear scored out of fold), a person's answers give: calls 13, 34 and 38 of 51; not calls 12,
+  8 and 0 of 69.
+- **Over the same check on whole audio the ear mainly removes false wakes; most of the gain in calls comes from the
+  audio.** Of the 51 confirmed calls, 23 came within 3 s of an earlier fire: live passed 1, replayed 15, the ear 16. Of
+  the other 28: 12, 19 and 22. While a fire is checked the transcript check's window stops filling, so the next check
+  hears audio with a hole in it. The ear takes its audio from the clip buffer, which has none. Giving the transcript
+  check that audio is a cheap change worth testing on its own. Part of the gain is the checks added on 2026-12-20
+  and 2027-01-01, and part is chance: clips picked because one check failed look better to any second check.
+- Nameless wakes over the seven sealed December days, fires within 20 s merged: 5.9 a day live, 2.3 with the ear
+  (bootstrap by day: 0.4 to 8.7 fewer). Three of those days had nobody home and one day holds 12 of the ear's 16.
+- Counted by call rather than by fire, and including the calls no head fired on, 51 confirmed calls went from 15 to
+  24, none lost. Of 142 calls known only from the speech model, 82 became 80 (12 lost, 10 gained): no gain.
+- The step 5 target (96% of calls kept, 0.2% of non-calls passed) is not met: 74% of confirmed calls (55–87%), 0.24%.
+- One listen takes 35 ms, 65 ms after a pause and about 350 ms behind another clip. A fast transcript took 245 ms and
+  an accurate one 436 ms.
+
+Limits: people were mostly asked about clips the live check had turned away, so its real recall is higher than "live"
+shows. There are no labels by speaker. Forced scoring of the name against other words was not tried. A bigger speech
+model, synthetic voices and the wake model's own features gave nothing or did worse. A lower wake threshold would add
+about 2 calls a day at most.
+
 ## Progress log
 
 | Date | Update |
@@ -423,6 +464,7 @@ Every variant fit the false-fire budget at its lowest threshold (0.2), so the bu
 | 2026-12-01 | Re-fire rule deployed (17:58). On the mini `WAKE_TRAIN_WEEKDAY=2`: the first weekly training runs that night (Wednesday 2026-12-02, 02:15) on 7 kept days, then every Wednesday. |
 | 2026-12-20 | The second look dropped a real request (09:39, "¿cuál es la frase del día?") whose name and words the room transcript held. At Eduardo's request, a failed look no longer drops a wake when that transcript has the name and at least four words after it. Of 29 drops since 12-14 it would have kept 1 or 2 (one real, one probably false). Check the `second_look_overruled` records around 2026-12-27: were they real calls? |
 | 2026-12-20 | Asleep, "Richie" said alone twice (22:23) woke him and was then dropped by the second look: left to pick the language the models heard Chinese or nothing; told English, the accurate model heard "Richie." both times. At Eduardo's request each second-look window now gets that English listen. Replaying the 71 drops from 12-06 to 12-20 it kept 11 (5 sound like calls, 1 room talk, 5 unclear). Check `model=accurate_en` second looks around 2026-12-27 for false wakes. |
+| 2027-01-02 | Built the [name ear](../features/name-ear.md), off by default: as many confirmed calls as the transcript check on the same audio, with fewer false wakes. Numbers and limits under "Name ear". Next: log mode at home, and the transcript check on uninterrupted audio. |
 
 ## 2026-12-29
 

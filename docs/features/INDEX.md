@@ -29,6 +29,7 @@ the implementation.
 | Local audio backends | [local-audio-backends.md](local-audio-backends.md) | in-progress |
 | Simulator speaker output bypass | [simulator-speaker-output.md](simulator-speaker-output.md) | in-progress |
 | Local transcript wake word | [wake-word.md](wake-word.md) | in-progress |
+| Name ear (checks his name without a transcript) | [name-ear.md](name-ear.md) | in-progress: built 2027-01-02, off by default; not yet tried live |
 | Wake cue (antennas) | [wake-cue.md](wake-cue.md) | in-progress |
 | Wake clip capture | [wake-clip-capture.md](wake-clip-capture.md) | in-progress |
 | Conversation record | [conversation-record.md](conversation-record.md) | in-progress: built 2026-11-05, recording on the Mac mini |
