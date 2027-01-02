@@ -2875,6 +2875,24 @@ async def test_a_transcript_wake_the_check_could_not_hear_stands(tmp_path: Path)
 
 
 @pytest.mark.asyncio
+async def test_a_transcript_wake_whose_check_times_out_is_dropped(tmp_path: Path) -> None:
+    """A speech server too slow to check let false wakes through on 2027-01-02."""
+
+    async def request_model(audio: AudioFrame) -> str:
+        await asyncio.sleep(60)
+        return "Reachy, what time is it?"
+
+    runtime, handlers = _runtime_for_a_transcript_check(tmp_path, request_model)
+    runtime._WAKE_NAME_CHECK_TIMEOUT_S = 0.02
+    await _room_audio(runtime)
+
+    runtime.observe_local_transcript(TranscriptSegment("Reachy, what time is it?", 3, 4, 2))
+    await _eventually(lambda: _name_heard_outcomes(tmp_path) == ["woke", "rejected"])
+    assert not handlers
+    await runtime.close()
+
+
+@pytest.mark.asyncio
 async def test_bare_acoustic_wake_acknowledges_once_after_provider_readiness() -> None:
     """A bare acoustic activation speaks only after its provider is ready."""
     handler = FakeHandler()

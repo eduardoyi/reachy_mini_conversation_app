@@ -2998,7 +2998,10 @@ class HybridRuntime:
         return await self._drop_unconfirmed_wake(generation, asleep=asleep)
 
     async def _hear_name_accurately(self, pieces: list[tuple[int, NDArray[np.int16]]]) -> bool | None:
-        """Whether the request model hears the name in any of ``pieces``, in order; None when it could not run."""
+        """Whether the request model hears the name in any of ``pieces``, in order; None when it could not run.
+
+        Too slow an answer counts as no: on 2027-01-02 a starved speech server let every doubtful wake through.
+        """
         transcriber = self._request_transcriber
         if transcriber is None:
             return None
@@ -3007,6 +3010,9 @@ class HybridRuntime:
                 text = await asyncio.wait_for(transcriber(piece), self._WAKE_NAME_CHECK_TIMEOUT_S)
             except asyncio.CancelledError:
                 raise
+            except asyncio.TimeoutError:
+                logger.warning("Transcript wake check timed out")
+                return False
             except Exception as error:
                 logger.warning("Transcript wake check failed: %s", type(error).__name__)
                 return None

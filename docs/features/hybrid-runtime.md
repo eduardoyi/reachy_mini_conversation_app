@@ -1083,7 +1083,9 @@ before) if that missed. The verdict is recorded (`transcript_check` in the wake 
 ten) before any command runs or the conversation opens; while it waits for the request after "Reachy" alone, a
 doubted wake is dropped as soon as the verdict is back. A wake it heard no name in is dropped like a failed second
 look (`outcome: "rejected"`, `Transcript wake check did not hear the name; dropping the wake`); one it could not
-check stands. On trial 2026-11-09 to 11-11 it doubted 89 of 98: the 35 a person answered held 34 false wakes and one
+check (the speech server is down) stands. A check that takes over 4 s drops it too: on 2027-01-02, with the speech
+server short of memory, 3 of 11 such wakes stood on a timeout and none was clearly a call
+(`test_a_transcript_wake_whose_check_times_out_is_dropped`). On trial 2026-11-09 to 11-11 it doubted 89 of 98: the 35 a person answered held 34 false wakes and one
 call, which got through 23 s later by the wake model; of the rest, the ones followed by a real exchange were
 children playing along with a wake nobody asked for. Up to 15 a day of the dropped wakes still go into the clip
 check, so a call it drops shows up. Tests: `test_a_transcript_wake_has_the_accurate_model_check_its_audio`,
