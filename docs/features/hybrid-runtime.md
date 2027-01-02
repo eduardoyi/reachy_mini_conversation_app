@@ -1176,6 +1176,11 @@ with that language forced (`RequestTranscriber`, `transcribe_request(audio, lang
 "Request clip not in Latin script; transcribing again in es". Test:
 `test_an_answer_heard_in_another_script_is_transcribed_again_in_the_question_language`.
 
+A request after the wake has no such language: on 2027-01-02 "lights off" came back as "，来跑。" and went to the
+conversation. It is transcribed again in English, then Spanish, and the result counts only when it is a quick
+command, because a forced language makes up words for other speech. Otherwise the first text stands. Test:
+`test_a_request_heard_in_another_script_is_tried_again_as_a_command`.
+
 ### Voice messages — 2026-10-29
 
 `record_message(touches)` runs inside a quick command's `after` step: it plays `local_speech.beep()` through

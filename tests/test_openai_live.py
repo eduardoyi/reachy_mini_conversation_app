@@ -1046,7 +1046,7 @@ async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utteranc
         if any(
             ev.get("type") == "session.thinking.append"
             and ev.get("delegation_id") == "stray-2"
-            and "already completed" in str(ev.get("content"))
+            and "nothing ran now" in str(ev.get("content"))
             for ev in peer.sent
         ):
             break
@@ -1054,7 +1054,7 @@ async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utteranc
     assert any(
         ev.get("type") == "session.thinking.append"
         and ev.get("delegation_id") == "stray-2"
-        and "already completed" in str(ev.get("content"))
+        and "nothing ran now" in str(ev.get("content"))
         for ev in peer.sent
     )
     assert not any(
@@ -1071,7 +1071,7 @@ async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utteranc
     )
     await _wait_until(lambda: len(backend.calls) == 2)
     _, second_context = backend.calls[1]
-    assert any("Completed backend action" in turn.text and "phrase answer" in turn.text for turn in second_context)
+    assert any("Backend reply to" in turn.text and "phrase answer" in turn.text for turn in second_context)
     await _stop(handler, startup)
 
 
@@ -1407,6 +1407,38 @@ async def test_silent_webrtc_opening_runs_once_and_blocks_late_audio_and_tools(
         peer.push_audio.assert_not_called()
         assert handler.output_queue.qsize() == 1
         assert isinstance(handler.output_queue.get_nowait(), tuple)
+    finally:
+        await handler.shutdown()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("offered", [True, False])
+async def test_an_offered_answer_after_the_opening_runs_and_a_repeat_claims_nothing(
+    offered: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On 2027-01-02 "lights off" was offered after a question, dropped as a repeat, and he said it was done."""
+    backend = FakeBackend("¿Cómo? ¿Me lo dices otra vez?")
+    handler, peer, _ = await _opening_handler(monkeypatch, backend)
+
+    async def delegate(key: str) -> str:
+        await handler._handle_event(
+            {"type": "session.delegation.created", "delegation": {"id": key, "target": "client"}}
+        )
+        await _wait_until(lambda: any(ev.get("delegation_id") == key and ev.get("content") for ev in peer.sent))
+        return next(str(ev["content"]) for ev in peer.sent if ev.get("delegation_id") == key and ev.get("content"))
+
+    try:
+        turn = asyncio.create_task(handler.say("，来跑。"))
+        await _wait_until(lambda: bool(peer.sent))
+        await delegate("opening")
+        handler._handle_pcm_output(np.full(480, 2000, dtype=np.int16))
+        await turn
+        if offered:
+            await handler.offer_missed_answer("Apaga las luces.")
+        note = await delegate("next")
+        assert [call[0] for call in backend.calls] == ["，来跑。"] + ["Apaga las luces."] * offered
+        if not offered:
+            assert "nothing ran now" in note and "¿Cómo?" in note and "completed" not in note.lower()
     finally:
         await handler.shutdown()
 

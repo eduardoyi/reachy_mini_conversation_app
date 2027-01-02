@@ -33,6 +33,7 @@ from reachy_mini_conversation_app.local_speech import SAMPLE_RATE as SPEECH_SAMP
 from reachy_mini_conversation_app.local_speech import beep
 from reachy_mini_conversation_app.local_actions import LocalActionStatus, LocalActionExecutor
 from reachy_mini_conversation_app.missed_answer import MissedAnswerWatch
+from reachy_mini_conversation_app.quick_commands import parse as parse_quick_command
 from reachy_mini_conversation_app.whatsapp_calls import CALL_SAMPLE_RATE
 from reachy_mini_conversation_app.ambient_context import (
     TranscriptSegment,
@@ -2503,15 +2504,24 @@ class HybridRuntime:
                     task.cancel()
 
     async def _hear_request(self, audio: AudioFrame, language: str = "") -> str:
-        """Transcribe a request with the accurate model, again in ``language`` when it comes back in another script."""
+        """Transcribe a request with the accurate model, and again when it comes back in another script.
+
+        An answer is heard again in the question's ``language``. Without one, English and Spanish are tried and
+        count only as a quick command: forced onto other speech, they make up words.
+        """
         transcriber = self._request_transcriber
         if transcriber is None:
             return ""
         text = await asyncio.wait_for(transcriber(audio), self._REQUEST_CLIP_STT_TIMEOUT_S)
-        if language and isinstance(text, str) and not is_mostly_latin(text):
-            logger.info("Request clip not in Latin script; transcribing again in %s", language)
-            text = await asyncio.wait_for(transcriber(audio, language=language), self._REQUEST_CLIP_STT_TIMEOUT_S)
-        return text if isinstance(text, str) else ""
+        if not isinstance(text, str) or is_mostly_latin(text):
+            return text if isinstance(text, str) else ""
+        for forced in (language,) if language else ("en", "es"):
+            logger.info("Request clip not in Latin script; transcribing again in %s", forced)
+            again = await asyncio.wait_for(transcriber(audio, language=forced), self._REQUEST_CLIP_STT_TIMEOUT_S)
+            request = request_after_wake(again) or request_after_misheard_wake(again) or again
+            if language or parse_quick_command(request) is not None:
+                return again
+        return text
 
     async def _request_in_wake_audio(self, wake_audio: tuple[int, NDArray[np.int16]]) -> str:
         """Return the wake audio's text if something follows the name in it ("" otherwise, or on failure)."""
