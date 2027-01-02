@@ -35,6 +35,11 @@ OFFICIAL33_ASSETS = {
 }
 
 
+# How close to firing (as a share of its threshold) a head must come for the name ear to be asked. On 2027-01-02 a
+# plain call scored 0.88 against 0.90 and was ignored; the ear was sure of it. Replayed on 14 days of saved clips,
+# 0.75 raw against 0.90 caught as many missed calls as 0.60 but one, for a third of the looks (docs/features/name-ear.md).
+NEAR_FIRE_SHARE: Final[float] = 0.83
+
 # A wake word lasts well under 3 s; one fire per head per 3 s.
 COOLDOWN_SAMPLES = 48000
 
@@ -73,6 +78,7 @@ class OpenWakeWordDetector:
         shadow_heads: dict[str, float] | None = None,
         frame_source: Callable[[], NDArray[np.float32]] | None = None,
         frame_observer: Callable[[NDArray[np.float32]], None] | None = None,
+        report_near: bool = False,
     ) -> None:
         """Use a prepared model and bounded PCM state; observers get each 80 ms score, near misses and shadow fires.
 
@@ -81,6 +87,7 @@ class OpenWakeWordDetector:
         ``shadow_heads`` maps heads that never wake Reachy alone to the threshold at which their fires are
         reported; over it, one also carries an extra head that is at least ``AGREED_EXTRA_SCORE`` sure.
         ``frame_observer`` gets the model's newest 96 input features (from ``frame_source``) every 80 ms.
+        ``report_near`` also returns detections marked ``near`` from ``NEAR_FIRE_SHARE`` of the threshold up.
         """
         if not math.isfinite(threshold) or not 0 < threshold <= 1:
             raise ValueError("Wake threshold must be in (0, 1]")
@@ -99,6 +106,8 @@ class OpenWakeWordDetector:
         self._pending = b""
         self._samples = 0
         self._last_detection_sample = -COOLDOWN_SAMPLES
+        self._report_near = report_near
+        self._last_near_sample = -COOLDOWN_SAMPLES
         self._last_shadow_samples = dict.fromkeys(self._shadow_heads, -COOLDOWN_SAMPLES)
         self._active_head = ""
         self._rearmed = False
@@ -128,6 +137,7 @@ class OpenWakeWordDetector:
         shadow_head: Path | None = None,
         shadow_threshold: float = 0.8,
         frame_observer: Callable[[NDArray[np.float32]], None] | None = None,
+        report_near: bool = False,
     ) -> "OpenWakeWordDetector":
         """Load only the frozen local assets, failing before any inference on mismatch.
 
@@ -191,12 +201,16 @@ class OpenWakeWordDetector:
             shadow_heads=shadow_heads,
             frame_source=frame_source,
             frame_observer=frame_observer,
+            report_near=report_near,
         )
 
     def process_audio(
         self, audio: bytes, sample_rate: int, *, observed_at: float | None = None
     ) -> WakeWordDetection | None:
-        """Consume mono PCM16 in bounded 80ms windows at the configured threshold and a 3s cooldown."""
+        """Consume mono PCM16 in bounded 80ms windows at the configured threshold and a 3s cooldown.
+
+        A near fire (``report_near``) has its own 3 s cooldown, and a real fire in the same audio replaces it.
+        """
         if sample_rate <= 0 or sample_rate % 25 or len(audio) % 2 or len(audio) > sample_rate * 10:
             raise ValueError("Expected at most five seconds of mono PCM16 at a positive sample rate divisible by 25")
         if observed_at is not None and not math.isfinite(observed_at):
@@ -253,6 +267,14 @@ class OpenWakeWordDetector:
                 self._rearmed = False
             self._active_head = head if score >= self._threshold else ""
             if score < self._threshold:
+                if (
+                    self._report_near
+                    and detection is None
+                    and score >= NEAR_FIRE_SHARE * self._threshold
+                    and instant - max(self._last_near_sample, self._last_detection_sample) >= COOLDOWN_SAMPLES
+                ):
+                    self._last_near_sample = instant
+                    detection = self._detection(score, head, prediction, observed_at, near=True)
                 continue
             if instant - self._last_detection_sample < COOLDOWN_SAMPLES:
                 self._suppressed += 1
@@ -265,20 +287,35 @@ class OpenWakeWordDetector:
                 logger.info("Acoustic wake detected score=%.2f threshold=%.2f head=%s", score, self._threshold, head)
             else:
                 logger.info("Acoustic wake detected score=%.2f threshold=%.2f", score, self._threshold)
-            detection = detection or WakeWordDetection(
-                wake_word="Reachy",
-                remaining_text="",
-                first_word_retained=False,
-                wake_word_is_first_word=False,
-                source="acoustic",
-                detected_at=time.monotonic() if observed_at is None else observed_at,
-                latency_seconds=None,
-                score=score,
-                head=head,
-                head_scores=tuple((name, round(raw, 4)) for name, raw in prediction.items()),
-                agreement=agreement,
-            )
+            if detection is None or detection.near:
+                detection = self._detection(score, head, prediction, observed_at, agreement=agreement)
         return detection
+
+    @staticmethod
+    def _detection(
+        score: float,
+        head: str,
+        prediction: dict[str, float],
+        observed_at: float | None,
+        *,
+        agreement: Literal["", "sure", "weak"] = "",
+        near: bool = False,
+    ) -> WakeWordDetection:
+        """Describe one fire, or a near one."""
+        return WakeWordDetection(
+            wake_word="Reachy",
+            remaining_text="",
+            first_word_retained=False,
+            wake_word_is_first_word=False,
+            source="acoustic",
+            detected_at=time.monotonic() if observed_at is None else observed_at,
+            latency_seconds=None,
+            score=score,
+            head=head,
+            head_scores=tuple((name, round(raw, 4)) for name, raw in prediction.items()),
+            agreement=agreement,
+            near=near,
+        )
 
     def _track_shadow_fires(self, prediction: dict[str, float], instant: int) -> None:
         """Report each shadow head crossing its threshold, at most once per cooldown; it never wakes Reachy."""
@@ -321,6 +358,7 @@ class OpenWakeWordDetector:
         self._samples = 0
         self._sample_rate = None
         self._last_detection_sample = -COOLDOWN_SAMPLES
+        self._last_near_sample = -COOLDOWN_SAMPLES
         self._last_shadow_samples = dict.fromkeys(self._shadow_heads, -COOLDOWN_SAMPLES)
         self._active_head = ""
         self._rearmed = False

@@ -95,7 +95,7 @@ Regression tests for steps 0 and 1 in `tests/test_hybrid_runtime.py` and the aud
 | 2027-01-01 | Eduardo restarted Richie. Probed decision models with synthetic data only, one prompt, not tuned. Text (20 transcripts, 8 of them garbled or unsupported commands): Gemini Decision 2 18/20 right at a median 110 ms, OpenAI Decisions (`gpt-6-luna`, no audio input) 14/20 at 169 ms; on those 8, 8 and 5. Gemini's two errors were harmless-sounding sentences taken as commands, one at 0.89 confidence. Audio (210 clips, macOS voices, median 288 ms, p90 454 ms): right command at 0.5 confidence 36/38 quiet, 30/38 with TV speech 10 dB below, 19/38 at 3 dB; it acted on some negated commands. Name heard 40/50, 36/50 and 14/50, no false names in 60. Not suitable as the name check, which would also send rejected room audio to the cloud about 970 times a day. |
 - **2027-01-02, first use:** "Lights off" failed twice. The call missed the wake head by a hair (raw 0.88, needs
   0.90; the name ear scores it 2.93), the repeat was transcribed as Chinese, and the silent-opening guard then dropped
-  the next request while he said it was done. The last two are fixed; letting the ear decide near misses is open.
+  the next request while he said it was done. The last two are fixed; the ear can now decide near misses (`WAKE_NEAR_FIRES`, off by default).
 - **2027-01-02:** Three deployments overnight. Live: lamps reached together (0.09 s against 1.5 s, on the hub), levels in
   words, a sound when a request goes to GPT-Live, a faster WebRTC opening, quiet room noise kept out of it, recovery of
   silent openings (26 of 120 synthetic requests to 0) and the name ear. Dropped after replay on saved clips: ending a

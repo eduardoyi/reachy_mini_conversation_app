@@ -870,6 +870,7 @@ def run(
             shadow_head=shadow_head,
             shadow_threshold=shadow_threshold,
             frame_observer=feature_log.add if feature_log is not None else None,
+            report_near=config.WAKE_NAME_EAR == "on" and config.WAKE_NEAR_FIRES,
         )
         logger.info(
             "Supervised official33 acoustic wake enabled; threshold=%.2f cooldown=3s",

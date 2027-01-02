@@ -36,6 +36,7 @@ class WakeWordDetection:
     head_scores: tuple[tuple[str, float], ...] = ()  # every head's raw score at the detection
     # Live and shadow head: "sure", both over their own thresholds; "weak", it took the two together to fire.
     agreement: Literal["", "sure", "weak"] = ""
+    near: bool = False  # a score just under the threshold: no wake unless the name ear hears the name
 
     @property
     def command_text(self) -> str:

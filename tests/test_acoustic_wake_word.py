@@ -489,6 +489,30 @@ def test_a_shadow_head_reports_its_fires_but_never_wakes() -> None:
     assert events[0].scores == {"reachy-official33": 0.0, "reachy-richi": 0.95}
 
 
+@pytest.mark.parametrize(
+    ("scores", "report", "reported"),
+    [
+        ([(0.0, 0.88)], True, [True]),
+        ([(0.0, 0.88)], False, []),
+        ([(0.0, 0.70)], True, []),
+        ([(0.48, 0.0)], True, [True]),
+        ([(0.0, 0.88), (0.0, 0.0), (0.0, 0.89)], True, [True]),  # its own cooldown
+        ([(0.0, 0.88), (0.0, 0.95)], True, [True, False]),  # never in the way of a real fire
+        ([(0.0, 0.95), (0.0, 0.88)], True, [False]),
+    ],
+)
+def test_a_score_just_under_the_threshold_is_reported_as_near(
+    scores: list[tuple[float, float]], report: bool, reported: list[bool]
+) -> None:
+    """Each head is judged on its own threshold; 0.9 for the extra head and 0.5 for the main one."""
+    detector = acoustic_wake_word.OpenWakeWordDetector(
+        TwoHeadWakeModel(scores), threshold=0.5, head_scales={"reachy-richi": 0.5 / 0.9}, report_near=report
+    )
+    frame = _pcm16(np.zeros(FRAME_SAMPLES, dtype=np.int16))
+    found = [detector.process_audio(frame, 16_000) for _ in scores]
+    assert [detection.near for detection in found if detection is not None] == reported
+
+
 class ThreeHeadWakeModel:
     """The main, live and shadow heads on one frame each."""
 
