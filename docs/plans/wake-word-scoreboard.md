@@ -404,7 +404,7 @@ uninterrupted audio from the saved clips; "live" is what happened at the time.
 | Answered, no name located, nobody spoke | 28 of 28 | 18 of 28 | 6 of 28 |
 | Told off or sent away, no name located | 12 of 12 | 4 of 12 | 2 of 12 |
 | Answered, name located, nobody spoke | 24 of 24 | 23 of 24 | 18 of 24 |
-| Nobody called, by the automatic labels | 0 of 6,773 | 0 of  | 16 of 6,773 |
+| Nobody called, by the automatic labels | 0 of 6,773 | 0 of 120 | 16 of 6,773 |
 
 - With the other days added (ear scored out of fold), a person's answers give: calls 13, 34 and 38 of 51; not calls 12,
   8 and 0 of 69.
