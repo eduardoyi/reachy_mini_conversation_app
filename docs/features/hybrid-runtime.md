@@ -1275,7 +1275,11 @@ See the [noise comparison and gate](../plans/response-latency.md#room-noise).
 
 With no text, the microphone may have heard speech while the session was connecting. WebRTC cannot
 replay it. Drop the backlog and send the usual brief acknowledgment through the live text path so the
-mic stays open. For partial text, see [GPT Live](openai-live-provider.md) for the reminder.
+mic stays open. For partial and complete text, [GPT Live](openai-live-provider.md#silent-openings)
+owns the first reply. With `HYBRID_WEBRTC_SILENCE_RECOVERY=1` (default), it waits for
+continuations up to five seconds from handover, then asks Luna if Live has stayed silent.
+Only local fallback playback pauses the provider microphone, including a 350 ms echo margin.
+See the [matched trials and checks](../plans/response-latency.md#silent-openings).
 Set `HYBRID_WEBRTC_FAST_START=0` to restore the previous routing wait and wake behavior.
 
 `tests/test_hybrid_runtime.py` covers routing completion and cancellation, rejected wakes, stale and

@@ -361,6 +361,7 @@ remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ +5 dB �
   2.5 s, the turn runs through Luna. With `HYBRID_WEBRTC_FAST_START=1` (default), a prewarmed WebRTC
   session waits 2 s instead. Audible RTP counts even before the transcript arrives. Silent packets do not.
   A late delegation cannot take the timed-out direct turn. No speculative tools run.
+  The first prewarmed turn uses [silence recovery](#silent-openings) by default. On the older path,
   Live can echo the original text as a fresh input transcript. For three seconds after fallback,
   a matching delegation (ignoring trailing spaces and sentence punctuation) gets a notice that
   Luna is handling it. Reply audio or a new direct turn clears this check. Different words still
@@ -375,9 +376,8 @@ remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ +5 dB �
 - **Opening after a wake (2027-01-01).** [HybridRuntime](hybrid-runtime.md#webrtc-wake-handover)
   uses ready hints, can play a short local cue and sends a bare wake as an acknowledgment request even if
   the microphone heard speech before readiness. For a capped clip, `seed_live_utterance` leaves the mic live
-  and, after 2.5 s without audio, a transcript or delegation, asks Live once to answer or clarify if the
-  speaker has stopped. The seed remains available to a late delegation. No automatic action is taken from
-  a possibly unfinished command. With fast start off, the seed gets no reminder.
+  for continuations. With silence recovery disabled, after 2.5 s without audio, transcript or delegation
+  it asks Live once to answer or clarify. With fast start off, the seed gets no reminder.
   Tests in `tests/test_openai_live.py` cover silence, input, audio before text, delegation, cancellation,
   prewarm privacy and late delegation. See [measurements and checks](../plans/response-latency.md#webrtc-wakes).
 - **Missed answers.** `offer_missed_answer()` hands Live what was said after its question when it did not react; see
@@ -406,3 +406,35 @@ remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ +5 dB �
   streamed, and `session.close` → `session.closed` completed cleanly.
 - **Still pending:** Mac mini deployment, video-encoding CPU load on the Mac mini, living-room conversation
   quality, tool delegation in live speech, and physical Reachy speaker echo in full duplex.
+
+
+## Silent openings
+
+`HYBRID_WEBRTC_SILENCE_RECOVERY=1` (default) applies to the first injected request on a
+prewarmed WebRTC fast start. It does not start a session, release media or change wake
+confirmation. Set it to 0 for the former partial-turn reminder and direct-turn timeout.
+
+- `OpenAILiveHandler` gives Live 2.5 seconds for a capped clip or 2 seconds for a direct turn.
+  Only audible PCM or a client delegation takes the turn. New input words defer fallback until
+  900 ms after the last words, up to 5 seconds from handover. This bounds the wait to start Luna,
+  not network response time. A long pause or late transcription can still cause interruption.
+- The first delegation or timeout claims the opening before awaiting Luna. Later delegations
+  get quiet status. Luna gets the original request and the conversation including continuing
+  words. For capped or extended requests it is told to clarify incomplete requests and never
+  use possible TV speech to authorize actions. This instruction is a model safeguard, not
+  independent speaker identification.
+- Live gets the result and 2.4 seconds to speak. In parallel `local_speech.offline_reply`
+  renders up to 300 characters with macOS `say` over stdin, using a temporary WAV and no
+  phrase cache. An empty or long answer gets a short repeat request in the inferred language.
+  If system speech is unavailable, an empty reply gets one Live repeat prompt. A tone is
+  the final fallback without a working local voice. A Live lead-in counts as speech even if
+  the answer later stalls.
+- Local playback suppresses late remote audio and assistant text until fresh user words or
+  a new injected turn. It pauses microphone upload for playback plus 350 ms, so interruptions
+  can be missed. Shutdown cancels pending recovery. A new transcript after playback can also
+  be background speech. The system cannot guarantee exactly-once behavior across new turns.
+
+`tests/test_openai_live.py` covers direct and capped timeouts, continuation and TV limits,
+late delegations, voice selection, no system voice, microphone isolation, cancellation,
+shutdown and opt-out. `tests/test_local_speech.py` checks silent WAV rejection. See
+[matched trials and validation commands](../plans/response-latency.md#silent-openings).

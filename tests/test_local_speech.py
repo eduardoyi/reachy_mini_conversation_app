@@ -110,3 +110,10 @@ async def test_a_cached_phrase_plays_without_the_silence_around_it(tmp_path: Pat
     assert first.size == padded.size  # the first time plays as it streams
     assert second.size == voice.size + 2 * margin
     assert np.count_nonzero(second) == voice.size
+
+
+@pytest.mark.asyncio
+async def test_offline_reply_rejects_silent_system_audio(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A silent WAV must not disarm the last audible cue."""
+    monkeypatch.setattr(local_speech, "_say", lambda text, language: np.zeros(480, dtype=np.int16))
+    assert not (await local_speech.offline_reply("Please repeat", "en")).size

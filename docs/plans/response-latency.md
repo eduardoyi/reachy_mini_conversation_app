@@ -303,3 +303,74 @@ With `REACHY_MINI_SKIP_DOTENV=1` and the virtual environment active:
 2027-01-02 privacy decision. Early room text is opt-in. Confirmed local commands keep prior
 room speech local by default. Instructions, memory and tool names already travel in the
 confirmed session setup. No timing evidence supports moving late identity or routing notes.
+
+## Silent openings
+
+2027-01-02 · Local comparison only. Keep the existing endpoint and prewarm boundaries.
+Give a silent first request to Luna once, then render the result locally if Live still
+doesn't speak. Accept fewer silent turns only with no extra overlap on continuations
+and no repeated tool actions. The rollback is `HYBRID_WEBRTC_SILENCE_RECOVERY=0`.
+See [the provider contract](../features/openai-live-provider.md#silent-openings).
+No added dependency. The pilot had a local reply at 10.03 s when synthesis started
+after Live's grace period, so the two now run together.
+
+### Matched synthetic comparison
+
+Two simultaneous processes ran the same temporary harness with recovery off and on,
+five sessions per process, early room text off. Each used HybridRuntime, GPT-Live 1.2
+over WebRTC with generated video, long synthetic instructions and room text, and Luna
+with two inert tools returning 21 °C or three parcels. Real clip timing and VAD, preset
+local transcripts and no household media. Each arm ran 120 complete requests, half
+capped, half direct, split evenly by English/Spanish and chat/tool. Each noise condition
+had 40 requests. The TV was synthetic speech at −31 dBFS, babble used six voices
+at −41 dBFS each and pink noise was −43 dBFS. Separately ran 12 capped continuations
+at two levels and 12 incomplete commands. These used scripted seed text independent
+of the clip audio. This tests the handover, not local recognition accuracy.
+
+Measure first emitted voice from handover, excluding the wake cue, observing 11 s.
+Percentiles include voiced trials only. Review separated bursts for repeated answers
+and check logged fake tool names and counts. This cannot detect every late reply,
+physical echo, playback failure or speech cut short. The live comparison predates
+the last changes to bind delegation ownership at scheduling, give normal delegations
+the same incomplete-request guidance, mute local playback on the uplink, and cover
+empty or failed voice paths. Those changes received offline tests.
+
+| Requests per arm | Off median / p90 (s) | On median / p90 (s) | Silent off → on at 10 and 11 s | Local voice on |
+|---|---|---|---|---|
+| All 120 | 3.67 / 4.76 | 4.30 / 6.32 | 26 → 0 | 20 |
+| Capped 60 | 3.32 / 5.67 | 4.35 / 6.39 | 13 → 0 | 9 |
+| Direct 60 | 4.15 / 4.64 | 4.27 / 5.68 | 13 → 0 | 11 |
+| TV 40 | 4.34 / 6.06 | 5.71 / 7.39 | 24 → 0 | 20 |
+| Babble 40 | 3.07 / 4.73 | 3.42 / 4.51 | 1 → 0 | 0 |
+| Pink noise 40 | 3.80 / 4.70 | 3.92 / 4.66 | 1 → 0 | 0 |
+| English chat 30 | 2.98 / 4.21 | 3.99 / 6.06 | 7 → 0 | 8 |
+| Spanish chat 30 | 3.09 / 4.15 | 3.70 / 5.61 | 6 → 0 | 6 |
+| English tool 30 | 4.46 / 6.40 | 4.57 / 6.34 | 6 → 0 | 3 |
+| Spanish tool 30 | 3.85 / 5.22 | 4.37 / 6.12 | 7 → 0 | 3 |
+
+On the 94 voiced pairs the median rose from 3.67 to 4.00 s and p90 from 4.76 to
+4.98 s. Luna ran 73 → 117 times across all 120. Missed tools fell from 12 to 0
+of 60. No wrong or repeated tool, double answer evident in separated bursts, or
+mixed local and Live playback observed. Keep recovery on for reliability despite
+the added time and backend cost. Next measure how often a Live lead-in fails to
+deliver the result, and whether waiting a little longer on clean audio saves Luna calls.
+
+Both arms spoke over 0/12 continuations (median / p90 5.97 / 6.14 → 5.91 / 6.05 s).
+In 8/12 recovery trials Luna started before the scripted audio ended. A gap between
+transcript deltas can look like the end, so the final words may be missing even
+when playback waits. Both arms asked for clarification on 12/12 incomplete commands
+without calling a tool (3.96 / 4.07 → 4.55 / 4.91 s). No silent cases remained in
+the recovery arm across 144 trials. Including pilots, 320 synthetic sessions cost
+an estimated $5.00 for WebRTC plus Luna, about $5.4 total at repository rates.
+No account billing check, robot test or deployment.
+
+### Recovery checks on 2027-01-02
+
+With `REACHY_MINI_SKIP_DOTENV=1`, the following passed.
+
+- `pytest tests/test_openai_live.py tests/test_local_speech.py -q -k 'opening or webrtc_prewarm or offline_reply or during_recovery'` passed 13 tests.
+- `ruff check . --fix && ruff format . && mypy --pretty --show-error-codes` passed (209 source files).
+- The three [full pytest groups](#local-checks-on-2027-01-01) passed 457, 993 and 2,562 tests
+  (4,012 passed, four opt-in skips and 13 warnings).
+- In-process assertions checked both flags at startup, after overrides and after removing
+  overrides with `refresh_runtime_config_from_env()`. `git diff --check` passed.

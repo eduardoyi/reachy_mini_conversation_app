@@ -14,6 +14,7 @@ import asyncio
 import hashlib
 import logging
 import tempfile
+import subprocess
 from typing import Any, Final
 from pathlib import Path
 from collections.abc import AsyncIterator
@@ -197,7 +198,6 @@ def _say(text: str, language: str) -> NDArray[np.int16]:
     """Speak with macOS ``say`` into 24 kHz PCM16 (empty elsewhere or on failure)."""
     if sys.platform != "darwin":
         return np.zeros(0, dtype=np.int16)
-    import subprocess
 
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "reply.wav"
@@ -206,9 +206,17 @@ def _say(text: str, language: str) -> NDArray[np.int16]:
         if voice:
             command += ["-v", voice]
         try:
-            subprocess.run([*command, text], check=True, capture_output=True, timeout=10)
+            subprocess.run(command, input=text.encode("utf-8"), check=True, capture_output=True, timeout=10)
             with wave.open(str(path), "rb") as reader:
                 return _pcm16(reader.readframes(reader.getnframes()))
         except (OSError, subprocess.SubprocessError, wave.Error) as error:
             logger.warning("Local voice failed: %s", type(error).__name__)
             return np.zeros(0, dtype=np.int16)
+
+
+async def offline_reply(text: str, language: str) -> NDArray[np.int16]:
+    """Render a one-off answer locally, without a network request or phrase cache."""
+    pcm = await asyncio.to_thread(_say, text, language)
+    if not np.any(np.abs(pcm.astype(np.int32)) > SILENCE_LEVEL):
+        return np.zeros(0, dtype=np.int16)
+    return _trim_silence(pcm)

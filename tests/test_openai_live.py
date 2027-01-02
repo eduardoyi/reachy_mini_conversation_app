@@ -1015,6 +1015,7 @@ async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utteranc
     assert sent.count("room context before wake") == sent.count("Late routing hint") == 1
 
     # Noisy-room handover seeds GPT-Live and records a user transcript so immediate delegation succeeds.
+    monkeypatch.setattr(openai_live, "offline_reply", AsyncMock(return_value=np.zeros(0, dtype=np.int16)))
     seed = asyncio.create_task(handler.seed_live_utterance("¿cuál es la frase del día? ruido de fondo"))
     await _wait_until(lambda: any(ev["type"] == "session.commentary.append" for ev in peer.sent))
     assert any(
@@ -1060,6 +1061,7 @@ async def test_webrtc_prewarm_holds_media_until_release_and_seeds_noisy_utteranc
         ev.get("type") == "session.commentary.append" and ev.get("delegation_id") == "stray-2" for ev in peer.sent
     )
 
+    handler._handle_pcm_output(np.full(480, 2000, dtype=np.int16))
     # A subsequent real delegation sees the completed outcome in backend context so Luna won't re-run it.
     peer.push(
         {"type": "session.input_transcript.delta", "delta": "now check weather", "start_ms": 1200, "end_ms": 1400}
@@ -1354,5 +1356,154 @@ async def test_live_echo_of_a_fallback_request_does_not_repeat_the_tool(
         )
         await _wait_until(lambda: any(e.get("delegation_id") == "echo" and e.get("content") for e in peer.sent))
         assert len(backend.calls) == (1 if repeat == "echo" else 2)
+    finally:
+        await handler.shutdown()
+
+
+async def _opening_handler(
+    monkeypatch: pytest.MonkeyPatch, backend: FakeBackend
+) -> tuple[OpenAILiveHandler, FakePeer, AsyncMock]:
+    peer = FakePeer()
+    handler = _handler(FakeSocket(), backend, monkeypatch=monkeypatch)
+    handler.connection = handler._peer = peer
+    handler._session_ready = True
+    handler.hold_context()
+    handler.release_context()
+    await handler._complete_session_activation()
+    monkeypatch.setattr(openai_live, "_DIRECT_TURN_WAIT_S", 0.02)
+    monkeypatch.setattr(openai_live, "_PREWARMED_TURN_WAIT_S", 0.02)
+    monkeypatch.setattr(openai_live, "_WORD_SETTLE_S", 0.04)
+    monkeypatch.setattr(openai_live, "_OPENING_LIMIT_S", 0.08)
+    monkeypatch.setattr(openai_live, "_RESULT_AUDIO_WAIT_S", 0.01)
+    voice = AsyncMock(return_value=np.full(2400, 1200, dtype=np.int16))
+    monkeypatch.setattr(openai_live, "offline_reply", voice)
+    return handler, peer, voice
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("seeded", [True, False])
+async def test_silent_webrtc_opening_runs_once_and_blocks_late_audio_and_tools(
+    seeded: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A late delegation cannot repeat a fallback, even while the backend is busy."""
+    gate = asyncio.Event()
+    backend = FakeBackend("Hay tres paquetes.", gate=gate)
+    handler, peer, voice = await _opening_handler(monkeypatch, backend)
+    ask = handler.seed_live_utterance if seeded else handler.say
+    try:
+        turn = asyncio.create_task(ask("¿Cuántos paquetes hay en la puerta?"))
+        await asyncio.wait_for(backend.started.wait(), 1)
+        for key in ("late", "later"):
+            await handler._handle_event(
+                {"type": "session.delegation.created", "delegation": {"id": key, "target": "client"}}
+            )
+            await _wait_until(lambda: any(ev.get("delegation_id") == key and ev.get("content") for ev in peer.sent))
+            gate.set()
+            await turn
+        assert len(backend.calls) == 1
+        voice.assert_awaited_once_with("Hay tres paquetes.", "es")
+        handler._handle_pcm_output(np.full(480, 2000, dtype=np.int16))
+        await handler.receive((24000, np.full(480, 2000, dtype=np.int16)))
+        peer.push_audio.assert_not_called()
+        assert handler.output_queue.qsize() == 1
+        assert isinstance(handler.output_queue.get_nowait(), tuple)
+    finally:
+        await handler.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_seeded_opening_waits_for_words_but_tv_cannot_delay_it_forever(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The continuation stays in untrusted context and cannot authorize an action by itself."""
+    backend = FakeBackend("")
+    handler, peer, voice = await _opening_handler(monkeypatch, backend)
+    try:
+        turn = asyncio.create_task(handler.seed_live_utterance("Could you turn on the"))
+        await _wait_until(lambda: bool(peer.sent))
+        await handler._handle_event({"type": "session.input_transcript.delta", "delta": " kitchen"})
+        await asyncio.sleep(0.025)
+        assert not backend.calls
+
+        async def television() -> None:
+            while not backend.started.is_set():
+                await handler._handle_event({"type": "session.input_transcript.delta", "delta": " buy now"})
+                await asyncio.sleep(0.01)
+
+        await asyncio.wait_for(television(), 0.5)
+        await turn
+        [(request, context)] = backend.calls
+        assert "Never guess an action" in request and "Could you turn on the" in request
+        assert "buy now" not in request
+        assert any("kitchen buy now" in item.text for item in context)
+        voice.assert_awaited_once_with("Sorry, could you say that again?", "en")
+    finally:
+        await handler.shutdown()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reaction", ["audio", "shutdown", "cancel", "disabled"])
+async def test_seeded_opening_abandons_recovery_on_reaction_or_close(
+    reaction: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A superseded or disabled opening never starts another tool or voice."""
+    backend = FakeBackend()
+    handler, peer, voice = await _opening_handler(monkeypatch, backend)
+    monkeypatch.setattr(config.config, "HYBRID_WEBRTC_SILENCE_RECOVERY", reaction != "disabled")
+    try:
+        turn = asyncio.create_task(handler.seed_live_utterance("Check the door"))
+        await _wait_until(lambda: bool(peer.sent))
+        if reaction == "shutdown":
+            await handler.shutdown()
+        elif reaction == "cancel":
+            turn.cancel()
+        elif reaction == "audio":
+            handler._handle_pcm_output(np.full(480, 2000, dtype=np.int16))
+        await asyncio.gather(turn, return_exceptions=True)
+        assert not backend.calls
+        voice.assert_not_awaited()
+    finally:
+        await handler.shutdown()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reacts", [True, False])
+async def test_empty_opening_delegation_without_system_voice(monkeypatch: pytest.MonkeyPatch, reacts: bool) -> None:
+    """Ask Live for a repeat in Spanish, with an audible cue if it too is silent."""
+    backend = FakeBackend("")
+    handler, peer, voice = await _opening_handler(monkeypatch, backend)
+    voice.return_value = np.zeros(0, dtype=np.int16)
+    try:
+        turn = asyncio.create_task(handler.seed_live_utterance("¿Puedes mirar el"))
+        await _wait_until(lambda: any(ev["type"] == "session.commentary.append" for ev in peer.sent))
+        await handler._handle_event(
+            {"type": "session.delegation.created", "delegation": {"id": "empty", "target": "client"}}
+        )
+        await _wait_until(lambda: any(ev.get("content") == "Perdón, ¿puedes repetirlo?" for ev in peer.sent))
+        if reacts:
+            handler._handle_pcm_output(np.full(480, 2200, dtype=np.int16))
+        await turn
+        await asyncio.sleep(0.03)
+        assert len(backend.calls) == 1
+        assert handler.output_queue.qsize() == 1
+        _, frame = handler.output_queue.get_nowait()
+        assert np.any(frame) and (frame.size == 480) == reacts
+    finally:
+        await handler.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_live_speaking_during_recovery_cancels_the_local_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Real audio before Luna finishes rules out a second commentary or local voice."""
+    gate = asyncio.Event()
+    backend = FakeBackend("Three.", gate=gate)
+    handler, peer, voice = await _opening_handler(monkeypatch, backend)
+    try:
+        turn = asyncio.create_task(handler.say("How many packages?"))
+        await asyncio.wait_for(backend.started.wait(), 1)
+        handler._handle_pcm_output(np.full(480, 2000, dtype=np.int16))
+        gate.set()
+        await turn
+        assert handler.output_queue.qsize() == 1
+        assert sum(ev["type"] == "session.commentary.append" for ev in peer.sent) == 1
+        voice.assert_not_awaited()
     finally:
         await handler.shutdown()
