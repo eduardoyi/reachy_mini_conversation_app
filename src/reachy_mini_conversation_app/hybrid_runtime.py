@@ -4670,6 +4670,9 @@ class HybridRuntime:
             self._clips_fed_at = now
             self._wake_clips.feed(pcm, frame[0], ambient=mode is RuntimeMode.LOCAL_AMBIENT)
         if mode is not RuntimeMode.LOCAL_AMBIENT:
+            # Kept while a fire is checked too: the next check heard audio with that second missing, and passed only
+            # 1 of 23 real calls repeated within 3 s (2026-12).
+            self._keep_wake_window(pcm, frame[0])
             return
         try:
             if self._acoustic_stream_epoch != epoch:
@@ -4729,13 +4732,7 @@ class HybridRuntime:
                     self._wake_score = detection.score
                     self._wake_agreement = detection.agreement
                     if self._name_ear is not None and window.size:
-                        # The clip buffer also holds what was said while an earlier fire was checked.
-                        recent = self._wake_clips.recent(self._NAME_EAR_S) if self._wake_clips is not None else None
-                        self._name_ear_audio = (
-                            (recent[0], np.frombuffer(recent[1], dtype="<i2").copy())
-                            if recent is not None
-                            else (rate, window[-int(rate * self._NAME_EAR_S) :])
-                        )
+                        self._name_ear_audio = (rate, window[-int(rate * self._NAME_EAR_S) :])
             # Activate in its own task: awaiting it here would stall this worker, so frames after the wake
             # (the spoken request) would not reach local STT until activation finished.
             task = asyncio.create_task(self.activate("acoustic_wake"), name="hybrid-acoustic-activation")
