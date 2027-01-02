@@ -43,7 +43,7 @@ from reachy_mini_conversation_app.wake_learning.feature_log import WakeFeatureLo
 
 if TYPE_CHECKING:
     from reachy_mini_conversation_app.console import LocalStream
-    from reachy_mini_conversation_app.hybrid_runtime import HybridRuntime, RequestTranscriber
+    from reachy_mini_conversation_app.hybrid_runtime import NameEar, HybridRuntime, RequestTranscriber
     from reachy_mini_conversation_app.tools.core_tools import ToolDependencies
     from reachy_mini_conversation_app.conversation_handler import ConversationHandler
 
@@ -1106,6 +1106,7 @@ def run(
         local_processor: AmbientContextProcessor | None = None
         request_transcriber: RequestTranscriber | None = None
         name_check_transcriber: Callable[[Any], Awaitable[str]] | None = None
+        name_ear: NameEar | None = None
         if config.LOCAL_STT_BASE_URL is not None:
             context_strategy = (
                 AmbientContextStrategy.CONTINUOUS_TRANSCRIPT
@@ -1124,6 +1125,8 @@ def run(
                 request_transcriber = local_stt.transcribe_request
                 # The ambient model checks the name in the wake audio first; the request model is the second try.
                 name_check_transcriber = local_stt.transcribe
+                if config.WAKE_NAME_EAR != "off":
+                    name_ear = local_stt.name_margin
             context_processor = AmbientContextProcessor(
                 vad=RmsEnergyVAD(threshold=config.LOCAL_VAD_RMS_THRESHOLD),
                 stt=local_stt,
@@ -1255,6 +1258,8 @@ def run(
             speaking_callback=getattr(movement_manager, "set_speaking", None),
             request_transcriber=request_transcriber,
             name_check_transcriber=name_check_transcriber,
+            name_ear=name_ear,
+            name_ear_decides=config.WAKE_NAME_EAR == "on",
             game_transcriber=game_transcriber,
             listening_observer=on_listening,
             # The thinking tilt starts when the speaker stops, not when Gemini hears the request again.

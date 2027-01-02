@@ -1054,6 +1054,10 @@ at home (12-18 to 12-21, 12-28 to 01-01), English alone kept 21, among them "Thi
 problema"; both kept 8, nearly all a clear "Richie". It also kept 9 of the 10 likely missed calls English alone found,
 and English alone kept none of 172 from six days with the house empty. The wake record has `heard_by: "languages"`.
 
+**Name ear (2027-01-02, off by default).** With `WAKE_NAME_EAR=on` a classifier on the speech server decides an
+acoustic wake while he is awake, and the checks above are skipped; with `log` it is only noted in the wake record
+(`ear`, `ear_margins`, `ear_s`). Without an answer from it the checks above decide. See [name-ear.md](name-ear.md).
+
 **Missed answers (2027-01-01).** He asked whether to turn the light on, was answered on the heels of his own voice,
 and GPT-Live neither transcribed it nor replied. 27 synthetic sessions (pauses, overlap, his echo in the microphone)
 never reproduced it, so the runtime watches instead (`missed_answer.MissedAnswerWatch`): after a question, speech that

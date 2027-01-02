@@ -152,6 +152,7 @@ HYBRID_AMBIENT_BUFFER_SECONDS_ENV = "HYBRID_AMBIENT_BUFFER_SECONDS"
 LOCAL_CONTEXT_STRATEGY_ENV = "LOCAL_CONTEXT_STRATEGY"
 LOCAL_STT_BASE_URL_ENV = "LOCAL_STT_BASE_URL"
 LOCAL_STT_MODEL_ENV = "LOCAL_STT_MODEL"
+WAKE_NAME_EAR_ENV = "WAKE_NAME_EAR"
 LOCAL_STT_TIMEOUT_SECONDS_ENV = "LOCAL_STT_TIMEOUT_SECONDS"
 LOCAL_STT_LATIN_ONLY_ENV = "LOCAL_STT_LATIN_ONLY"
 LOCAL_VAD_RMS_THRESHOLD_ENV = "LOCAL_VAD_RMS_THRESHOLD"
@@ -617,6 +618,16 @@ def resolve_local_context_strategy() -> str:
     return candidate
 
 
+def resolve_wake_name_ear() -> str:
+    """Return whether the name ear is ``off``, only noted in the wake records (``log``) or decides wakes (``on``)."""
+    candidate = (os.getenv(WAKE_NAME_EAR_ENV) or "").strip().lower()
+    if candidate in {"off", "log", "on"}:
+        return candidate
+    if candidate:
+        logger.warning("Ignoring invalid %s=%r; using off.", WAKE_NAME_EAR_ENV, candidate)
+    return "off"
+
+
 def resolve_local_stt_base_url() -> str | None:
     """Return an explicitly configured local STT endpoint."""
     return (os.getenv(LOCAL_STT_BASE_URL_ENV) or "").strip() or None
@@ -907,6 +918,7 @@ class Config:
     # Wake learning (needs wake clips): log the wake model's input features all day, run the household head the
     # nightly job made live and its shadow head (docs/features/wake-learning.md).
     WAKE_LEARNING_ENABLED = _env_flag("WAKE_LEARNING_ENABLED", default=False)
+    WAKE_NAME_EAR = resolve_wake_name_ear()
     WAKE_FEATURES_KEEP_DAYS = _bounded_int("WAKE_FEATURES_KEEP_DAYS", 30, 1, 365)
     # Keep a local record (text and audio) of each cloud conversation; deleted after the keep period
     # (docs/features/conversation-record.md).
@@ -1211,6 +1223,7 @@ def refresh_runtime_config_from_env() -> None:
     config.WAKE_CLIPS_ENABLED = _env_flag("WAKE_CLIPS_ENABLED", default=False)
     config.WAKE_CLIPS_KEEP_DAYS = _bounded_int("WAKE_CLIPS_KEEP_DAYS", 14, 1, 365)
     config.WAKE_LEARNING_ENABLED = _env_flag("WAKE_LEARNING_ENABLED", default=False)
+    config.WAKE_NAME_EAR = resolve_wake_name_ear()
     config.WAKE_FEATURES_KEEP_DAYS = _bounded_int("WAKE_FEATURES_KEEP_DAYS", 30, 1, 365)
     config.CONVERSATION_RECORD_ENABLED = _env_flag("CONVERSATION_RECORD_ENABLED", default=False)
     config.CONVERSATION_RECORD_KEEP_DAYS = _bounded_int("CONVERSATION_RECORD_KEEP_DAYS", 14, 1, 365)

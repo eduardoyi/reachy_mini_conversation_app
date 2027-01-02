@@ -87,6 +87,9 @@ class RequestTranscriber(Protocol):
         ...
 
 
+# The local speech server's name ear: how far the audio's score is over the threshold (0 or more is the name).
+NameEar = Callable[[AudioFrame], Awaitable[float]]
+
 # A cloud model for game answers (scribe_stt.ScribeTranscriber): the clip and the words the game expects.
 GameTranscriber = Callable[[AudioFrame, Sequence[str]], Awaitable[str]]
 
@@ -582,6 +585,7 @@ class HybridRuntime:
     _SECOND_LOOK_WINDOWS = ((2.5, 0.4), (4.0, 0.8))  # (s before the fire, s after)
     # The wake window holds the widest of those; the audio after the fire comes from the request clip.
     _WAKE_LEAD_S = 4.0
+    _NAME_EAR_S = 3.0  # what the name ear listens to, up to the fire
     # Each window gets one more listen from the accurate model told the speech is English (_hear_name_in_english).
     # The audio after the fire normally arrives at once; without it within this much more, the wake stands.
     _SECOND_LOOK_WAIT_S = 1.0
@@ -709,6 +713,8 @@ class HybridRuntime:
         speaking_callback: Callable[[bool], None] | None = None,
         request_transcriber: RequestTranscriber | None = None,
         name_check_transcriber: Callable[[AudioFrame], Awaitable[str]] | None = None,
+        name_ear: NameEar | None = None,
+        name_ear_decides: bool = False,
         game_transcriber: GameTranscriber | None = None,
         listening_observer: Callable[[bool], Awaitable[None]] | None = None,
         thinking_observer: Callable[[bool], None] | None = None,
@@ -788,6 +794,10 @@ class HybridRuntime:
         self._request_transcriber = request_transcriber
         # Checks the name in the wake audio first (the fast ambient model); the request model is the second try.
         self._name_check_transcriber = name_check_transcriber
+        # Scores the name in the wake audio without transcribing it; only noted in the wake's record unless it decides.
+        self._name_ear = name_ear
+        self._name_ear_decides = name_ear_decides
+        self._name_ear_audio: AudioFrame | None = None
         # Hears a game's awaited answers (Scribe v2, in the cloud), biased toward the words the game expects;
         # the request model hears them when it fails. Nothing else goes to it.
         self._game_transcriber = game_transcriber
@@ -1742,12 +1752,26 @@ class HybridRuntime:
             # A sure wake model and a voice stood in for the name Whisper missed: Reachy stays still until the
             # request shows it was for him. On 2026-10-29 a TV programme opened two conversations this way.
             trusted_unnamed = False
+            ear_audio, self._name_ear_audio = self._name_ear_audio, None
+            ear_heard: bool | None = None  # None: no name ear, or it does not decide this wake
+            if wake_audio is not None and ear_audio is not None:
+                ear_task = asyncio.create_task(
+                    self._name_ear_hears(ear_audio, generation, wake_event), name=f"hybrid-name-ear-{generation}"
+                )
+                self._local_event_tasks.add(ear_task)
+                ear_task.add_done_callback(self._local_event_tasks.discard)
+                if self._name_ear_decides and not asleep:
+                    ear_heard = await ear_task
             if wake_audio is not None:
                 since_rejected = self._clock() - self._rejected_at if self._rejected_at is not None else None
                 refire = since_rejected is not None and since_rejected <= self._REFIRE_S
                 heard_by: list[str] = []
                 second_look = None
-                if wake_agreement == "weak":
+                if ear_heard is not None:
+                    heard = ear_heard
+                    if heard:
+                        heard_by.append("ear")
+                elif wake_agreement == "weak":
                     heard = await self._name_heard_by_both_models(wake_audio, asleep=asleep, generation=generation)
                     if heard:
                         heard_by.append("both")
@@ -1760,11 +1784,13 @@ class HybridRuntime:
                         accurate_only=refire,
                         heard_by=heard_by,
                     )
-                if not heard and wake_agreement == "sure" and not asleep:
+                if not heard and ear_heard is None and wake_agreement == "sure" and not asleep:
                     heard = await self._name_heard_in_each_language(wake_audio)
                     if heard:
                         heard_by.append("languages")
-                trusted_unnamed = not heard and self._trusted_voice_wake(wake_audio, wake_score, asleep=asleep)
+                trusted_unnamed = (
+                    not heard and ear_heard is None and self._trusted_voice_wake(wake_audio, wake_score, asleep=asleep)
+                )
                 # How much audio the check had, which model heard the name and how soon after a rejected fire:
                 # enough to measure window rules on real wakes, which replayed clips do not reproduce.
                 checked: dict[str, object] = {"window_s": round(wake_audio[1].size / wake_audio[0], 2)}
@@ -2868,6 +2894,41 @@ class HybridRuntime:
             if not pending:
                 return True
         return False
+
+    async def _name_ear_hears(self, audio: AudioFrame, generation: int, wake_event: str | None) -> bool | None:
+        """Whether the name ear hears the name at the fire, or 0.4 s later; None when it could not listen.
+
+        ``audio`` ends at the fire. The second listen is for a name the wake model fired in the middle of.
+        """
+        if self._name_ear is None:
+            return None
+        started = self._clock()
+        margins: list[float] = []
+        try:
+            margins.append(await asyncio.wait_for(self._name_ear(audio), self._WAKE_NAME_CHECK_TIMEOUT_S))
+            if margins[0] < 0:
+                rest = await self._audio_after_fire(
+                    audio[0], self._WAKE_NAME_REST_S, generation, wait_s=self._WAKE_NAME_REST_WAIT_S
+                )
+                if rest is not None:
+                    longer = np.concatenate([audio_to_mono_int16(audio[1]), rest])
+                    margins.append(
+                        await asyncio.wait_for(self._name_ear((audio[0], longer)), self._WAKE_NAME_CHECK_TIMEOUT_S)
+                    )
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            logger.warning("Name ear failed: %s", type(error).__name__)
+            return None
+        heard = max(margins) >= 0
+        logger.info("Name ear heard=%s margin=%.2f looks=%d", heard, max(margins), len(margins))
+        self._note_wake(
+            wake_event,
+            ear=heard,
+            ear_margins=[round(margin, 2) for margin in margins],
+            ear_s=round(self._clock() - started, 2),
+        )
+        return heard
 
     async def _name_heard_in_each_language(self, audio: tuple[int, NDArray[np.int16]]) -> bool:
         """Whether the accurate model hears the name told the audio is English, and again told it is Spanish.
@@ -4667,6 +4728,14 @@ class HybridRuntime:
                     self._wake_lead_audio = (rate, window) if window.size else None
                     self._wake_score = detection.score
                     self._wake_agreement = detection.agreement
+                    if self._name_ear is not None and window.size:
+                        # The clip buffer also holds what was said while an earlier fire was checked.
+                        recent = self._wake_clips.recent(self._NAME_EAR_S) if self._wake_clips is not None else None
+                        self._name_ear_audio = (
+                            (recent[0], np.frombuffer(recent[1], dtype="<i2").copy())
+                            if recent is not None
+                            else (rate, window[-int(rate * self._NAME_EAR_S) :])
+                        )
             # Activate in its own task: awaiting it here would stall this worker, so frames after the wake
             # (the spoken request) would not reach local STT until activation finished.
             task = asyncio.create_task(self.activate("acoustic_wake"), name="hybrid-acoustic-activation")
