@@ -324,6 +324,24 @@ def test_talk_with_a_light_in_it_is_no_level_or_switch(text: str) -> None:
     assert parse(text) is None
 
 
+@pytest.mark.parametrize(
+    ("text", "whole"),
+    [
+        ("turn off the lights", True),
+        ("what time is it", True),
+        ("pause", True),
+        ("play some jazz", False),
+        ("call grandma", False),
+        ("turn off the", False),
+        ("tell me about the moon", False),
+    ],
+)
+def test_only_commands_with_nothing_left_to_say_are_whole(text: str, whole: bool) -> None:
+    """A song, a person or a place may still be coming."""
+    runner, _, _ = _runner()
+    assert runner.is_whole_command(text) is whole
+
+
 @pytest.mark.asyncio
 async def test_a_device_list_target_changes_each_device() -> None:
     """Saying "the lamps" sets both lamps by name."""

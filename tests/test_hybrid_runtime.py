@@ -4357,6 +4357,43 @@ async def test_acoustic_wake_transcribes_the_whole_request_as_one_clip() -> None
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("said", "whole"), [("turn off the lights", True), ("turn off the", False)])
+async def test_a_whole_command_ends_the_clip_while_the_television_goes_on(said: str, whole: bool) -> None:
+    """The caller stopped but the room is over the speech threshold: only a whole command need not wait for the cap."""
+
+    async def quick(_text: str) -> _QuickReply | None:
+        return _QuickReply(None)
+
+    async def transcribe_request(_frame: AudioFrame) -> str:
+        return said
+
+    processor = _processor_with_open_wake_segment("Reachy")
+    runtime = HybridRuntime(
+        FakeHandler,
+        context_processor=processor,
+        local_processing_close_callback=processor.close,
+        quick_commands=quick,
+        whole_command=lambda text: text == "turn off the lights",
+        request_transcriber=transcribe_request,
+        wake_followup_timeout_s=0.2,
+    )
+    runtime.set_capture_barrier_provider(lambda: 1)
+    try:
+        activation = asyncio.create_task(runtime.activate("acoustic_wake"))
+        await wait_until(lambda: runtime.mode is RuntimeMode.LOCAL_COMMAND)
+        voice = np.full(1_600, 6_000, dtype=np.int16)
+        television = np.full(1_600, 1_000, dtype=np.int16)
+        for sequence, audio in enumerate([voice] * 10 + [television] * 10, start=2):
+            await runtime.handle_frame((16_000, audio), capture_sequence=sequence)
+        done, _ = await asyncio.wait({activation}, timeout=1.0)
+        assert bool(done) is whole
+    finally:
+        await runtime.close()
+        activation.cancel()
+        await asyncio.gather(activation, return_exceptions=True)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("whole_request", "to_gemini"), [(True, True), (False, False)])
 async def test_a_request_cut_off_mid_sentence_goes_to_gemini_when_its_command_needs_every_word(
     whole_request: bool, to_gemini: bool

@@ -1335,6 +1335,19 @@ class QuickCommands:
                 return routine
         return None
 
+    def is_whole_command(self, text: str) -> bool:
+        """Return whether ``text`` is a routine or a command that words said next would seldom change.
+
+        What to play, search, call or write may still be coming, so those commands never count.
+        """
+        if self._routine_for(text) is not None:
+            return True
+        command = parse(text)
+        if command is None or command.kind not in _FIRST_SENTENCE_KINDS | {"time", "date"}:
+            return False
+        target = command.args.get("target")
+        return target is None or any(target_tokens(target))  # "turn off the" names nothing yet
+
     async def _run_routine(self, routine: Any, text: str) -> QuickReply:
         """Run a lights routine ("movie mode"); silent when it works, like any light change."""
         phrase = strip_politeness(normalize(text))
