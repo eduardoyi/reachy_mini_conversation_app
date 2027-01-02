@@ -153,6 +153,7 @@ LOCAL_CONTEXT_STRATEGY_ENV = "LOCAL_CONTEXT_STRATEGY"
 LOCAL_STT_BASE_URL_ENV = "LOCAL_STT_BASE_URL"
 LOCAL_STT_MODEL_ENV = "LOCAL_STT_MODEL"
 WAKE_NAME_EAR_ENV = "WAKE_NAME_EAR"
+WAKE_NEAR_FIRES_ENV = "WAKE_NEAR_FIRES"
 LOCAL_STT_TIMEOUT_SECONDS_ENV = "LOCAL_STT_TIMEOUT_SECONDS"
 LOCAL_STT_LATIN_ONLY_ENV = "LOCAL_STT_LATIN_ONLY"
 LOCAL_VAD_RMS_THRESHOLD_ENV = "LOCAL_VAD_RMS_THRESHOLD"
@@ -919,6 +920,7 @@ class Config:
     # nightly job made live and its shadow head (docs/features/wake-learning.md).
     WAKE_LEARNING_ENABLED = _env_flag("WAKE_LEARNING_ENABLED", default=False)
     WAKE_NAME_EAR = resolve_wake_name_ear()
+    WAKE_NEAR_FIRES = _env_flag(WAKE_NEAR_FIRES_ENV, default=False)
     WAKE_FEATURES_KEEP_DAYS = _bounded_int("WAKE_FEATURES_KEEP_DAYS", 30, 1, 365)
     # Keep a local record (text and audio) of each cloud conversation; deleted after the keep period
     # (docs/features/conversation-record.md).
@@ -1224,6 +1226,7 @@ def refresh_runtime_config_from_env() -> None:
     config.WAKE_CLIPS_KEEP_DAYS = _bounded_int("WAKE_CLIPS_KEEP_DAYS", 14, 1, 365)
     config.WAKE_LEARNING_ENABLED = _env_flag("WAKE_LEARNING_ENABLED", default=False)
     config.WAKE_NAME_EAR = resolve_wake_name_ear()
+    config.WAKE_NEAR_FIRES = _env_flag(WAKE_NEAR_FIRES_ENV, default=False)
     config.WAKE_FEATURES_KEEP_DAYS = _bounded_int("WAKE_FEATURES_KEEP_DAYS", 30, 1, 365)
     config.CONVERSATION_RECORD_ENABLED = _env_flag("CONVERSATION_RECORD_ENABLED", default=False)
     config.CONVERSATION_RECORD_KEEP_DAYS = _bounded_int("CONVERSATION_RECORD_KEEP_DAYS", 14, 1, 365)

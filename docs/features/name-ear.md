@@ -25,6 +25,11 @@ wakes.
   shortcut are skipped for it. Asleep, the transcript check still decides, because there the name must lead the
   sentence, which the ear cannot tell; the ear is only noted.
 
+`WAKE_NEAR_FIRES=1` (off by default, needs `WAKE_NAME_EAR=on`) also asks the ear about **near fires**: awake, when a
+waking head reaches 83% of its threshold without firing. The ear listens there and 0.4 and 0.8 s later, and wakes him
+at 1.5 over its own threshold, where a real fire needs 0. Anything less stays silent, and a real fire in between takes
+over.
+
 If the ear cannot answer (no file, another speech engine, a server error, a timeout), the transcript check decides as
 it does today.
 
@@ -57,6 +62,8 @@ The second listen exists because the wake model sometimes fires before the name 
 | Endpoint | `POST /v1/audio/name` | Multipart `file`; returns `{"score", "threshold"}`; 404 with no ear loaded; goes before background clips |
 | Client | `local_audio_backends.OpenAICompatibleLocalSTT.name_margin` | Score minus threshold; 0 or more is the name |
 | Decision | `hybrid_runtime._name_ear_hears`, `_run_activation` | The two listens, the record, and the fallback |
+| Near fires | `OpenWakeWordDetector(report_near=…)`, `NEAR_FIRE_SHARE`, `WakeWordDetection.near`, `hybrid_runtime._check_near_fire` | Reported at most every 3 s; the wake record has `near: true` |
+| Setting | `config.WAKE_NEAR_FIRES` | Flag, default off |
 | Setting | `config.WAKE_NAME_EAR`, `scripts/start-reachy.sh` | `off`, `log` or `on`; the launcher passes the file only for `log` and `on` |
 | Model file | `wake-models/name-ear.npz` in the app's data folder (`NAME_EAR_MODEL` overrides) | Never in git: it is trained on household audio |
 
@@ -70,6 +77,18 @@ start to the verdict). With `on`, `heard_by` is `"ear"`.
 
 See "Name ear" in the [scoreboard plan](../plans/wake-word-scoreboard.md) for the numbers, their sizes and their
 limits.
+
+Near fires, replayed on 14 days of saved clips with ears that had not seen the day scored (2027-01-02). "Calls" are the
+23 confirmed ones no head fired on; the wide count accepts a near fire up to 3 s before the marked moment.
+
+| Raw score asked from | Ear score needed | Calls, strict / wide | Added false wakes a day (95%) | Asked a day |
+|---|---|---|---|---|
+| 0.60 | 2.5 | 4 / 8 | 0.50 (0.06–1.80) | 2,516 |
+| **0.75** | **2.5** | **4 / 7** | **0.53 (0.06–1.91)** | **874** |
+| 0.85 | 2.5 | 2 / 5 | 0.54 (0.07–1.96) | 264 |
+
+None woke on the 284 clips a person had marked as not his name. Only about a third of near fires had usable audio, so
+the daily rates are extrapolated, and the two added passes may be real calls.
 
 ## Extension guide
 
@@ -103,4 +122,5 @@ pytest tests/test_name_ear.py -q
 
 | Date | Change |
 |------|--------|
+| 2027-01-02 | Near fires (`WAKE_NEAR_FIRES`), off by default. |
 | 2027-01-02 | Built, off by default. |

@@ -26,7 +26,11 @@ from reachy_mini_conversation_app.config import (
 from reachy_mini_conversation_app.ambient import AmbientAudioBuffer
 from reachy_mini_conversation_app.intercom import INTERCOM_SAMPLE_RATE, chime
 from reachy_mini_conversation_app.streaming import AdditionalOutputs, audio_to_mono_int16
-from reachy_mini_conversation_app.wake_word import AcousticWakeWordDetector, TranscriptWakeWordDetector
+from reachy_mini_conversation_app.wake_word import (
+    WakeWordDetection,
+    AcousticWakeWordDetector,
+    TranscriptWakeWordDetector,
+)
 from reachy_mini_conversation_app.games.base import UNCLEAR_ANSWER
 from reachy_mini_conversation_app.wake_clips import NAME_HEARD_MARGIN_S, NAME_HEARD_MAX_SECONDS, WakeClipRecorder
 from reachy_mini_conversation_app.local_speech import SAMPLE_RATE as SPEECH_SAMPLE_RATE
@@ -586,6 +590,9 @@ class HybridRuntime:
     # The wake window holds the widest of those; the audio after the fire comes from the request clip.
     _WAKE_LEAD_S = 4.0
     _NAME_EAR_S = 3.0  # what the name ear listens to, up to the fire
+    # A near fire: three listens 0.4 s apart, and how far over its own threshold the ear must be to wake him.
+    _NEAR_FIRE_LOOKS = 3
+    _NEAR_FIRE_MARGIN = 1.5
     # Each window gets one more listen from the accurate model told the speech is English (_hear_name_in_english).
     # The audio after the fire normally arrives at once; without it within this much more, the wake stands.
     _SECOND_LOOK_WAIT_S = 1.0
@@ -2991,7 +2998,10 @@ class HybridRuntime:
         return await self._drop_unconfirmed_wake(generation, asleep=asleep)
 
     async def _hear_name_accurately(self, pieces: list[tuple[int, NDArray[np.int16]]]) -> bool | None:
-        """Whether the request model hears the name in any of ``pieces``, in order; None when it could not run."""
+        """Whether the request model hears the name in any of ``pieces``, in order; None when it could not run.
+
+        Too slow an answer counts as no: on 2027-01-02 a starved speech server let every doubtful wake through.
+        """
         transcriber = self._request_transcriber
         if transcriber is None:
             return None
@@ -3000,6 +3010,9 @@ class HybridRuntime:
                 text = await asyncio.wait_for(transcriber(piece), self._WAKE_NAME_CHECK_TIMEOUT_S)
             except asyncio.CancelledError:
                 raise
+            except asyncio.TimeoutError:
+                logger.warning("Transcript wake check timed out")
+                return False
             except Exception as error:
                 logger.warning("Transcript wake check failed: %s", type(error).__name__)
                 return None
@@ -4675,42 +4688,88 @@ class HybridRuntime:
             and self._mode is RuntimeMode.LOCAL_AMBIENT
             and epoch == self._acoustic_epoch
         ):
-            if self._holding_wakes:
-                logger.info("Wake model fired during a recording of the name; not waking")
+            if not detection.near:
+                self._start_acoustic_wake(detection, epoch)
+            elif self._name_ear is not None and self._name_ear_decides and not self._asleep:
+                near = asyncio.create_task(self._check_near_fire(detection, epoch), name="hybrid-near-fire")
+                self._local_event_tasks.add(near)
+                near.add_done_callback(self._local_event_tasks.discard)
+
+    async def _check_near_fire(self, detection: WakeWordDetection, epoch: int) -> None:
+        """Wake for a score just under the threshold when the name ear is surer of the name than a fire needs.
+
+        It listens at the near fire and twice more, for a name still being said; a real fire in between takes over.
+        """
+        ear = self._name_ear
+        if ear is None:
+            return
+        best = float("-inf")
+        for look in range(self._NEAR_FIRE_LOOKS):
+            if look:
+                await asyncio.sleep(self._WAKE_NAME_REST_S)
+            window = np.frombuffer(bytes(self._wake_window), dtype="<i2").copy()
+            rate = self._wake_window_rate
+            audio = (rate, window[-int(rate * self._NAME_EAR_S) :])
+            try:
+                margin = await asyncio.wait_for(ear(audio), self._WAKE_NAME_CHECK_TIMEOUT_S)
+            except Exception as error:
+                logger.warning("Name ear failed on a near fire: %s", type(error).__name__)
                 return
-            strict = self._strict_wake
-            wake_event = (
-                self._wake_clips.record(
-                    "wake",
-                    score=round(detection.score or 0.0, 4),
-                    head=detection.head,
-                    scores=dict(detection.head_scores),
-                    asleep=self._asleep,
-                    tv=bool(strict is not None and strict()),
-                )
-                if self._wake_clips is not None
-                else None
+            if (
+                self._closed
+                or self._asleep
+                or self._mode is not RuntimeMode.LOCAL_AMBIENT
+                or epoch != self._acoustic_epoch
+            ):
+                return
+            best = max(best, margin)
+            if margin >= self._NEAR_FIRE_MARGIN:
+                logger.info("Near fire score=%.2f: name ear margin=%.2f; waking", detection.score or 0.0, margin)
+                self._start_acoustic_wake(detection, epoch, audio)
+                return
+        logger.info("Near fire score=%.2f: name ear margin=%.2f; not waking", detection.score or 0.0, best)
+
+    def _start_acoustic_wake(
+        self, detection: WakeWordDetection, epoch: int, ear_audio: AudioFrame | None = None
+    ) -> None:
+        """Keep the audio of a fire and start checking it; ``ear_audio`` is what the ear already heard the name in."""
+        if self._holding_wakes:
+            logger.info("Wake model fired during a recording of the name; not waking")
+            return
+        strict = self._strict_wake
+        wake_event = (
+            self._wake_clips.record(
+                "wake",
+                score=round(detection.score or 0.0, 4),
+                head=detection.head,
+                near=detection.near,
+                scores=dict(detection.head_scores),
+                asleep=self._asleep,
+                tv=bool(strict is not None and strict()),
             )
+            if self._wake_clips is not None
+            else None
+        )
+        with self._lifecycle_lock:
+            self._wake_event = wake_event
+        if self._request_transcriber is not None:
             with self._lifecycle_lock:
-                self._wake_event = wake_event
-            if self._request_transcriber is not None:
-                with self._lifecycle_lock:
-                    self._request_clip_queued = []
-                    self._request_clip_queued_epoch = epoch
-                    window = np.frombuffer(bytes(self._wake_window), dtype="<i2").copy()
-                    rate = self._wake_window_rate
-                    name_window = window[-int(rate * self._WAKE_NAME_WINDOW_S) :]
-                    self._wake_name_audio = (rate, name_window) if window.size else None
-                    self._wake_lead_audio = (rate, window) if window.size else None
-                    self._wake_score = detection.score
-                    self._wake_agreement = detection.agreement
-                    if self._name_ear is not None and window.size:
-                        self._name_ear_audio = (rate, window[-int(rate * self._NAME_EAR_S) :])
-            # Activate in its own task: awaiting it here would stall this worker, so frames after the wake
-            # (the spoken request) would not reach local STT until activation finished.
-            task = asyncio.create_task(self.activate("acoustic_wake"), name="hybrid-acoustic-activation")
-            self._local_event_tasks.add(task)
-            task.add_done_callback(self._local_event_tasks.discard)
+                self._request_clip_queued = []
+                self._request_clip_queued_epoch = epoch
+                window = np.frombuffer(bytes(self._wake_window), dtype="<i2").copy()
+                rate = self._wake_window_rate
+                name_window = window[-int(rate * self._WAKE_NAME_WINDOW_S) :]
+                self._wake_name_audio = (rate, name_window) if window.size else None
+                self._wake_lead_audio = (rate, window) if window.size else None
+                self._wake_score = detection.score
+                self._wake_agreement = detection.agreement
+                if self._name_ear is not None and window.size:
+                    self._name_ear_audio = ear_audio or (rate, window[-int(rate * self._NAME_EAR_S) :])
+        # Activate in its own task: awaiting it here would stall this worker, so frames after the wake
+        # (the spoken request) would not reach local STT until activation finished.
+        task = asyncio.create_task(self.activate("acoustic_wake"), name="hybrid-acoustic-activation")
+        self._local_event_tasks.add(task)
+        task.add_done_callback(self._local_event_tasks.discard)
 
     async def _stop_local_processing(self) -> None:
         """Cancel the local worker and release queued frame waiters during close."""

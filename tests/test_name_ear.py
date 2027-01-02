@@ -258,3 +258,52 @@ def test_the_setting_is_off_unless_it_says_otherwise(monkeypatch: pytest.MonkeyP
     """A typo must not put an untested check in charge."""
     monkeypatch.setenv(config.WAKE_NAME_EAR_ENV, raw)
     assert config.resolve_wake_name_ear() == mode
+
+
+@pytest.mark.parametrize(
+    ("margins", "asleep", "fires_meanwhile", "looks", "wakes"),
+    [
+        ([1.9], False, False, 1, True),  # the call ignored on 2027-01-02
+        ([0.5, 2.0], False, False, 2, True),  # the name was still being said
+        ([1.4, 1.4, 1.4], False, False, 3, False),  # enough for a real fire, not for a near one
+        ([1.9], True, False, 0, False),
+        ([1.9], False, True, 1, False),  # the real fire that came in between has it
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_near_fire_wakes_him_only_when_the_ear_is_sure(
+    tmp_path: Path, margins: list[float], asleep: bool, fires_meanwhile: bool, looks: int, wakes: bool
+) -> None:
+    """A score just under the threshold reaches the ear, which must be surer than after a real fire."""
+    heard: list[int] = []
+    ear = _ear(margins, heard)
+
+    async def listen(audio: AudioFrame) -> float:
+        if fires_meanwhile:
+            runtime._mode = RuntimeMode.LOCAL_COMMAND
+        return await ear(audio)
+
+    runtime, _, _ = _runtime(tmp_path, listen, transcript="", asleep=asleep)
+    runtime._WAKE_NAME_REST_S = 0.01
+    runtime._name_ear_audio = None
+    activations: list[str] = []
+
+    async def activate(reason: str) -> bool:
+        activations.append(reason)
+        return True
+
+    class Detector:
+        def reset(self) -> None: ...
+
+        def process_audio(self, _pcm: bytes, _rate: int) -> WakeWordDetection:
+            return WakeWordDetection("richie", "", True, True, "acoustic", 0.0, None, 0.29, near=True)
+
+    runtime._acoustic_wake_detector = Detector()
+    runtime.activate = activate
+    try:
+        await runtime._observe_acoustic_frame((RATE, np.full(RATE, 9, dtype=np.int16)), runtime._acoustic_epoch)
+        await asyncio.sleep(0.1)
+        assert len(heard) == looks and activations == ["acoustic_wake"] * wakes
+        assert (runtime._name_ear_audio is not None) is wakes
+    finally:
+        await runtime.close()
