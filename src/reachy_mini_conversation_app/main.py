@@ -1252,7 +1252,6 @@ def run(
             addressee_check=addressee_check,
             activation_router=activation_router,
             quick_commands=quick.handle if quick is not None else None,
-            whole_command=quick.is_whole_command if quick is not None else None,
             command_guesser=command_guesser,
             reply_speaker=reply_speaker,
             speaking_callback=getattr(movement_manager, "set_speaking", None),

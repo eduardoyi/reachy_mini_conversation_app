@@ -147,8 +147,8 @@ async def test_only_noting_or_asleep_the_transcript_decides(tmp_path: Path, deci
 
 
 @pytest.mark.asyncio
-async def test_the_ear_also_gets_what_was_said_while_an_earlier_fire_was_checked(tmp_path: Path) -> None:
-    """The transcript check's window skips that audio; the clip buffer does not."""
+async def test_every_check_gets_what_was_said_while_an_earlier_fire_was_checked(tmp_path: Path) -> None:
+    """A name repeated at once used to reach the next check with a second of it missing."""
     runtime, _, _ = _runtime(tmp_path, _ear([1.0], []), transcript="")
     runtime._name_ear_audio = None
     activations: list[str] = []
@@ -186,7 +186,7 @@ async def test_the_ear_also_gets_what_was_said_while_an_earlier_fire_was_checked
     assert activations == ["acoustic_wake"]
     assert runtime._name_ear_audio is not None
     assert [int(level) for level in np.unique(runtime._name_ear_audio[1])] == [2, 3, 4]
-    assert 3 not in runtime._wake_name_audio[1]
+    assert 3 in runtime._wake_name_audio[1]
 
 
 @pytest.mark.asyncio

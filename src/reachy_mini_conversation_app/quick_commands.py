@@ -267,6 +267,7 @@ _ON_OFF = [
     ("en", re.compile(r"^(?:turn|switch|shut)\s+(?P<target>.+?)\s+(?P<state>on|off)$")),
     ("en", re.compile(r"^(?P<target>.+?)\s+(?P<state>on|off)$")),
     ("en", re.compile(r"^(?P<target>lights)\s+(?P<state>out)$")),
+    ("es", re.compile(r"^(?P<target>(?:la luz|las luces|luz|luces))\s+(?P<state>apagadas?|encendidas?|prendidas?)$")),
     ("es", re.compile(r"^(?P<verb>enciend\w*|encend\w*|prend\w*|apag\w*)\s+(?P<target>.+)$")),
     ("it", re.compile(r"^(?P<verb>accend\w*|speg\w*|spent\w*)\s+(?P<target>.+)$")),
     ("pt", re.compile(r"^(?P<verb>deslig\w*|lig(?!ht)\w*|acend\w*)\s+(?P<target>.+)$")),
@@ -744,7 +745,7 @@ def _parse(text: str) -> QuickCommand | None:
         groups = match.groupdict()
         verb = groups.get("verb")
         if verb is None:
-            on = groups["state"] == "on"
+            on = groups["state"].startswith(("on", "encend", "prend"))
         else:
             on = not verb.startswith(("apag", "speg", "spent", "deslig"))
         return QuickCommand("power", _language(language, command), {"on": on, "target": groups["target"]})
@@ -1334,19 +1335,6 @@ class QuickCommands:
             if any(strip_politeness(normalize(said)) == phrase for said in routine.say):
                 return routine
         return None
-
-    def is_whole_command(self, text: str) -> bool:
-        """Return whether ``text`` is a routine or a command that words said next would seldom change.
-
-        What to play, search, call or write may still be coming, so those commands never count.
-        """
-        if self._routine_for(text) is not None:
-            return True
-        command = parse(text)
-        if command is None or command.kind not in _FIRST_SENTENCE_KINDS | {"time", "date"}:
-            return False
-        target = command.args.get("target")
-        return target is None or any(target_tokens(target))  # "turn off the" names nothing yet
 
     async def _run_routine(self, routine: Any, text: str) -> QuickReply:
         """Run a lights routine ("movie mode"); silent when it works, like any light change."""

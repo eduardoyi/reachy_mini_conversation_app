@@ -68,10 +68,10 @@ Simple commands took a median 6.5 s from the wake to the light changing. What ch
   Wakes that the room transcript must confirm still wait for it.
 - Transcription starts at 0.4 s of silence and is used if the silence reaches the usual 0.8 s, so no request ends
   earlier than before. Two tries per clip.
-- 55 of 83 clips ran to their cap on room noise. Once nothing within about 10 dB of the caller's own level was heard
-  for 0.8 s (`request_endpoint.RequestSpeech`), what they said so far is checked: if it is a routine or a whole
-  command (`QuickCommands.is_whole_command`), the clip ends there. Anything else is recorded as before, because
-  ending every clip that way lost words in 13 of 207 saved clips.
+- Tried and dropped: counting only sound within about 10 dB of the caller's level as speech, since 55 of 83 clips ran
+  to their cap on room noise. On 207 saved clips it saved 0.18 s on average and lost words in 13.
+  Ending it early only on a whole command ("turn off the lights") made no wrong call, but on those clips it ended one
+  (0.34 s sooner), and its extra transcriptions delayed 46 of 182 others by a median 0.47 s.
 - If nothing is said for 0.8 s after the wake, the wake audio itself is searched for a request after the name.
 - The lamps are read as soon as he listens (see [home-lights.md](home-lights.md)).
 - A request no command took may get a second opinion, for now only logged (`COMMAND_GUESS`, see

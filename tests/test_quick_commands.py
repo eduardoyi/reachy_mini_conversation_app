@@ -316,30 +316,19 @@ def test_light_levels_are_understood_in_words_and_without_a_verb(text: str, lang
     assert (command.language, command.args["level"]) == (language, level)
 
 
+@pytest.mark.parametrize(("text", "on"), [("luces apagadas", False), ("Las luces encendidas.", True)])
+def test_lights_said_as_a_state_switch_them(text: str, on: bool) -> None:
+    """Saying "luces apagadas" is "lights off"; unheard, a clip of its first word alone ran the routine that lights them."""
+    command = parse(text)
+    assert command is not None and (command.kind, command.args["on"]) == ("power", on)
+
+
 @pytest.mark.parametrize(
     "text", ["the light of my life", "lights camera action", "lightning", "half the lights", "the lights"]
 )
 def test_talk_with_a_light_in_it_is_no_level_or_switch(text: str) -> None:
     """The lights alone are a household routine, when there is one."""
     assert parse(text) is None
-
-
-@pytest.mark.parametrize(
-    ("text", "whole"),
-    [
-        ("turn off the lights", True),
-        ("what time is it", True),
-        ("pause", True),
-        ("play some jazz", False),
-        ("call grandma", False),
-        ("turn off the", False),
-        ("tell me about the moon", False),
-    ],
-)
-def test_only_commands_with_nothing_left_to_say_are_whole(text: str, whole: bool) -> None:
-    """A song, a person or a place may still be coming."""
-    runner, _, _ = _runner()
-    assert runner.is_whole_command(text) is whole
 
 
 @pytest.mark.asyncio

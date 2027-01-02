@@ -44,7 +44,6 @@ from reachy_mini_conversation_app.local_processing import (
     LocalProcessingBackend,
     NullLocalProcessingBackend,
 )
-from reachy_mini_conversation_app.request_endpoint import RequestSpeech
 from reachy_mini_conversation_app.activation_router import ActivationRouter, ActivationDecision, format_routing_note
 from reachy_mini_conversation_app.conversation_recap import (
     RESUMED_HEADER,
@@ -616,8 +615,8 @@ class HybridRuntime:
     # A rejected wake pauses the wake model for its name check; within this it carries on where it was.
     _ACOUSTIC_RESUME_S = 1.5
     # A fire this soon after a rejected one needs the accurate model to hear the name. Such re-fires passed with
-    # no name in 46 of 61 checks (117 of 276 for other fires, 2026-11-17 to 11-30): the wake window stops filling
-    # while a check runs, so the fast model often got under 1.5 s of audio and turned a word into the name.
+    # no name in 46 of 61 checks (117 of 276 for other fires, 2026-11-17 to 11-30): the wake window stopped filling
+    # while a check ran (until 2027-01-02), so the fast model often got under 1.5 s of audio and turned a word into the name.
     _REFIRE_S = 2.5
     _NAME_TAKE_POLL_S = 0.1
     _NAME_TAKE_MAX_S = 4.0
@@ -707,7 +706,6 @@ class HybridRuntime:
         addressee_check: AddresseeChecker | None = None,
         activation_router: ActivationRouter | None = None,
         quick_commands: QuickCommandHandler | None = None,
-        whole_command: Callable[[str], bool] | None = None,
         command_guesser: Callable[[str], Awaitable[str | None]] | None = None,
         reply_speaker: ReplySpeaker | None = None,
         speaking_callback: Callable[[bool], None] | None = None,
@@ -784,8 +782,6 @@ class HybridRuntime:
         self._intent_router = intent_router
         self._action_executor = action_executor
         self._quick_commands = quick_commands
-        # Whether a request is already a whole command, so room noise need not run out the clip.
-        self._whole_command = whole_command
         # Names the command a request no quick command took most likely was (command_guess.py), or None.
         self._command_guesser = command_guesser
         self._reply_speaker = reply_speaker
@@ -2378,11 +2374,6 @@ class HybridRuntime:
         anchor_yaw = self._read_speaker_direction(1.5) if not game else None
         early: asyncio.Task[str] | None = None  # the clip so far being transcribed, in case the silence lasts
         early_tries = 0
-        caller = RequestSpeech(vad.threshold, lead_in) if self._whole_command is not None and not game else None
-        caller_silence_s = 0.0
-        over_noise: asyncio.Task[str] | None = None  # the clip at the caller's silence, while the room goes on
-        over_noise_tries = 0
-        command = ""
         before_wake: asyncio.Task[str] | None = None  # the wake audio, in case the request was all in it
         shift_started_at: float | None = None
         shift_frame_index: int | None = None
@@ -2401,14 +2392,6 @@ class HybridRuntime:
                     except (TypeError, ValueError):
                         speech = False
                     duration = self._frame_duration(frame)
-                    if caller is not None:
-                        if speech and caller.is_talking(frame):
-                            caller_silence_s = 0.0
-                            if over_noise is not None:
-                                over_noise.cancel()
-                                over_noise = None
-                        elif speech_started_at is not None:
-                            caller_silence_s += duration
                     if speech:
                         silence_s = 0.0
                         if early is not None:
@@ -2448,25 +2431,6 @@ class HybridRuntime:
                     early = asyncio.create_task(self._hear_request(self._with_lead_in(lead_in, clip), language))
                     # Speech going on drops it unread; its error then matters to nobody.
                     early.add_done_callback(lambda task: None if task.cancelled() else task.exception())
-                if (
-                    caller_silence_s >= self._REQUEST_CLIP_EARLY_S > silence_s
-                    and over_noise is None
-                    and over_noise_tries < self._REQUEST_CLIP_EARLY_TRIES
-                ):
-                    over_noise_tries += 1
-                    over_noise = asyncio.create_task(self._hear_request(self._with_lead_in(lead_in, clip), language))
-                    over_noise.add_done_callback(lambda task: None if task.cancelled() else task.exception())
-                if (
-                    caller_silence_s >= self._REQUEST_CLIP_SILENCE_S
-                    and over_noise is not None
-                    and over_noise.done()
-                    and not over_noise.exception()
-                    and self._whole_command is not None
-                ):
-                    said = over_noise.result()
-                    if self._whole_command(request_after_wake(said) or request_after_misheard_wake(said) or said):
-                        command = said
-                        break
                 if (
                     not game
                     and anchor_yaw is not None
@@ -2513,9 +2477,9 @@ class HybridRuntime:
                 if config.QUICK_COMMANDS_LOG_TEXT:
                     logger.info("Request clip text: %r", heard)
                 return heard
-            text = command
+            text = ""
             # Silence ended the clip, so what was being transcribed already is all of it.
-            if not text and early is not None and silence_s >= self._REQUEST_CLIP_SILENCE_S and trim_to_index is None:
+            if early is not None and silence_s >= self._REQUEST_CLIP_SILENCE_S and trim_to_index is None:
                 try:
                     text = await early
                 except Exception as error:
@@ -2523,19 +2487,18 @@ class HybridRuntime:
             if not text.strip():
                 text = await self._hear_request((sample_rate, audio), language)
             logger.info(
-                "Request clip transcribed audio_s=%.1f chars=%d cut_off=%s early=%s over_noise=%s",
+                "Request clip transcribed audio_s=%.1f chars=%d cut_off=%s early=%s",
                 audio.size / sample_rate,
                 len(text.strip()),
                 self._request_clip_cut_off,
                 early is not None,
-                bool(command),
             )
             if config.QUICK_COMMANDS_LOG_TEXT:
                 logger.info("Request clip text: %r", text)
             self._note_wake(wake_event, request_chars=len(text.strip()), cut_off=self._request_clip_cut_off)
             return text
         finally:
-            for task in (early, over_noise, before_wake):
+            for task in (early, before_wake):
                 if task is not None:
                     task.cancel()
 
