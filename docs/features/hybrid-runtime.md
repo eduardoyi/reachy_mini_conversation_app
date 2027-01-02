@@ -1242,6 +1242,22 @@ This can lose a child-tone, camera or skill hint. Gemini and WebSocket keep wait
 A rejected second look cannot start early routing. The game gate, quick commands, hat openings and
 awaited replies keep their own paths.
 
+With `HYBRID_WEBRTC_EARLY_CONTEXT=1` (opt-in), fast start snapshots the continuous transcript
+up to the wake boundary. An open segment containing the acoustic wake is excluded. On touch,
+the segment closed by the touch is background. The provider can append this untrusted text
+while the local request transcription runs. The name check and any pending second look must
+pass before the prewarm connects. A rejected wake sends nothing. Confirmed wakes that later
+resolve to quick commands can now share prior room text. The default of 0 waits for
+conversation handover instead. Activation-only transcription, awaited answers and games skip
+the early snapshot. No audio or video is released early.
+
+At handover the runtime reads the same transcript range again to pick up pending local results.
+The provider omits an unchanged block, keeping late identity, recap, writing and routing notes.
+If the transcript itself changed, the updated block replaces the snapshot in the local context
+and goes to Live as an update. The delegation backend retains the full context.
+`tests/test_hybrid_runtime.py` covers the wake boundary, opt-out and rejected second look.
+See [comparison and checks](../plans/response-latency.md#earlier-room-context).
+
 For a complete request, `HybridRuntime.emit` can return one quiet 90 ms tone at cloud handover.
 It expires after 300 ms, and skips queued answers and resumed sessions.
 There is no timer holding back speech. Waking from sleep, bare wakes and clips cut off mid-speech
@@ -1259,9 +1275,13 @@ See the [noise comparison and gate](../plans/response-latency.md#room-noise).
 
 With no text, the microphone may have heard speech while the session was connecting. WebRTC cannot
 replay it. Drop the backlog and send the usual brief acknowledgment through the live text path so the
-mic stays open. For partial text, see [GPT Live](openai-live-provider.md) for the reminder.
+mic stays open. For partial and complete text, [GPT Live](openai-live-provider.md#silent-openings)
+owns the first reply. With `HYBRID_WEBRTC_SILENCE_RECOVERY=1` (default), it waits for
+continuations up to five seconds from handover, then asks Luna if Live has stayed silent.
+Only local fallback playback pauses the provider microphone, including a 350 ms echo margin.
+See the [matched trials and checks](../plans/response-latency.md#silent-openings).
 Set `HYBRID_WEBRTC_FAST_START=0` to restore the previous routing wait and wake behavior.
 
 `tests/test_hybrid_runtime.py` covers routing completion and cancellation, rejected wakes, stale and
-suppressed cues, cooldown, mic isolation and a bare wake with queued speech. See
+suppressed cues, mic isolation and a bare wake with queued speech. See
 [measurements and checks](../plans/response-latency.md#webrtc-wakes).

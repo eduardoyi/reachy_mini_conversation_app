@@ -215,6 +215,13 @@ With hybrid early connection, a completed request can get a soft local sound whi
 Set `HYBRID_WEBRTC_FAST_START=0` to disable the sound and wait for all routing hints again.
 On complete requests, fast start also ignores quiet room noise until speech, reply audio or three seconds.
 If soft interruptions go missing, set `HYBRID_WEBRTC_QUIET_OPENING=0` to disable just this filter.
+By default, the prior room transcript stays local until a live conversation opens.
+Opting in with `HYBRID_WEBRTC_EARLY_CONTEXT=1` sends it to OpenAI after wake confirmation,
+even if a local quick command handles the request. This requires continuous local transcription.
+Microphone and camera data still wait for that handover.
+If a WebRTC fast start goes silent, Luna can answer or ask for missing words.
+If Live still stays quiet, the Mac can speak the reply locally. The microphone pauses
+during local playback. Set `HYBRID_WEBRTC_SILENCE_RECOVERY=0` to disable this recovery.
 See [GPT Live provider](docs/features/openai-live-provider.md) for validation
 status, session limits and the separate voice/backend billing boundary.
 
