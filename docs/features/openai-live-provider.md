@@ -343,11 +343,11 @@ remote audio track ─→ 24 kHz PCM16 ─→ quiet-packet guard ─→ +5 dB �
   room where local VAD never sees silence, full-duplex WebRTC caps the request clip at 3.5 s (vs 8 s) and
   hands the opening transcript to GPT-Live via `seed_live_utterance()` while streaming live mic audio so
   GPT-Live can fire a tool in the background or keep listening for the rest of the sentence.
-  On confirmed WebRTC fast starts, `HYBRID_WEBRTC_EARLY_CONTEXT=1` (default) lets the provider
+  On confirmed WebRTC fast starts, `HYBRID_WEBRTC_EARLY_CONTEXT=1` (opt-in) lets the provider
   append the prior room transcript immediately after `session.started`. Held sessions omit
   `input` at connection time, even if activation won the race. The usual untrusted-context
   label and byte limits apply. A local quick command can still close this session before
-  media release. Set the switch to 0 to hold this text as well. At release, unchanged room
+  media release. The default of 0 keeps this text local for quick commands. At release, unchanged room
   text is removed from the append, with the full context still available to Luna.
   `tests/test_openai_live.py` covers readiness, media gating, late hints and duplicate prevention.
   See [comparison and checks](../plans/response-latency.md#earlier-room-context).

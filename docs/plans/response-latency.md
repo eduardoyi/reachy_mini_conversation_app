@@ -299,3 +299,7 @@ With `REACHY_MINI_SKIP_DOTENV=1` and the virtual environment active:
 - Repeated the three parallel pytest commands under [Local checks](#local-checks-on-2027-01-01).
   The groups passed 457, 983 and 2,561 tests (4,001 total), with the same four opt-in skips
   and 13 warnings. `git diff --check` passed.
+
+2027-01-02 privacy decision. Early room text is opt-in. Confirmed local commands keep prior
+room speech local by default. Instructions, memory and tool names already travel in the
+confirmed session setup. No timing evidence supports moving late identity or routing notes.
